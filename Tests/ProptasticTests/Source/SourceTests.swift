@@ -14,9 +14,9 @@ import Testing
   }
 
   @Test func aReplayDrawsWhatTheRandomTryDrew() {
-    var first = Source.random(42)
+    let first = Source.random(42)
     let drawn = (0..<50).map { first.choice(UInt64($0) * 7) }
-    var again = Source.replay(first.choices)
+    let again = Source.replay(first.choices)
     let replayed = (0..<50).map { again.choice(UInt64($0) * 7) }
     #expect(drawn == replayed)
     #expect(again.choices == first.choices)
@@ -24,7 +24,7 @@ import Testing
 
   @Test func theSameSeedDrawsTheSameChoicesAndAnotherSeedOthers() {
     func draws(_ seed: UInt64) -> [UInt64] {
-      var source = Source.random(seed)
+      let source = Source.random(seed)
       return (0..<20).map { _ in source.choice(.max) }
     }
     #expect(draws(7) == draws(7))
@@ -32,7 +32,7 @@ import Testing
   }
 
   @Test func eachChoiceIsKeptWithItsBound() {
-    var source = Source.random(7)
+    let source = Source.random(7)
     _ = source.choice(9)
     _ = source.flag(0.5)
     _ = source.even(4)
@@ -40,7 +40,7 @@ import Testing
   }
 
   @Test func randomChoicesStayWithinTheirBounds() {
-    var source = Source.random(3)
+    let source = Source.random(3)
     for bound: UInt64 in [0, 1, 2, 3, 4, 10, 255, 256, 1000, .max - 1] {
       for _ in 0..<500 {
         #expect(source.choice(bound) <= bound)
@@ -50,7 +50,7 @@ import Testing
   }
 
   @Test func aReplayPastItsChoicesDrawsZero() throws {
-    var source = Source.replay(try parsed("5/9"))
+    let source = Source.replay(try parsed("5/9"))
     #expect(source.choice(9) == 5)
     #expect(source.choice(9) == 0)
     let flag = source.flag(0.5)
@@ -60,7 +60,7 @@ import Testing
   }
 
   @Test func aReplayedValuePastItsBoundIsClampedToIt() throws {
-    var source = Source.replay(try parsed("13/20 7 3/3 2/2"))
+    let source = Source.replay(try parsed("13/20 7 3/3 2/2"))
     #expect(source.choice(9) == 9)
     // A replayed flag is its choice, whatever its chance.
     let flag = source.flag(0.0)
@@ -71,7 +71,7 @@ import Testing
   }
 
   @Test func randomChoicesLeanToTheBoundAndToSmallValues() {
-    var source = Source.random(11)
+    let source = Source.random(11)
     let draw = { source.choice(.max) }
     // The bound one time in 16; up to 3 five times in 16; up to 255 five times; any five times.
     #expect((0.05..<0.075).contains(share(32_000, draw, where: { $0 == .max })))
@@ -82,7 +82,7 @@ import Testing
   }
 
   @Test func aLeaningChoiceUnderASmallBoundTakesEveryValue() {
-    var source = Source.random(5)
+    let source = Source.random(5)
     var seen = [Int](repeating: 0, count: 6)
     for _ in 0..<6000 { seen[Int(source.choice(5))] += 1 }
     #expect(seen.allSatisfy { $0 > 300 }, "\(seen)")
@@ -91,18 +91,18 @@ import Testing
   }
 
   @Test func anEvenChoiceTakesEveryValueAlike() {
-    var source = Source.random(9)
+    let source = Source.random(9)
     var seen = [Int](repeating: 0, count: 4)
     for _ in 0..<8000 { seen[Int(source.even(3))] += 1 }
     #expect(seen.allSatisfy { (1800..<2200).contains($0) }, "\(seen)")
-    var wide = Source.random(10)
+    let wide = Source.random(10)
     #expect((0.45..<0.55).contains(share(4000, { wide.even(.max) }, where: { $0 > .max / 2 })))
   }
 
   @Test func anEvenChoiceHasNoBiasTowardSmallValues() {
     // A bound just past half of 2^64 is where a remainder would draw the low half twice as often.
     let bound = UInt64.max / 2 + UInt64.max / 4
-    var source = Source.random(12)
+    let source = Source.random(12)
     #expect((0.47..<0.53).contains(share(8000, { source.even(bound) }, where: { $0 <= bound / 2 })))
   }
 
@@ -110,12 +110,12 @@ import Testing
     // Under 3 * 2^62 values, a draw kept without redrawing gives every third value two of the 64
     // bits' patterns where the rest get one: half the draws would be a multiple of 3.
     let bound = 3 * (UInt64(1) << 62) - 1
-    var source = Source.random(13)
+    let source = Source.random(13)
     #expect((0.30..<0.37).contains(share(9000, { source.even(bound) }, where: { $0 % 3 == 0 })))
   }
 
   @Test func aFlagComesUpTrueWithItsChance() {
-    var source = Source.random(1)
+    let source = Source.random(1)
     func flags(_ chance: Double) -> Double {
       share(4000, { source.flag(chance) ? 1 : 0 }, where: { $0 == 1 })
     }
@@ -129,10 +129,10 @@ import Testing
   @Test func aFlagIsTrueOnlyBelowItsChance() {
     var random = SplitMix64(seed: 21)
     let unit = random.unit()
-    var atIt = Source.random(21)
+    let atIt = Source.random(21)
     let flagAtIt = atIt.flag(unit)
     #expect(!flagAtIt)
-    var past = Source.random(21)
+    let past = Source.random(21)
     let flagPast = past.flag(unit.nextUp)
     #expect(flagPast)
   }

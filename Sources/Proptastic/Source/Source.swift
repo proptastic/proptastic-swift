@@ -2,8 +2,9 @@
 /// numbers up to a bound, and for nothing else: so the choices replay a try exactly, a shrinker
 /// can work on the numbers without knowing the domains, and the files keep one text for any input
 /// (`counterexamples.choices` in the contract). A choice of 0 is always the simplest value a
-/// domain draws: a list's end, a number's 0.
-struct Source {
+/// domain draws: a list's end, a number's 0. It is also the handle a custom domain draws with:
+/// `domain { source in Trade(quantity: source.draw(quantities)) }`.
+public final class Source {
   /// Where a try's choices come from.
   private enum Origin {
     /// Drawn afresh, leaning to small values and the largest, where bugs live.
@@ -31,12 +32,17 @@ struct Source {
     self.origin = origin
   }
 
+  /// A value of `domain`, drawn from this try's choices.
+  public func draw<D: Domain>(_ domain: D) -> D.Value {
+    domain.draw(self)
+  }
+
   /// The choices drawn so far, each with its bound.
   var choices: Choices { Choices(drawn) }
 
   /// A choice in `0...bound`. Drawn at random it is the bound one time in 16; else up to 3, up to
   /// 255, or any, each a third of the rest.
-  mutating func choice(_ bound: UInt64) -> UInt64 {
+  func choice(_ bound: UInt64) -> UInt64 {
     let value: UInt64
     switch origin {
     case .random(var random):
@@ -51,7 +57,7 @@ struct Source {
   /// A choice in `0...bound` that, drawn at random, is as likely to be any one as another: for
   /// picking among equals, where leaning to small ones would weigh the first more. It's kept as
   /// any choice is, so it replays and shrinks the same way.
-  mutating func even(_ bound: UInt64) -> UInt64 {
+  func even(_ bound: UInt64) -> UInt64 {
     let value: UInt64
     switch origin {
     case .random(var random):
@@ -64,7 +70,7 @@ struct Source {
   }
 
   /// A choice of 0 or 1, kept as `1/1` or `0/1`: drawn at random, true with chance `chance`.
-  mutating func flag(_ chance: Double) -> Bool {
+  func flag(_ chance: Double) -> Bool {
     let value: UInt64
     switch origin {
     case .random(var random):
@@ -77,12 +83,12 @@ struct Source {
   }
 
   /// The next replayed value, clamped to `bound`; 0 once the choices run out. Moves past it.
-  private mutating func replayed(_ choices: [Choice], _ next: Int, _ bound: UInt64) -> UInt64 {
+  private func replayed(_ choices: [Choice], _ next: Int, _ bound: UInt64) -> UInt64 {
     origin = .replay(choices, next: next + 1)
     return next < choices.count ? min(choices[next].value, bound) : 0
   }
 
-  private mutating func record(_ value: UInt64, _ bound: UInt64) -> UInt64 {
+  private func record(_ value: UInt64, _ bound: UInt64) -> UInt64 {
     drawn.append(Choice(value: value, bound: bound))
     return value
   }
