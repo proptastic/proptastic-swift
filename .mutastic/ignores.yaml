@@ -1,6 +1,7 @@
-# Ignores proposed and waiting for a person, written by `mutastic ignore --propose`: until
-# one is accepted (`mutastic ignore --accept ID`), its mutant still counts as missed.
-proposals:
+# Mutants this project has decided not to test, written by `mutastic ignore`. Commit it:
+# each entry is a decision to review. One whose code has changed no longer holds; remove
+# those with `mutastic ignore --prune`.
+ignores:
   - id: m292da63e
     at: 'Splittable.below, line 42'
     change: '`<` becomes `<=`'
