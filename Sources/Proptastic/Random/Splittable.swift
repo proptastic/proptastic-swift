@@ -1,7 +1,8 @@
-/// Java's `SplittableRandom`, draw for draw: the generator a property's random tries come from.
-/// Each edition turns a seed into choices with a generator of its own, and the same choices draw
-/// the same values in every edition (the contract's `counterexamples`); this one is Java's,
-/// as Rust's is, so its draws can be checked against Java's own.
+/// Java's `SplittableRandom`, draw for draw: what the coverage-guided search draws its changes
+/// to choices from (decision 69), as proptastic-rs's search does. A try's own choices come from
+/// `SplitMix64` instead. Each edition turns a seed into choices with a generator of its own, and
+/// the same choices draw the same values in every edition (the contract's `counterexamples`);
+/// this one is Java's, as Rust's is, so its draws can be checked against Java's own.
 struct Splittable {
   /// The step each draw adds to the state: the golden ratio's 64 bits.
   static let gamma: UInt64 = 0x9E37_79B9_7F4A_7C15
