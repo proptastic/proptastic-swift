@@ -40,4 +40,22 @@ import Testing
     #expect(Seed(parsing: "0x" + String(repeating: "f", count: 16)) != nil)
     #expect(Seed(parsing: "0x" + String(repeating: "f", count: 17)) == nil)
   }
+
+  /// Every example of the contract's choices grammar reads as its values and bounds, and writes
+  /// as the contract says: its own text, unless it gives what a writer writes instead.
+  @Test func choicesAreTheContractsGrammar() throws {
+    let counterexamples = try #require(contract["counterexamples"] as? [String: Any])
+    let grammar = try #require(counterexamples["choices"] as? [String: Any])
+    let examples = try #require(grammar["examples"] as? [[String: Any]])
+    #expect(!examples.isEmpty)
+    for example in examples {
+      let text = try #require(example["text"] as? String)
+      let values = try #require(example["values"] as? [String])
+      let bounds = try #require(example["bounds"] as? [String])
+      let choices = try Choices(parsing: text)
+      #expect(choices.choices.map { String($0.value) } == values, "\(text)")
+      #expect(choices.choices.map { String($0.bound) } == bounds, "\(text)")
+      #expect(choices.description == (example["writes"] as? String ?? text), "\(text)")
+    }
+  }
 }
