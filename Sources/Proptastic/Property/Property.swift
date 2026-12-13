@@ -55,6 +55,8 @@ public struct Property<each Value> {
   /// Its domains' types, as the manifest's `domains` says them: changing a domain changes it,
   /// which marks the corpus's entries stale.
   var shape = ""
+  /// Whether every value runs in place of random tries: `.exhaustively()`.
+  var exhaustive = false
 
   init(refusal: String?, drawing: @escaping (Apart) -> (repeat each Value)) {
     self.refusal = refusal
@@ -139,31 +141,48 @@ public struct Property<each Value> {
   }
 
   private func triesPass(_ run: Run, _ body: @escaping (repeat each Value) throws -> Void) async {
-    var sources = Sources(run)
+    var every: [Choices]?
+    if exhaustive {
+      every = self.every(most: mostValues)
+      guard every != nil else {
+        run.reporting.say(tooManyValues(run.name))
+        return
+      }
+    }
+    var sources = Sources(run, every: every)
+    guard let count = await tried(&sources, run, body) else { return }
+    run.passed(count, corpus: sources.fromCorpus(after: count))
+    if let line = passLine(run, count, every: every) { run.tell(line) }
+  }
+
+  /// The tries, until one fails, the run gives up or a draw is refused, each of which is said:
+  /// how far they came, or nil.
+  private func tried(
+    _ sources: inout Sources, _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
+  ) async -> Count? {
     var count = Count()
-    while count.tried < sources.limit {
-      let source = sources.next(after: count)
+    while count.tried < sources.limit, let source = sources.next(after: count) {
       let input = draw(source)
       if let refusal = source.refusal {
         run.reporting.say(refusal)
-        return
+        return nil
       }
       switch await triedOnce(run, source, { try body(repeat each input) }) {
       case .passed: count.tried += 1
       case .discarded(let by):
         count.discards[by, default: 0] += 1
-        if count.discarded > run.tries * discardsPerTry {
+        if count.discarded > sources.limit * discardsPerTry {
           run.giveUp(count)
-          return
+          return nil
         }
       case .failed(let fault):
         let found = sources.found(after: count, on: source)
         await failed(
           Caught(found: found, fault: fault, values: drawn(repeat each input)), run, body)
-        return
+        return nil
       }
     }
-    run.passed(count, corpus: sources.fromCorpus(after: count))
+    return count
   }
 
   /// How one random try went: discarded by what rejected its input, if anything did, else run.

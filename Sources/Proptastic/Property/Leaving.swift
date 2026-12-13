@@ -76,27 +76,35 @@ struct Found {
   var steps = 0
 }
 
-/// Where each random try's choices come from: the corpus's entries first, then the stream the
-/// seed keys on the test's name.
+/// Where each try's choices come from: the corpus's entries first, then every value where the
+/// property runs them all, else the stream the seed keys on the test's name.
 struct Sources {
   var stream: SplitMix64
   let entries: [Entry]
+  /// Every value's choices, where the property runs them all.
+  let every: [Choices]?
   /// How many tries to make: the corpus's entries are among the tries, or the tries alone when
-  /// there are none.
+  /// there are none; with every value, every entry and then every value.
   let limit: Int
   let seed: Seed
 
-  init(_ run: Run) {
+  init(_ run: Run, every: [Choices]? = nil) {
     stream = SplitMix64(seed: streamSeed(run.seed, name: run.name))
-    entries = run.kept?.entries() ?? []
-    limit = run.tries > 0 ? run.tries : entries.count
+    let entries = run.kept?.entries() ?? []
+    self.entries = entries
+    self.every = every
+    let random = run.tries > 0 ? run.tries : entries.count
+    limit = every.map { all in entries.count + all.count } ?? random
     seed = run.seed
   }
 
-  /// The next try's source, after the tries `count` says were made.
-  mutating func next(after count: Count) -> Source {
+  /// The next try's source, after the tries `count` says were made; nil once every value ran.
+  mutating func next(after count: Count) -> Source? {
     let made = count.tried + count.discarded
-    return made < entries.count ? .replay(entries[made].choices) : .random(stream.next())
+    if made < entries.count { return .replay(entries[made].choices) }
+    guard let every else { return .random(stream.next()) }
+    let value = made - entries.count
+    return value < every.count ? .replay(every[value]) : nil
   }
 
   /// How many of the tries `count` says were made were the corpus's entries.

@@ -75,6 +75,11 @@ struct Run {
       Proptastic.failure(failure.message, header: colours ? Colour.painted(report) : report))
   }
 
+  /// Prints a pass's `line`, painted where colour is on.
+  func tell(_ line: String) {
+    reporting.tell(colours ? Colour.painted(line) : line)
+  }
+
   /// The width a report's line may reach: `COLUMNS`, at least 40, else 100.
   var width: Int { lineWidth(columns: launch.environment["COLUMNS"]) }
 
@@ -118,10 +123,16 @@ struct Run {
 /// or, in proptastic's own tests, wherever the test keeps them.
 struct Reporting {
   let say: (String) -> Void
+  /// Where a pass's line goes: the test's output, or, in proptastic's own tests, nowhere unless
+  /// the test keeps it.
+  var tell: (String) -> Void = { _ in }
 
-  /// Each report an issue of the running test, recorded at `sourceLocation`.
+  /// Each report an issue of the running test, recorded at `sourceLocation`; each pass's line
+  /// printed.
   static func issues(at sourceLocation: SourceLocation) -> Reporting {
-    Reporting { text in Issue.record(Comment(rawValue: text), sourceLocation: sourceLocation) }
+    Reporting(
+      say: { text in Issue.record(Comment(rawValue: text), sourceLocation: sourceLocation) },
+      tell: { line in print(line) })
   }
 }
 

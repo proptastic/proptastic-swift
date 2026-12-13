@@ -1,0 +1,87 @@
+/// The most values `.exhaustively()` runs (decision 47).
+let mostValues = 100_000
+
+/// The most choices one of a small domain's draws takes. A domain whose values go on growing, a
+/// set that a repeated element leaves the same size, has sequences each longer than the last, so
+/// counting n of them reads about n² choices. Past this, the domain isn't small, whatever its
+/// count.
+let longestValue = 1_000
+
+/// Each choice sequence `draw` draws from, simplest first, if there are at most `most` and none
+/// takes more than `longestValue` choices; else nil (decision 47). The values are found by
+/// counting through the choices that draw them, each choice's bound found as it's drawn: all 0
+/// first, then the last choice below its bound raised by 1 and those after it dropped, as an
+/// odometer turns, until every choice is at its bound. A draw a filter rejects is still a
+/// sequence, so a domain that filters most of what it draws isn't small.
+func every(_ draw: (Source) -> Void, most: Int) -> [Choices]? {
+  var found: [[Choice]] = []
+  var prefix: [Choice] = []
+  while true {
+    let source = Source.replay(prefix)
+    draw(source)
+    let drawn = source.drawn
+    guard drawn.count <= longestValue else { return nil }
+    found.append(drawn)
+    guard let next = sequence(after: drawn) else { return found.map(Choices.init) }
+    guard found.count < most else { return nil }
+    prefix = next
+  }
+}
+
+/// The sequence after `drawn`: its last choice below its bound raised by 1, those after it
+/// dropped, each read back under whatever bound it's drawn under then; nil after the last.
+func sequence(after drawn: [Choice]) -> [Choice]? {
+  guard let at = drawn.lastIndex(where: { choice in choice.value < choice.bound }) else {
+    return nil
+  }
+  var next = Array(drawn[...at])
+  next[at].value += 1
+  return next
+}
+
+/// Why `.exhaustively()` refused `property`'s draws: they have too many values.
+func tooManyValues(_ property: String) -> String {
+  "proptastic: \(property): .exhaustively() runs every value, but its draws have more than "
+    + "\(grouped(mostValues)): bound them, or draw them at random"
+}
+
+/// `sidesAgree() passed every value, all 24 · 2 discarded`: what a pass of every value checked,
+/// the discarded ones those a filter or an assumption rejected.
+func passedEvery(_ property: String, ran: Int, discarded: Int) -> String {
+  let discards = discarded == 0 ? "" : " · \(grouped(discarded)) discarded"
+  return "\(property) passed every value, all \(grouped(ran))\(discards)"
+}
+
+/// `fee() passed 100 tries · this draws 40 values: .exhaustively() checks them all`: the hint a
+/// random pass gives when its draws have no more values than it tried.
+func exhaustibleHint(_ property: String, tried: Int, values: Int) -> String {
+  "\(property) passed \(counted(tried, "try", "tries")) · this draws "
+    + "\(counted(values, "value", "values")): .exhaustively() checks them all"
+}
+
+extension Property {
+  /// Every value its draws take, once each, in place of random tries, after any corpus entries:
+  /// the seed draws nothing (decision 47). Draws with more than 100,000 values are refused,
+  /// naming the most; a filter's or an assumption's rejected values count among them. A pass says
+  /// `<test> passed every value, all <n>`.
+  public func exhaustively() -> Self {
+    var property = self
+    property.exhaustive = true
+    return property
+  }
+
+  /// Each choice sequence its draws draw from, simplest first, if there are at most `most`.
+  func every(most: Int) -> [Choices]? {
+    Proptastic.every({ source in _ = draw(source) }, most: most)
+  }
+
+  /// What a pass says: that it ran every value, or, for a random pass over draws with no more
+  /// values than it tried, how to check them all; nil when it tried nothing.
+  func passLine(_ run: Run, _ count: Count, every: [Choices]?) -> String? {
+    if every != nil {
+      return passedEvery(run.name, ran: count.tried, discarded: count.discarded)
+    }
+    guard count.tried > 0, let all = self.every(most: count.tried) else { return nil }
+    return exhaustibleHint(run.name, tried: count.tried, values: all.count)
+  }
+}
