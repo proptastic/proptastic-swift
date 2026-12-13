@@ -46,18 +46,6 @@ struct ContractTrace {
   var summary: String { "\(runs) \(steps) \"\(found)\" \"\(candidates)\"" }
 }
 
-/// The list at `path` in the pinned copy of the contract: `contractSection("shrinks", "traces")`.
-func contractSection(_ path: String...) throws -> [[String: Any]] {
-  let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-  let data = try Data(contentsOf: root.appendingPathComponent("contract/v1.json"))
-  var section: Any = try JSONSerialization.jsonObject(with: data)
-  for key in path {
-    section = try #require((section as? [String: Any])?[key], "\(key)")
-  }
-  return try #require(section as? [[String: Any]])
-}
-
 /// The contract's `shrinks.traces`, from the pinned copy.
 func contractTraces() throws -> [ContractTrace] {
   try contractSection("shrinks", "traces").map { trace in
