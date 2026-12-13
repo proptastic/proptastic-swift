@@ -18,6 +18,9 @@ public final class Source {
   /// Why a domain drawn from this source has no values, the first one said: what the property
   /// reports in place of running.
   private(set) var refusal: String?
+  /// What rejected this try's input, `a filter` that found no value it keeps: the try is
+  /// discarded, as `assume` discards one, and counts toward giving up.
+  private(set) var rejected: String?
 
   /// Fresh choices from `seed`: the same seed draws the same choices.
   static func random(_ seed: UInt64) -> Source {
@@ -33,6 +36,11 @@ public final class Source {
 
   private init(origin: Origin) {
     self.origin = origin
+  }
+
+  /// Discards this try, `by` saying what rejected it; the first said is kept.
+  func reject(by: String) {
+    rejected = rejected ?? by
   }
 
   /// A value of `domain`, drawn from this try's choices.

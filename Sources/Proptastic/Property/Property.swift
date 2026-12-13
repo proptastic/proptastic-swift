@@ -4,14 +4,18 @@ import Testing
 /// Starts a property over one draw from each domain: `forAll(lists(integers()))`, or several,
 /// `forAll(names, amounts)`, as many as Swift's parameter packs take.
 public func forAll<each D: Domain>(_ domain: repeat each D) -> Property<repeat (each D).Value> {
-  Property { source in (repeat source.draw(each domain)) }
+  var refusals: [String?] = []
+  repeat refusals.append(refusal(of: each domain))
+  return Property(refusal: refusals.lazy.compactMap { $0 }.first) { source in
+    (repeat source.draw(each domain))
+  }
 }
 
 /// One draw: the property the form above makes, spelled out for one domain so that a literal
 /// pinned in the same chain, `forAll(digits).example(70)`, takes the domain's type. Through the
 /// parameter pack alone, Swift 6.2 types the `70` as `Int` and refuses the chain.
 public func forAll<D: Domain>(_ domain: D) -> Property<D.Value> {
-  Property { source in source.draw(domain) }
+  Property(refusal: refusal(of: domain)) { source in source.draw(domain) }
 }
 
 /// A property: what it draws, and what it's set to do before `check` runs it. Each setting
@@ -19,11 +23,14 @@ public func forAll<D: Domain>(_ domain: D) -> Property<D.Value> {
 /// checked.
 public struct Property<each Value> {
   let draw: (Source) -> (repeat each Value)
+  /// Why a domain it draws from has no values, where the domain could say before drawing.
+  let refusal: String?
   var tries: Int?
   var seed: Seed?
   var examples: [(repeat each Value)] = []
 
-  init(drawing draw: @escaping (Source) -> (repeat each Value)) {
+  init(refusal: String?, drawing draw: @escaping (Source) -> (repeat each Value)) {
+    self.refusal = refusal
     self.draw = draw
   }
 
@@ -63,7 +70,7 @@ public struct Property<each Value> {
 
   /// `check`, its reports going through `reporting`.
   func check(reporting: Reporting, _ body: @escaping (repeat each Value) throws -> Void) async {
-    if let refusal = refusal() {
+    if let refusal {
       reporting.say(refusal)
       return
     }
@@ -73,14 +80,6 @@ public struct Property<each Value> {
     if let run, await examplesPass(run, body) {
       await triesPass(run, body)
     }
-  }
-
-  /// Why a domain this property draws from has no values, found by drawing once; nil when each
-  /// has some.
-  private func refusal() -> String? {
-    let source = Source.replay(Choices([]))
-    _ = draw(source)
-    return source.refusal
   }
 
   private func examplesPass(
@@ -101,11 +100,17 @@ public struct Property<each Value> {
     var stream = SplitMix64(seed: streamSeed(run.seed, name: run.name))
     var count = Count()
     while count.tried < run.tries {
-      let input = draw(Source.random(stream.next()))
-      switch await run.attempt({ try body(repeat each input) }) {
+      let source = Source.random(stream.next())
+      let input = draw(source)
+      if let refusal = source.refusal {
+        run.reporting.say(refusal)
+        return
+      }
+      let tried = await triedOnce(run, source) { try body(repeat each input) }
+      switch tried {
       case .passed: count.tried += 1
-      case .discarded:
-        count.discarded += 1
+      case .discarded(let by):
+        count.discards[by, default: 0] += 1
         if count.discarded > run.tries * discardsPerTry {
           run.giveUp(count)
           return
@@ -116,6 +121,20 @@ public struct Property<each Value> {
           message, header: "\(header) (seed \(run.seed))", counterexample: shown(repeat each input))
         return
       }
+    }
+  }
+
+  /// How one random try went: discarded by what rejected its input, if anything did, else run.
+  private func triedOnce(_ run: Run, _ source: Source, _ body: @escaping () throws -> Void) async
+    -> Ending
+  {
+    if let by = source.rejected {
+      return .discarded(by: by)
+    }
+    switch await run.attempt(body) {
+    case .passed: return .passed
+    case .discarded: return .discarded(by: "assume")
+    case .failed(let message): return .failed(message)
     }
   }
 
@@ -130,8 +149,19 @@ public struct Property<each Value> {
 /// At most this many discarded tries per try asked for before the property gives up.
 let discardsPerTry = 10
 
+/// How a random try ended: what discarded one, by its name, or what a failing one said.
+enum Ending {
+  case passed
+  case discarded(by: String)
+  case failed(String)
+}
+
 /// How far the random tries have come.
 struct Count {
   var tried = 0
-  var discarded = 0
+  /// How many tries each cause discarded: `assume`, `a filter`.
+  var discards: [String: Int] = [:]
+
+  /// How many tries were discarded, by every cause.
+  var discarded: Int { discards.values.reduce(0, +) }
 }

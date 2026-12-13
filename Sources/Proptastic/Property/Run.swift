@@ -59,12 +59,19 @@ struct Run {
   /// Records that the run gave up: too many tries discarded for the checks it made.
   func giveUp(_ count: Count) {
     let total = count.tried + count.discarded
-    let percent = (100 * count.discarded + total / 2) / total
+    // The most, and of two that discarded as many, the first in Rust's order.
+    var (by, most) = ("assume", 0)
+    for cause in discardCauses {
+      let discarded = count.discards[cause, default: 0]
+      if discarded > most {
+        (by, most) = (cause, discarded)
+      }
+    }
+    let percent = (100 * most + total / 2) / total
     let were = count.tried == 1 ? "was" : "were"
     let text = """
-      proptastic: \(name) gave up after \(counted(total, "try", "tries")): assume rejected \
-      \(percent)% of them (\(grouped(count.discarded))), so only \(grouped(count.tried)) \(were) \
-      checked.
+      proptastic: \(name) gave up after \(counted(total, "try", "tries")): \(by) rejected \
+      \(percent)% of them (\(grouped(most))), so only \(grouped(count.tried)) \(were) checked.
       Build values that meet it, in place of discarding the rest: combine domains so every value \
       qualifies, as in
         forAll(domain(integers(), integers()) { a, b in (min(a, b), max(a, b)) })
@@ -72,6 +79,10 @@ struct Run {
     reporting.say(text)
   }
 }
+
+/// What discards a try, in the order a tie between them is broken: a filter that found no value
+/// it keeps, and `assume`.
+let discardCauses = ["a filter", "assume"]
 
 /// Where a run's reports go: to the running test, at the property's line, as one issue each;
 /// or, in proptastic's own tests, wherever the test keeps them.

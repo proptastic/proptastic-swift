@@ -14,3 +14,9 @@ protocol Refusing {
   /// Why the domain has no values; nil when it has some.
   var refusal: String? { get }
 }
+
+/// Why `domain` has no values, where it can say before drawing; nil when it has some, or can't
+/// tell, as a domain of your own can't.
+func refusal(of domain: some Domain) -> String? {
+  (domain as? any Refusing)?.refusal
+}

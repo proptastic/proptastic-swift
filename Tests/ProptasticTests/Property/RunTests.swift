@@ -55,7 +55,7 @@ import Testing
   @Test func oneCheckedTryWasChecked() async throws {
     let issues = await reported { reporting in
       let run = Run.starting(Run.Asked(), in: .current, environment: [:], reporting: reporting)
-      run?.giveUp(Count(tried: 1, discarded: 12))
+      run?.giveUp(Count(tried: 1, discards: ["assume": 12]))
     }
     let said = try #require(issues.only)
     #expect(
@@ -93,5 +93,25 @@ import Testing
   @Test func noMessageIsTheHeaderAlone() {
     #expect(failure(" \n\t", header: "h") == "h")
     #expect(failure("", header: "h") == "h")
+  }
+}
+
+@Suite struct GivingUpTests {
+  func said(_ count: Count) async throws -> String {
+    let issues = await reported { reporting in
+      Run.starting(Run.Asked(), in: .current, environment: [:], reporting: reporting)?.giveUp(count)
+    }
+    return try #require(issues.only)
+  }
+
+  /// The cause that discarded the most is named, its own share; of two that discarded as many,
+  /// the first by name.
+  @Test func theCauseThatDiscardedMostIsNamed() async throws {
+    let filtered = try await said(Count(tried: 2, discards: ["assume": 3, "a filter": 5]))
+    #expect(filtered.contains("a filter rejected 50% of them (5), so only 2 were checked."))
+    let assumed = try await said(Count(tried: 2, discards: ["assume": 5, "a filter": 3]))
+    #expect(assumed.contains("assume rejected 50% of them (5)"))
+    let tied = try await said(Count(tried: 2, discards: ["assume": 4, "a filter": 4]))
+    #expect(tied.contains("a filter rejected 40% of them (4)"))
   }
 }
