@@ -31,6 +31,23 @@ import Testing
     #expect(try Settings(environment: ["PROPTASTIC_SHRINK": said]).shrink == true)
   }
 
+  @Test func theFilesSettingsAreRead() throws {
+    let settings = try Settings(environment: [
+      "PROPTASTIC_DIR": " out/props ", "PROPTASTIC_EVENTS": "False", "PROPTASTIC_REPLAY": "FALSE",
+      "PROPTASTIC_CORPUS": "off", "PROPTASTIC_CORPUS_RECORD": "True",
+    ])
+    #expect(settings.dir == "out/props")
+    #expect(!settings.events)
+    #expect(!settings.replay)
+    #expect(settings.corpus == "off")
+    #expect(settings.corpusRecord)
+    let kept = try Settings(environment: [
+      "PROPTASTIC_EVENTS": "no", "PROPTASTIC_REPLAY": "0", "PROPTASTIC_CORPUS_RECORD": "yes",
+    ])
+    #expect(kept.events && kept.replay && !kept.corpusRecord)
+    #expect(kept.dir == nil && kept.corpus == nil)
+  }
+
   @Test func zeroTriesIsAReplay() throws {
     #expect(try Settings(environment: ["PROPTASTIC_TRIES": "0"]).tries == 0)
   }
@@ -54,7 +71,8 @@ import Testing
   @Test func eachSettingIsNamedByItsVariable() {
     #expect(
       Setting.allCases.map(\.variable) == [
-        "PROPTASTIC_SEED", "PROPTASTIC_TRIES", "PROPTASTIC_SHRINK",
+        "PROPTASTIC_SEED", "PROPTASTIC_TRIES", "PROPTASTIC_SHRINK", "PROPTASTIC_DIR",
+        "PROPTASTIC_EVENTS", "PROPTASTIC_REPLAY", "PROPTASTIC_CORPUS", "PROPTASTIC_CORPUS_RECORD",
       ])
   }
 }

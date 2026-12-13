@@ -71,7 +71,7 @@ import Testing
     }
     #expect(outcome({}) == .passed)
     #expect(outcome({ throw Discarded() }) == .discarded)
-    let broken = Failure(message: "Broken()", kind: .thrown(type: String(reflecting: Broken.self)))
+    let broken = Fault(message: "Broken()", kind: .thrown(type: String(reflecting: Broken.self)))
     #expect(outcome({ throw Broken() }) == .failed(broken))
   }
 }

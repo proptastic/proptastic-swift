@@ -1,5 +1,5 @@
 /// How a try failed: what it said, and whether it threw or recorded an issue.
-struct Failure: Equatable, Sendable {
+struct Fault: Equatable, Sendable {
   /// Where a failure came from.
   enum Kind: Equatable, Sendable {
     /// It threw an error of this type.
@@ -15,7 +15,7 @@ struct Failure: Equatable, Sendable {
   /// it for another (E29): a thrown error and a recorded issue never are; two thrown errors are
   /// when they're of one type and say a message of the same shape; two issues when they were
   /// recorded at the same place, or say a message of the same shape.
-  func same(_ other: Failure) -> Bool {
+  func same(_ other: Fault) -> Bool {
     switch (kind, other.kind) {
     case (.thrown(let type), .thrown(let otherType)):
       return type == otherType && shape(message) == shape(other.message)

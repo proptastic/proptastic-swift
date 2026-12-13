@@ -2,7 +2,7 @@ import Testing
 
 @testable import Proptastic
 
-@Suite struct FailureTests {
+@Suite struct FaultTests {
   @Test(arguments: [
     ("left: 3\nright: -4.25", "left: #\nright: #"),
     (#"name "al\"ice" and "bob""#, #"name "…" and "…""#),
@@ -22,13 +22,13 @@ import Testing
   }
 
   /// An issue recorded saying `message`, at `place`.
-  func issue(_ message: String, at place: String?) -> Failure {
-    Failure(message: message, kind: .issue(at: place))
+  func issue(_ message: String, at place: String?) -> Fault {
+    Fault(message: message, kind: .issue(at: place))
   }
 
   /// An error of the type `type` thrown, saying `message`.
-  func thrown(_ message: String, _ type: String) -> Failure {
-    Failure(message: message, kind: .thrown(type: type))
+  func thrown(_ message: String, _ type: String) -> Fault {
+    Fault(message: message, kind: .thrown(type: type))
   }
 
   @Test func oneIssuePlaceOrOneShapeIsOneFailure() {

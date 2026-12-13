@@ -3,19 +3,32 @@ import Testing
 
 /// Starts a property over one draw from each domain: `forAll(lists(integers()))`, or several,
 /// `forAll(names, amounts)`, as many as Swift's parameter packs take.
-public func forAll<each D: IntoDomain>(_ domain: repeat each D) -> Property<repeat (each D).Value> {
+public func forAll<each D: IntoDomain>(
+  _ domain: repeat each D, fileID: String = #fileID, filePath: String = #filePath,
+  line: Int = #line
+) -> Property<repeat (each D).Value> {
   var refusals: [String?] = []
+  var shapes: [String] = []
   repeat refusals.append(refusal(of: each domain))
-  return Property(refusal: refusals.lazy.compactMap { $0 }.first) { source in
+  repeat shapes.append(String(reflecting: type(of: each domain)))
+  var property = Property(refusal: refusals.lazy.compactMap { $0 }.first) { source in
     (repeat source.draw(each domain, in: .draw))
   }
+  property.origin = Origin(fileID: fileID, filePath: filePath, line: line)
+  property.shape = shapes.joined(separator: ", ")
+  return property
 }
 
 /// One draw: the property the form above makes, spelled out for one domain so that a literal
 /// pinned in the same chain, `forAll(digits).example(70)`, takes the domain's type. Through the
 /// parameter pack alone, Swift 6.2 types the `70` as `Int` and refuses the chain.
-public func forAll<D: IntoDomain>(_ domain: D) -> Property<D.Value> {
-  Property(refusal: refusal(of: domain)) { source in source.draw(domain, in: .draw) }
+public func forAll<D: IntoDomain>(
+  _ domain: D, fileID: String = #fileID, filePath: String = #filePath, line: Int = #line
+) -> Property<D.Value> {
+  var property = Property(refusal: refusal(of: domain)) { source in source.draw(domain, in: .draw) }
+  property.origin = Origin(fileID: fileID, filePath: filePath, line: line)
+  property.shape = String(reflecting: D.self)
+  return property
 }
 
 /// A property: what it draws, and what it's set to do before `check` runs it. Each setting
@@ -28,6 +41,11 @@ public struct Property<each Value> {
   var tries: Int?
   var seed: Seed?
   var examples: [(repeat each Value)] = []
+  /// Where its `forAll(…)` is called, which places its files.
+  var origin: Origin?
+  /// Its domains' types, as the manifest's `domains` says them: changing a domain changes it,
+  /// which marks the corpus's entries stale.
+  var shape = ""
 
   init(refusal: String?, drawing draw: @escaping (Source) -> (repeat each Value)) {
     self.refusal = refusal
@@ -65,20 +83,28 @@ public struct Property<each Value> {
     sourceLocation: SourceLocation = #_sourceLocation,
     _ body: @escaping (repeat each Value) throws -> Void
   ) async {
-    await check(reporting: .issues(at: sourceLocation), body)
+    await check(reporting: .issues(at: sourceLocation), keeping: origin, body)
   }
 
-  /// `check`, its reports going through `reporting`.
-  func check(reporting: Reporting, _ body: @escaping (repeat each Value) throws -> Void) async {
+  /// `check`, its reports going through `reporting`, its files kept by its package's `origin`;
+  /// none without one, as proptastic's own tests leave none unless they ask.
+  func check(
+    reporting: Reporting, keeping origin: Origin? = nil,
+    environment: [String: String] = ProcessInfo.processInfo.environment,
+    _ body: @escaping (repeat each Value) throws -> Void
+  ) async {
     if let refusal {
       reporting.say(refusal)
       return
     }
     let asked = Run.Asked(tries: tries, seed: seed)
-    let environment = ProcessInfo.processInfo.environment
-    let run = Run.starting(asked, in: .current, environment: environment, reporting: reporting)
-    if let run, await examplesPass(run, body) {
-      await triesPass(run, body)
+    guard
+      var run = Run.starting(asked, in: .current, environment: environment, reporting: reporting)
+    else { return }
+    run.kept = origin.map { Kept(run, at: $0, shape: shape) }
+    if await examplesPass(run, body) {
+      run.kept?.record()
+      if await savedPasses(run, body) { await triesPass(run, body) }
     }
   }
 
@@ -87,11 +113,11 @@ public struct Property<each Value> {
   ) async -> Bool {
     for index in examples.indices {
       let example = examples[index]
-      if case .failed(let failed) = await run.attempt({ try body(repeat each example) }) {
+      if case .failed(let fault) = await run.attempt({ try body(repeat each example) }) {
         let header = "\(run.name) failed on example \(index + 1) of \(examples.count)"
-        run.report(
-          failed.message, header: header, key: "counterexample",
-          counterexample: shown(repeat each example))
+        run.failed(
+          Failure(message: fault.message, header: header, values: drawn(repeat each example)),
+          example: index + 1)
         return false
       }
     }
@@ -99,14 +125,16 @@ public struct Property<each Value> {
   }
 
   private func triesPass(_ run: Run, _ body: @escaping (repeat each Value) throws -> Void) async {
-    var stream = SplitMix64(seed: streamSeed(run.seed, name: run.name))
+    var sources = Sources(run)
     var count = Count()
-    while count.tried < run.tries {
-      let source = Source.random(stream.next())
+    while count.tried < sources.limit {
+      let source = sources.next(after: count)
       let input = draw(source)
-      guard refusedNothing(source, run) else { return }
-      let tried = await triedOnce(run, source) { try body(repeat each input) }
-      switch tried {
+      if let refusal = source.refusal {
+        run.reporting.say(refusal)
+        return
+      }
+      switch await triedOnce(run, source, { try body(repeat each input) }) {
       case .passed: count.tried += 1
       case .discarded(let by):
         count.discards[by, default: 0] += 1
@@ -114,23 +142,18 @@ public struct Property<each Value> {
           run.giveUp(count)
           return
         }
-      case .failed(let failed):
-        let found = Found(failed, of: source, shown: shown(repeat each input), on: count.tried + 1)
-        report(run, await shrunk(found, run, body))
+      case .failed(let fault):
+        let found = sources.found(after: count, on: source)
+        await failed(
+          Caught(found: found, fault: fault, values: drawn(repeat each input)), run, body)
         return
       }
     }
-  }
-
-  /// Whether `source`'s draws were refused nothing; else it says why through `run`.
-  private func refusedNothing(_ source: Source, _ run: Run) -> Bool {
-    guard let refusal = source.refusal else { return true }
-    run.reporting.say(refusal)
-    return false
+    run.passed(count, corpus: sources.fromCorpus(after: count))
   }
 
   /// How one random try went: discarded by what rejected its input, if anything did, else run.
-  private func triedOnce(_ run: Run, _ source: Source, _ body: @escaping () throws -> Void) async
+  func triedOnce(_ run: Run, _ source: Source, _ body: @escaping () throws -> Void) async
     -> Ending
   {
     if let by = source.rejected {
@@ -139,15 +162,15 @@ public struct Property<each Value> {
     switch await run.attempt(body) {
     case .passed: return .passed
     case .discarded: return .discarded(by: "assume")
-    case .failed(let failed): return .failed(failed)
+    case .failed(let fault): return .failed(fault)
     }
   }
 
-  /// The drawn values as the failure shows them, one draw after another.
-  func shown(_ input: repeat each Value) -> String {
+  /// Each drawn value as the failure shows it, one draw after another.
+  func drawn(_ input: repeat each Value) -> [String] {
     var parts: [String] = []
     repeat parts.append(String(describing: each input))
-    return parts.joined(separator: ", ")
+    return parts
   }
 }
 
@@ -158,7 +181,7 @@ let discardsPerTry = 10
 enum Ending {
   case passed
   case discarded(by: String)
-  case failed(Failure)
+  case failed(Fault)
 }
 
 /// How far the random tries have come.

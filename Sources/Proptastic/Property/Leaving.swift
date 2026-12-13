@@ -1,0 +1,153 @@
+import Foundation
+
+/// A failure as it's reported: the check's own message, the header, and each drawn value as the
+/// failure shows it.
+struct Failure {
+  var message: String
+  var header: String
+  var values: [String]
+  /// Whether its input was shrunk.
+  var shrunk = false
+  /// Whether its input passed when it ran again.
+  var flaky = false
+
+  /// The drawn values, one after another.
+  var shown: String { values.joined(separator: ", ") }
+
+  /// proptastic's report, as the failure prints it after the check's message: the counterexample
+  /// under `shrunk counterexample` where it was shrunk, and a flaky one's warning.
+  var rendered: String {
+    let key = shrunk ? "shrunk counterexample" : "counterexample"
+    return "\(header)\n  \(key): \(shown)" + (flaky ? "\n  ! " + flakyWarning : "")
+  }
+
+  /// What every failure's event says: whether it shrank or was flaky, the input, the check's
+  /// message.
+  var said: [(String, JSON)] {
+    let drawn = values.map { JSON.object([("name", .null), ("text", .string($0))]) }
+    return [
+      ("shrunk", .bool(shrunk)), ("flaky", .bool(flaky)),
+      ("counterexample", .object([("text", .string(shown)), ("values", .array(drawn))])),
+    ]
+  }
+}
+
+/// An input a run found failing, rather than a pinned example: its choices, the seed they came
+/// from, the tries up to it, that one included, and whether it was a corpus entry.
+struct Found {
+  var choices: Choices
+  var seed: Seed
+  var tries: Int
+  var discarded: Int
+  var fromCorpus: Bool
+  /// Whether it passed when it ran again.
+  var flaky = false
+  /// Whether it was shrunk, and how many candidates shrinking kept.
+  var shrunk = false
+  var steps = 0
+}
+
+/// Where each random try's choices come from: the corpus's entries first, then the stream the
+/// seed keys on the test's name.
+struct Sources {
+  var stream: SplitMix64
+  let entries: [Entry]
+  /// How many tries to make: the corpus's entries are among the tries, or the tries alone when
+  /// there are none.
+  let limit: Int
+  let seed: Seed
+
+  init(_ run: Run) {
+    stream = SplitMix64(seed: streamSeed(run.seed, name: run.name))
+    entries = run.kept?.entries() ?? []
+    limit = run.tries > 0 ? run.tries : entries.count
+    seed = run.seed
+  }
+
+  /// The next try's source, after the tries `count` says were made.
+  mutating func next(after count: Count) -> Source {
+    let made = count.tried + count.discarded
+    return made < entries.count ? .replay(entries[made].choices) : .random(stream.next())
+  }
+
+  /// How many of the tries `count` says were made were the corpus's entries.
+  func fromCorpus(after count: Count) -> Int {
+    min(entries.count, count.tried + count.discarded)
+  }
+
+  /// The input `source` drew, which failed after the tries `count` says passed.
+  func found(after count: Count, on source: Source) -> Found {
+    Found(
+      choices: source.choices, seed: seed, tries: count.tried + 1, discarded: count.discarded,
+      fromCorpus: count.tried + count.discarded < entries.count)
+  }
+}
+
+extension Run {
+  /// How long it has run, in milliseconds.
+  var milliseconds: Int { Int(Date().timeIntervalSince(started) * 1000) }
+
+  /// Reports a pinned example's failure, `example` counting from 1, and writes its event.
+  func failed(_ failure: Failure, example: Int) {
+    report(failure)
+    let fields = [("example", JSON.number(example))] + failure.said
+    kept?.write(
+      "property-failed",
+      fields + [("assertion", .string(failure.message)), ("rendered", .string(failure.rendered))])
+  }
+
+  /// Reports a failure on an input the run found, saves its counterexample, adds it to the corpus
+  /// when each one is recorded, and writes its event with the counterexample's id.
+  func failed(_ failure: Failure, found: Found) {
+    report(failure)
+    guard let kept else { return }
+    let id = kept.save(found.choices, seed: found.seed)
+    kept.add(found.choices, input: failure.shown)
+    let counted: [(String, JSON)] = [
+      ("id", .string(id)), ("tries", .number(found.tries)), ("discarded", .number(found.discarded)),
+      ("shrinkSteps", .number(found.steps)), ("fromCorpus", .bool(found.fromCorpus)),
+      ("seed", .string(found.seed.description)),
+    ]
+    let after: [(String, JSON)] = [
+      ("failsForAny", .array([])), ("assertion", .string(failure.message)),
+      ("statistics", .object([])), ("durationMs", .number(milliseconds)),
+      ("rendered", .string(failure.rendered)), ("pin", .null), ("rerun", .null),
+      ("location", .null),
+    ]
+    kept.write("property-failed", counted + failure.said + after)
+  }
+
+  /// Writes the event of a property that passed: its tries, corpus entries among them.
+  func passed(_ count: Count, corpus: Int) {
+    kept?.write(
+      "property-passed",
+      [
+        ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
+        ("seed", .string(seed.description)), ("corpus", .number(corpus)),
+        ("profile", .string("local")), ("statistics", .object([])),
+        ("durationMs", .number(milliseconds)),
+      ])
+  }
+}
+
+extension Property {
+  /// The counterexample the last run saved, first: it fails the property again, and is reported
+  /// as the failure, or it goes. Whether the property goes on to its tries.
+  func savedPasses(_ run: Run, _ body: @escaping (repeat each Value) throws -> Void) async -> Bool {
+    guard let saved = run.kept?.saved() else { return true }
+    let source = Source.replay(saved.choices)
+    let input = draw(source)
+    guard case .failed(let bug) = await triedOnce(run, source, { try body(repeat each input) })
+    else {
+      run.kept?.passedSaved()
+      return true
+    }
+    let seed = Seed(saved.seed)
+    let header = "\(run.name) failed on its saved counterexample (seed \(seed))"
+    let found = Found(
+      choices: source.choices, seed: seed, tries: 0, discarded: 0, fromCorpus: false)
+    run.failed(
+      Failure(message: bug.message, header: header, values: drawn(repeat each input)), found: found)
+    return false
+  }
+}

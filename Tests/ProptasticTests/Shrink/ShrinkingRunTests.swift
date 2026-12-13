@@ -17,11 +17,13 @@ func seeded(_ reporting: Reporting, _ environment: [String: String] = [:]) throw
     Run.starting(asked, in: .current, environment: environment, reporting: reporting))
 }
 
-/// A failure the third try found: a 7, which threw `Broke`.
-let foundSeven = Found(
-  choices: under(9, [7]),
-  failure: Failure(message: "Broke()", kind: .thrown(type: String(reflecting: Broke.self))),
-  shown: "7", tries: 3)
+/// A failure the third try found from seed 0x5eed: a 7, which threw `Broke`.
+let foundSeven = Caught(
+  found: Found(
+    choices: Choices(under(9, [7])), seed: Seed(0x5eed), tries: 3, discarded: 0,
+    fromCorpus: false),
+  fault: Fault(message: "Broke()", kind: .thrown(type: String(reflecting: Broke.self))),
+  values: ["7"])
 
 /// How many times a check has run.
 final class Calls: @unchecked Sendable {
@@ -41,10 +43,9 @@ final class Calls: @unchecked Sendable {
     let reports = await reported { reporting in
       guard let run = try? seeded(reporting) else { return }
       let property = forAll(Digits())
-      let found = await property.shrunk(foundSeven, run) { _ in
+      await property.failed(foundSeven, run) { _ in
         if calls.next() < 0 { throw Broke() }
       }
-      property.report(run, found)
     }
     #expect(
       try #require(reports.only) == """
@@ -62,36 +63,36 @@ final class Calls: @unchecked Sendable {
     let reports = await reported { reporting in
       guard let run = try? seeded(reporting, ["PROPTASTIC_SHRINK": "false"]) else { return }
       let property = forAll(Digits())
-      property.report(run, await property.shrunk(foundSeven, run) { _ in throw Broke() })
+      await property.failed(foundSeven, run) { _ in throw Broke() }
     }
     #expect(try #require(reports.only).hasSuffix("(seed 0x5eed)\n  counterexample: 7"))
   }
 
   @Test func aFailureThatComesBackAnotherWayIsKeptAsFound() async throws {
     let calls = Calls()
-    var found: Found?
+    var caught: Caught?
     _ = await reported { reporting in
       guard let run = try? seeded(reporting) else { return }
-      found = await forAll(Digits()).shrunk(foundSeven, run) { _ in
+      caught = await forAll(Digits()).shrunk(foundSeven, run) { _ in
         if calls.next() == 0 { throw Broke() }
         throw BrokeOtherwise()
       }
     }
-    let kept = try #require(found)
-    #expect(kept.choices == foundSeven.choices && !kept.shrunk && !kept.flaky)
+    let kept = try #require(caught).found
+    #expect(kept.choices == foundSeven.found.choices && !kept.shrunk && !kept.flaky)
   }
 
   @Test func aSmallerInputThatFailsAnotherWayIsNoStep() async throws {
-    var found: Found?
+    var caught: Caught?
     _ = await reported { reporting in
       guard let run = try? seeded(reporting) else { return }
-      found = await forAll(Digits()).shrunk(foundSeven, run) { digit in
+      caught = await forAll(Digits()).shrunk(foundSeven, run) { digit in
         if digit == 0 { throw BrokeOtherwise() }
         if digit >= 5 { throw Broke() }
       }
     }
-    let shrunk = try #require(found)
-    #expect(shrunk.shown == "5" && shrunk.shrunk)
+    let shrunk = try #require(caught)
+    #expect(shrunk.values == ["5"] && shrunk.found.shrunk && shrunk.found.steps > 0)
   }
 
   @Test(arguments: ["rejected", "refused"])
@@ -110,14 +111,14 @@ final class Calls: @unchecked Sendable {
         let digit = source.draw(Digits())
         return digit < 3 ? source.draw(refused) : digit + 0 * source.draw(Digits())
       }
-    var found: Found?
+    var caught: Caught?
     _ = await reported { reporting in
       guard let run = try? seeded(reporting) else { return }
       var seven = foundSeven
-      seven.choices = by == "rejected" ? under(9, [7]) : under(9, [7, 0])
-      found = await forAll(domain).shrunk(seven, run) { _ in throw Broke() }
+      seven.found.choices = Choices(by == "rejected" ? under(9, [7]) : under(9, [7, 0]))
+      caught = await forAll(domain).shrunk(seven, run) { _ in throw Broke() }
     }
-    #expect(try #require(found).shown == "3")
+    #expect(try #require(caught).values == ["3"])
   }
 
   @Test func aTryThatRecordsTwoIssuesIsPlacedAtTheFirst() async throws {

@@ -8,9 +8,16 @@ struct Run {
   let name: String
   let seed: Seed
   let tries: Int
-  /// Whether a failure is shrunk: unless `PROPTASTIC_SHRINK` says `false`.
-  let shrinking: Bool
   let reporting: Reporting
+  /// The settings it started with.
+  var settings = Settings()
+  /// Where its seed came from, as the manifest says it: `chain`, `setting` or `random`.
+  var seeded = "random"
+  /// When it started.
+  var started = Date()
+  /// What it leaves for the CLI and the next run; nil in proptastic's own tests, which leave
+  /// nothing.
+  var kept: Kept?
 
   /// What the property itself asked for, before the environment has its say.
   struct Asked {
@@ -35,9 +42,12 @@ struct Run {
       return nil
     }
     let seed = asked.seed ?? settings.seed ?? Seed(.random(in: .min ... .max))
-    return Run(
+    var run = Run(
       test: test, name: test.name, seed: seed, tries: settings.tries ?? asked.tries ?? 100,
-      shrinking: settings.shrink, reporting: reporting)
+      reporting: reporting)
+    run.settings = settings
+    run.seeded = asked.seed != nil ? "chain" : settings.seed != nil ? "setting" : "random"
+    return run
   }
 
   /// Runs one try, in a scope that keeps every issue the try records from the test (S7), and
@@ -53,14 +63,10 @@ struct Run {
     return tried.outcome
   }
 
-  /// Records the failure, once, at the property's line: the check's message, the header, then
-  /// the counterexample under `key`, `shrunk counterexample` or `counterexample`, and any warning.
-  func report(
-    _ message: String, header: String, key: String, counterexample: String, warning: String? = nil
-  ) {
-    let warned = warning.map { warning in "\n  ! " + warning } ?? ""
-    let facts = "\(header)\n  \(key): \(counterexample)\(warned)"
-    reporting.say(failure(message, header: facts))
+  /// Records `failure`, once, at the property's line: the check's message, then proptastic's
+  /// report.
+  func report(_ failure: Failure) {
+    reporting.say(Proptastic.failure(failure.message, header: failure.rendered))
   }
 
   /// Records that the run gave up: too many tries discarded for the checks it made.
@@ -103,7 +109,7 @@ enum Outcome: Equatable {
   /// `assume` skipped it.
   case discarded
   /// It threw or recorded an issue: what they said, and how.
-  case failed(Failure)
+  case failed(Fault)
 }
 
 /// One try's check, and what it threw and recorded. Shared with the issue scope's handler, which
@@ -138,12 +144,12 @@ final class Tried: @unchecked Sendable {
   var outcome: Outcome {
     lock.withLock {
       if !issues.isEmpty {
-        return .failed(Failure(message: issues.joined(separator: "\n"), kind: .issue(at: place)))
+        return .failed(Fault(message: issues.joined(separator: "\n"), kind: .issue(at: place)))
       }
       guard let thrown else { return .passed }
       if thrown is Discarded { return .discarded }
       let type = String(reflecting: Swift.type(of: thrown))
-      return .failed(Failure(message: String(describing: thrown), kind: .thrown(type: type)))
+      return .failed(Fault(message: String(describing: thrown), kind: .thrown(type: type)))
     }
   }
 }
