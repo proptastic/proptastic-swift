@@ -59,11 +59,10 @@ struct Run {
   /// Records that the run gave up: too many tries discarded for the checks it made.
   func giveUp(_ count: Count) {
     let total = count.tried + count.discarded
-    // The most, and of two that discarded as many, the first in Rust's order.
+    // The most, and of two that discarded as many, the first by name, as Rust's map orders them.
     var (by, most) = ("assume", 0)
-    for cause in discardCauses {
-      let discarded = count.discards[cause, default: 0]
-      if discarded > most {
+    for cause in count.discards.keys.sorted() {
+      if let discarded = count.discards[cause], discarded > most {
         (by, most) = (cause, discarded)
       }
     }
@@ -79,10 +78,6 @@ struct Run {
     reporting.say(text)
   }
 }
-
-/// What discards a try, in the order a tie between them is broken: a filter that found no value
-/// it keeps, and `assume`.
-let discardCauses = ["a filter", "assume"]
 
 /// Where a run's reports go: to the running test, at the property's line, as one issue each;
 /// or, in proptastic's own tests, wherever the test keeps them.
