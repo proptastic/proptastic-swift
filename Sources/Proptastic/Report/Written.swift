@@ -141,7 +141,7 @@ private func integer<Whole: FixedWidthInteger>(_ value: Whole) -> String {
 private func floatingPoint<Real: BinaryFloatingPoint>(_ value: Real) -> String {
   let name = String(describing: Real.self)
   if value.isNaN { return name + ".nan" }
-  if value.isInfinite { return (value < 0 ? "-" : "") + name + ".infinity" }
+  if value.isInfinite { return (value.sign == .minus ? "-" : "") + name + ".infinity" }
   let digits = String(describing: value)
   return Real.self == Double.self ? digits : "\(digits) as \(name)"
 }
@@ -200,22 +200,14 @@ func naturallyBefore(_ first: String, _ second: String) -> Bool {
   var left = Substring(first).unicodeScalars
   var right = Substring(second).unicodeScalars
   while let one = left.first, let other = right.first {
-    if isDigit(one) && isDigit(other) {
-      let ones = left.prefix(while: isDigit)
-      let others = right.prefix(while: isDigit)
-      let (oneValue, otherValue) = (significant(ones), significant(others))
-      if oneValue != otherValue {
-        return oneValue.count == otherValue.count
-          ? oneValue < otherValue : oneValue.count < otherValue.count
-      }
-      left = left.dropFirst(ones.count)
-      right = right.dropFirst(others.count)
-    } else if one != other {
-      return one.value < other.value
-    } else {
-      left = left.dropFirst()
-      right = right.dropFirst()
-    }
+    let digits = isDigit(one) && isDigit(other)
+    let ones = digits ? left.prefix(while: isDigit) : left.prefix(1)
+    let others = digits ? right.prefix(while: isDigit) : right.prefix(1)
+    let (oneKey, otherKey) = (orderKey(ones, digits: digits), orderKey(others, digits: digits))
+    if oneKey.lexicographicallyPrecedes(otherKey) { return true }
+    if otherKey.lexicographicallyPrecedes(oneKey) { return false }
+    left = left.dropFirst(ones.count)
+    right = right.dropFirst(others.count)
   }
   return left.count < right.count
 }
@@ -225,7 +217,10 @@ private func isDigit(_ scalar: Unicode.Scalar) -> Bool {
   ("0"..."9").contains(scalar)
 }
 
-/// A run of digits without its leading zeros, as text that orders as its value among runs as long.
-private func significant(_ digits: Substring.UnicodeScalarView) -> String {
-  String(digits.drop { scalar in scalar == "0" })
+/// How a piece of text orders: a run of `digits` by its value, its length without leading zeros
+/// and then its digits; a character by its code point.
+private func orderKey(_ piece: Substring.UnicodeScalarView, digits: Bool) -> [UInt32] {
+  guard digits else { return piece.map(\.value) }
+  let significant = piece.drop { scalar in scalar == "0" }
+  return [UInt32(significant.count)] + significant.map(\.value)
 }

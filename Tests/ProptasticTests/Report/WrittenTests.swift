@@ -131,7 +131,7 @@ func written(_ value: Any) -> String? {
   @Test func digitsOrderByTheirValueAndTheRestByCodePoint() {
     let before: [(String, String)] = [
       ("2", "10"), ("12", "13"), ("a", "b"), ("a", "ab"), ("1", "a"), ("a1b", "a01c"),
-      ("x2y9", "x2y10"),
+      ("x2y9", "x2y10"), ("aa", "ab"), ("ab", "b"),
     ]
     for (first, second) in before {
       #expect(naturallyBefore(first, second), "\(first) before \(second)")

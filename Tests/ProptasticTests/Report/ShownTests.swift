@@ -31,6 +31,12 @@ enum Payment {
   case split(first: Int, second: String)
 }
 
+/// A key that describes itself.
+struct Tag: Hashable, CustomStringConvertible {
+  var name: String
+  var description: String { name }
+}
+
 /// A class, shown as Swift describes it.
 final class Account {}
 
@@ -63,6 +69,8 @@ final class Account {}
   @Test func aSetsItemsAndADictionarysEntriesAreInAStableOrder() {
     #expect(shown(Set([10, 9, 1, 100])).flat == "Set([1, 9, 10, 100])")
     #expect(shown(["b": [1], "a2": [2], "a10": [3]]).flat == #"["a2": [2], "a10": [3], "b": [1]]"#)
+    // By the key alone: by the whole entry, `(a+, 2)` would come before `(a, 1)`.
+    #expect(shown([Tag(name: "a+"): 2, Tag(name: "a"): 1]).flat == "[a: 1, a+: 2]")
   }
 
   @Test func bytesAreShownInHex() {
