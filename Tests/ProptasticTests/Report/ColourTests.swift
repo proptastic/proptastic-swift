@@ -56,11 +56,13 @@ func dim(_ text: String) -> String { Colour.code(Colour.dim, text) }
       "1000 is too big", " p failed after 2 tries (seed 0x5)", "p failed after 2 tries (seed 0x)",
       "p failed after 2 tries (seed 0xfg)", "p failed after 2 tries (seed 5)",
       "p failed after 2 tries (seed 0x5", "p failed on its example", "p",
-      "p failed (seed 0x５)",
+      "p failed (seed 0x５)", "p failed after 2 tries (seed 0x55",
     ] {
       #expect(paint(line) == line, "\(line)")
     }
     #expect(paint("p failedly ran (seed 0x5)") == "\(bold("p")) failedly ran (seed \(cyan("0x5")))")
+    #expect(
+      paint("p passed after 2 (seed 0x5)") == "\(bold("p")) passed after 2 (seed \(cyan("0x5")))")
   }
 
   @Test func eachFactsKeyIsDimAndItsValueAsTheKeySays() {

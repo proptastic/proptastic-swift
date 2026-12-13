@@ -38,6 +38,12 @@ func array(_ items: [Spelled]) -> Spelled {
         == "Optional([\n    1000000000000,\n    1000000000001,\n])")
   }
 
+  @Test func theBracketedItemBreaksFromWhereItStarts() {
+    let optional = Spelled.items(
+      open: "Optional(", items: [array([.text("1"), .text("2")])], close: ")")
+    #expect(optional.rendered(from: 0, indent: 0, width: 12) == "Optional([\n    1,\n    2,\n])")
+  }
+
   @Test func aLiteralAloneNeverBreaks() {
     let long = Spelled.text("\"" + String(repeating: "a", count: 40) + "\"")
     let optional = Spelled.items(open: "Optional(", items: [long], close: ")")

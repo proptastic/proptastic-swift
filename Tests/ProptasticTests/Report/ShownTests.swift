@@ -62,12 +62,15 @@ final class Account {}
 
   @Test func aTupleShowsItsLabelsWhereItHasThem() {
     #expect(shown((1, "a")).flat == #"(1, "a")"#)
+    #expect(shown((1, "it's\u{0}")).flat == #"(1, "it's\u{0}")"#)
     #expect(shown((low: 1, high: "\u{ad}")).flat == #"(low: 1, high: "\u{ad}")"#)
   }
 
   @Test func aStructWithNoDescriptionShowsItsFields() {
     #expect(shown(Order(held: 0, note: "a\u{2028}")).flat == #"Order(held: 0, note: "a\u{2028}")"#)
     #expect(shown(Holder(inner: Marked())).flat == #"Holder(inner: mark\u{202e}ed)"#)
+    // Swift's own description writes these `\'` and `\0`: never what a failure shows.
+    #expect(shown(Order(held: 1, note: "it's\u{0}")).flat == #"Order(held: 1, note: "it's\u{0}")"#)
   }
 
   @Test func aTypesOwnDescriptionIsShownWithWhatCantBeSeenEscaped() {
@@ -79,6 +82,7 @@ final class Account {}
     #expect(shown(Payment.cash).flat == "cash")
     #expect(shown(Payment.card("\u{200f}")).flat == #"card("\u{200f}")"#)
     #expect(shown(Payment.split(first: 1, second: "b")).flat == #"split(first: 1, second: "b")"#)
+    #expect(shown(Payment.card("it's\u{0}")).flat == #"card("it's\u{0}")"#)
   }
 
   @Test func aClassIsShownAsSwiftDescribesIt() {

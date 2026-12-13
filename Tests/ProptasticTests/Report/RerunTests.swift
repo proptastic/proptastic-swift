@@ -46,14 +46,14 @@ func rerun(
 
   @Test func theSettingsThatShapedTheRunFollowTheSeedInOrder() throws {
     let shaped = [
-      "PROPTASTIC_INCOMPLETE": "fail", "PROPTASTIC_CERTAINTY": "0.001",
+      "PROPTASTIC_INCOMPLETE": "fail", "PROPTASTIC_CERTAINTY": "1E-9",
       "PROPTASTIC_PROFILE": " Nightly ", "PROPTASTIC_TRIES": "20000", "PROPTASTIC_SHRINK": "false",
       "PROPTASTIC_BUDGET": "2s",
     ]
     #expect(
       rerun(try testID("t()"), shaped)
         == "PROPTASTIC_SEED=0x5eed PROPTASTIC_TRIES=20000 PROPTASTIC_PROFILE=nightly "
-        + "PROPTASTIC_CERTAINTY=0.001 PROPTASTIC_INCOMPLETE=fail swift test --filter "
+        + "PROPTASTIC_CERTAINTY=1E-9 PROPTASTIC_INCOMPLETE=fail swift test --filter "
         + #"'ProptasticTests.t\('"#)
     #expect(
       rerun(try testID("t()"), ["PROPTASTIC_TRIES": " ", "PROPTASTIC_CERTAINTY": "1 in 9"])
