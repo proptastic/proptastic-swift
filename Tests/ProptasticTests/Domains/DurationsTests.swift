@@ -68,13 +68,13 @@ private let max = UInt64.max
   }
 
   @Test func aStepIsAWholeNumberOfNanosecondsUpToADay() {
-    #expect(Step(.seconds(900)).nanos == 900_000_000_000)
-    #expect(Step(.seconds(86_400)).nanos == nanosPerDay)
-    #expect(Step(.seconds(86_401)).nanos == 0)
-    #expect(Step(.zero).nanos == 0)
-    #expect(Step(.seconds(-1)).nanos == 0)
-    #expect(Step(.nanoseconds(1)).nanos == 1)
-    #expect(Step(Duration(secondsComponent: 0, attosecondsComponent: 1_500_000_000)).nanos == 0)
+    #expect(GridStep(.seconds(900)).nanos == 900_000_000_000)
+    #expect(GridStep(.seconds(86_400)).nanos == nanosPerDay)
+    #expect(GridStep(.seconds(86_401)).nanos == 0)
+    #expect(GridStep(.zero).nanos == 0)
+    #expect(GridStep(.seconds(-1)).nanos == 0)
+    #expect(GridStep(.nanoseconds(1)).nanos == 1)
+    #expect(GridStep(Duration(secondsComponent: 0, attosecondsComponent: 1_500_000_000)).nanos == 0)
   }
 
   @Test func aRangeWithNoLengthIsRefused() {
