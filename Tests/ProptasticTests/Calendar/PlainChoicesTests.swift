@@ -21,7 +21,7 @@ private let march = Day(year: 2026, month: 3, day: 1)
   @Test func eachDrawnDateTimeIsDrawnAgainFromItsPlainChoices() throws {
     let low = at(march, 3_600, 250)
     let high = at(march.plus(2), 7_200, 500)
-    let hourly = Step(nanos: 3_600 * nanosPerSecond, said: "1h")
+    let hourly = GridStep(nanos: 3_600 * nanosPerSecond, said: "1h")
     let domains = [
       Stamps.window,
       try Stamps(said: "dateTimes()", low: low, high: high, step: nil),
@@ -53,7 +53,7 @@ private let march = Day(year: 2026, month: 3, day: 1)
     #expect(free.plainChoices(of: at(march, 11, 501)) == nil)
     #expect(free.plainChoices(of: at(march, 12)) == nil)
     #expect(free.plainChoices(of: at(march.plus(1), 10, 250)) == nil)
-    let hourly = Step(nanos: 3_600 * nanosPerSecond, said: "1h")
+    let hourly = GridStep(nanos: 3_600 * nanosPerSecond, said: "1h")
     let grid = try Stamps(said: "dateTimes()", low: low, high: at(march, 7_200), step: hourly)
     #expect(grid.plainChoices(of: at(march, 3_600)) == [0, 0, 0])
     #expect(grid.plainChoices(of: at(march, 7_200)) == [0, 0, 1])
