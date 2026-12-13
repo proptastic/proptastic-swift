@@ -66,17 +66,17 @@ public final class Source {
 
   /// Opens a span labelled `label` at `from`, the next choice unless said, inside the span open
   /// now: what `close` ends. A source that keeps no spans gives none, which closes as nothing.
-  func open(_ label: Label, from: Int? = nil) -> Int? {
+  package func open(_ label: Label, from: Int? = nil) -> Int? {
     recorder?.open(label, from: from ?? mark)
   }
 
   /// Ends `span`, which `open` gave, after the last choice drawn.
-  func close(_ span: Int?) {
+  package func close(_ span: Int?) {
     if let span { recorder?.close(span, at: mark) }
   }
 
   /// A value of `domain` in a span labelled `label`, from `from`, the next choice unless said.
-  func draw<D: IntoDomain>(_ domain: D, in label: Label, from: Int? = nil) -> D.Value {
+  package func draw<D: IntoDomain>(_ domain: D, in label: Label, from: Int? = nil) -> D.Value {
     let span = open(label, from: from)
     defer { close(span) }
     return draw(domain)
@@ -191,7 +191,7 @@ public final class Source {
   }
 
   /// A choice of 0 or 1, kept as `1/1` or `0/1`: drawn at random, true with chance `chance`.
-  func flag(_ chance: Double) -> Bool {
+  package func flag(_ chance: Double) -> Bool {
     if let value = writtenAhead(1) {
       return record(value, 1) == 1
     }
