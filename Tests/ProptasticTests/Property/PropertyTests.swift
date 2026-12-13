@@ -178,3 +178,16 @@ extension Array {
     }
   }
 }
+
+@Suite struct RefusedDomainTests {
+  @Test func aDomainWithNoValuesIsSaidInPlaceOfRunning() async throws {
+    let tries = Seen()
+    let issues = await reported { reporting in
+      await forAll(integers().atLeast(3).atMost(2)).check(reporting: reporting) { number in
+        tries.add("\(number)")
+      }
+    }
+    #expect(try #require(issues.only).hasPrefix("proptastic: integers().atLeast(3).atMost(2) has"))
+    #expect(tries.all.isEmpty)
+  }
+}

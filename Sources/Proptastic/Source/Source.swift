@@ -15,6 +15,9 @@ public final class Source {
 
   private var origin: Origin
   private var drawn: [Choice] = []
+  /// Why a domain drawn from this source has no values, the first one said: what the property
+  /// reports in place of running.
+  private(set) var refusal: String?
 
   /// Fresh choices from `seed`: the same seed draws the same choices.
   static func random(_ seed: UInt64) -> Source {
@@ -34,7 +37,8 @@ public final class Source {
 
   /// A value of `domain`, drawn from this try's choices.
   public func draw<D: Domain>(_ domain: D) -> D.Value {
-    domain.draw(self)
+    refusal = refusal ?? (domain as? any Refusing)?.refusal
+    return domain.draw(self)
   }
 
   /// The choices drawn so far, each with its bound.
@@ -80,6 +84,48 @@ public final class Source {
       value = replayed(choices, next, 1)
     }
     return record(value, 1) == 1
+  }
+
+  /// A choice in `0...bound`, `bound` up to 128 bits wide, drawn as `wider` draws one: at random
+  /// the near end with its chance where there's one, and one of `widths` one try in 16, where
+  /// there are any.
+  func wide(_ bound: UInt128, near: (index: UInt128, chance: Double)?, widths: [UInt128])
+    -> UInt128
+  {
+    let bound = limbs(of: bound)
+    let near = near.map { near in
+      Near(limbs: limbs(of: near.index, count: bound.count), chance: near.chance)
+    }
+    let widths = widths.map { width in limbs(of: width, count: bound.count) }
+    return number(of: wider(bound, near: near, widths: widths))
+  }
+
+  /// A choice in `0...bound`, `bound` as wide as it needs, as its 64-bit limbs, the most
+  /// significant first, the first not 0 unless it's the only one: kept as one 64-bit choice for
+  /// each (decision 87). Each choice's bound is `bound`'s own 64 bits at that place while every
+  /// choice before it equals `bound`'s, else 2^64-1, so the choices' order is the index's. At
+  /// random the index is drawn whole, leaning as `choice` leans, and is `near` with its chance;
+  /// and one of `widths`, each as many limbs and at most `bound`, one try in 16 besides: a whole
+  /// number's widths, where narrowing and overflow break (decision 149).
+  func wider(_ bound: [UInt64], near: Near?, widths: [[UInt64]]) -> [UInt64] {
+    let drawn: [UInt64]
+    switch origin {
+    case .random(var random):
+      drawn = atRandom(&random, bound, near: near, widths: widths)
+      origin = .random(random)
+    case .replay(let choices, let next):
+      drawn = bound.indices.map { place in
+        next + place < choices.count ? choices[next + place].value : 0
+      }
+      origin = .replay(choices, next: next + bound.count)
+    }
+    var onBound = true
+    return bound.indices.map { place in
+      let limbBound = onBound ? bound[place] : .max
+      let kept = record(min(drawn[place], limbBound), limbBound)
+      onBound = onBound && kept == bound[place]
+      return kept
+    }
   }
 
   /// The next replayed value, clamped to `bound`; 0 once the choices run out. Moves past it.
