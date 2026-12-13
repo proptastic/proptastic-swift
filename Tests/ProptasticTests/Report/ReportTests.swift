@@ -88,7 +88,7 @@ import Testing
   @Test func tooWideTheFactsStackAndTheValuesBreakToFit() {
     let failure = Failure(
       message: "m", header: "h",
-      values: [shown((0..<4).map { 1_000_000_000_000 + $0 }), shown(true)],
+      input: Input(values: [(0..<4).map { 1_000_000_000_000 + $0 }, true], names: [nil, nil]),
       rerun: "PROPTASTIC_SEED=0x1 swift test")
     #expect(
       failure.rendered(width: 60) == """
@@ -109,8 +109,28 @@ import Testing
         == "[1000000000000, 1000000000001, 1000000000002, 1000000000003], true")
   }
 
+  @Test func aWidePinBreaksAsSwiftFormatBreaksACall() {
+    let failure = Failure(
+      message: "m", header: "h",
+      input: Input(values: [(0..<4).map { 1_000_000_000_000 + $0 }, true], names: [nil, nil]),
+      seed: Seed(1))
+    #expect(
+      failure.facts(width: 60)[1].value == """
+        .example(
+            [
+                1000000000000,
+                1000000000001,
+                1000000000002,
+                1000000000003,
+            ],
+            true,
+        )
+        """)
+  }
+
   @Test func aShrunkFlakyFailureSaysSoAndWarns() {
-    let failure = Failure(message: "m", header: "h", values: [shown(5)], shrunk: true, flaky: true)
+    let failure = Failure(
+      message: "m", header: "h", input: Input(values: [5], names: [nil]), shrunk: true, flaky: true)
     #expect(
       failure.rendered(width: 100) == "h\n  shrunk counterexample: 5\n  ! "
         + flakyWarning.replacingOccurrences(of: "\n", with: "\n    "))

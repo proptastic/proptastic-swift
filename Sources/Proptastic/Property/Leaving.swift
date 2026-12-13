@@ -1,29 +1,42 @@
 import Foundation
 
-/// A failure as it's reported: the check's own message, the header, each drawn value as the
-/// failure shows it, and the line that runs it again.
+/// A failure as it's reported: the check's own message, the header, the input, and the lines
+/// that pin it and run it again.
 struct Failure {
   var message: String
   var header: String
-  var values: [Spelled]
+  var input: Input
   /// Whether its input was shrunk.
   var shrunk = false
   /// Whether its input passed when it ran again.
   var flaky = false
+  /// The seed the pin line falls back on where the input has no source form; nil for a pinned
+  /// example, which has no pin line.
+  var seed: Seed?
   /// The rerun line, where the host's command is known and the chain doesn't fix the seed.
   var rerun: String?
 
-  /// The drawn values, one after another, on one line.
-  var shown: String { values.map(\.flat).joined(separator: ", ") }
+  /// The drawn values, one after another, on one line, each after its name where it has one.
+  var shown: String { input.shown.map(\.flat).joined(separator: ", ") }
 
   /// The facts under the header, in order (decision 14): the counterexample, under `shrunk
-  /// counterexample` where it was shrunk, its values broken to fit four spaces in from `width`, as
-  /// they are when the facts stack; then the rerun line.
+  /// counterexample` where it was shrunk; the pin line; then the rerun line. Each value is broken
+  /// to fit four spaces in from `width`, as it is when the facts stack.
   func facts(width: Int) -> [Fact] {
     let key = shrunk ? "shrunk counterexample" : "counterexample"
-    var facts = [Fact(key: key, value: counterexampleText(values, width: width - 4))]
+    var facts = [Fact(key: key, value: counterexampleText(input.shown, width: width - 4))]
+    if let seed { facts.append(pinned(seed, width: width - 4)) }
     if let rerun { facts.append(Fact(key: "rerun", value: rerun)) }
     return facts
+  }
+
+  /// The pin line's fact, broken to fit `width`; or, where a value has no source form, the seed
+  /// (decision 20).
+  private func pinned(_ seed: Seed, width: Int) -> Fact {
+    guard let pin = input.pin else {
+      return Fact(key: "pin it", value: ".seed(\(seed))", note: "no source form for this input")
+    }
+    return Fact(key: "pin it", value: pin.rendered(from: 0, indent: 0, width: width))
   }
 
   /// proptastic's report, as the failure prints it after the check's message, plain: the header,
@@ -35,10 +48,9 @@ struct Failure {
   /// What every failure's event says: whether it shrank or was flaky, the input, the check's
   /// message.
   var said: [(String, JSON)] {
-    let drawn = values.map { JSON.object([("name", .null), ("text", .string($0.flat))]) }
-    return [
+    [
       ("shrunk", .bool(shrunk)), ("flaky", .bool(flaky)),
-      ("counterexample", .object([("text", .string(shown)), ("values", .array(drawn))])),
+      ("counterexample", .object([("text", .string(shown)), ("values", .array(input.said))])),
     ]
   }
 }
@@ -68,11 +80,13 @@ struct Sources {
   let limit: Int
   let seed: Seed
 
-  init(_ run: Run) {
-    stream = SplitMix64(seed: streamSeed(run.seed, name: run.name))
+  /// The sources of `run`'s tries, drawn from `seed`, the run's own unless said.
+  init(_ run: Run, seed: Seed? = nil) {
+    let seed = seed ?? run.seed
+    stream = SplitMix64(seed: streamSeed(seed, name: run.name))
     entries = run.kept?.entries() ?? []
     limit = run.tries > 0 ? run.tries : entries.count
-    seed = run.seed
+    self.seed = seed
   }
 
   /// The next try's source, after the tries `count` says were made.
@@ -114,6 +128,7 @@ extension Run {
   /// when each one is recorded, and writes its event with the counterexample's id.
   func failed(_ reported: Failure, found: Found) {
     var failure = reported
+    failure.seed = found.seed
     failure.rerun = rerun(from: found.seed)
     report(failure)
     guard let kept else { return }
@@ -127,7 +142,8 @@ extension Run {
     let after: [(String, JSON)] = [
       ("failsForAny", .array([])), ("assertion", .string(failure.message)),
       ("statistics", .object([])), ("durationMs", .number(milliseconds)),
-      ("rendered", .string(failure.rendered(width: width))), ("pin", .null),
+      ("rendered", .string(failure.rendered(width: width))),
+      ("pin", .optional(failure.input.pin?.flat)),
       ("rerun", .optional(failure.rerun)),
       ("location", .null),
     ]
@@ -154,7 +170,9 @@ extension Property {
     guard let saved = run.kept?.saved() else { return true }
     let source = Source.replay(saved.choices)
     let input = draw(source)
-    guard case .failed(let bug) = await triedOnce(run, source, { try body(repeat each input) })
+    let trying = Trying.choices(saved.choices)
+    guard
+      case .failed(let bug) = await triedOnce(run, source, trying, { try body(repeat each input) })
     else {
       run.kept?.passedSaved()
       return true
@@ -163,8 +181,8 @@ extension Property {
     let header = "\(run.name) failed on its saved counterexample (seed \(seed))"
     let found = Found(
       choices: source.choices, seed: seed, tries: 0, discarded: 0, fromCorpus: false)
-    run.failed(
-      Failure(message: bug.message, header: header, values: drawn(repeat each input)), found: found)
+    let written = self.input(drawn(repeat each input), noting: source.choices)
+    run.failed(Failure(message: bug.message, header: header, input: written), found: found)
     return false
   }
 }

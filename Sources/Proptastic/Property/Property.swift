@@ -9,11 +9,14 @@ public func forAll<each D: IntoDomain>(
 ) -> Property<repeat (each D).Value> {
   var refusals: [String?] = []
   var shapes: [String] = []
+  var names: [String?] = []
   repeat refusals.append(refusal(of: each domain))
   repeat shapes.append(String(reflecting: type(of: each domain)))
+  repeat names.append(name(of: each domain))
   var property = Property(refusal: refusals.lazy.compactMap { $0 }.first) { source in
     (repeat source.draw(each domain, in: .draw))
   }
+  property.names = names
   property.origin = Origin(fileID: fileID, filePath: filePath, line: line)
   property.shape = shapes.joined(separator: ", ")
   return property
@@ -26,6 +29,7 @@ public func forAll<D: IntoDomain>(
   _ domain: D, fileID: String = #fileID, filePath: String = #filePath, line: Int = #line
 ) -> Property<D.Value> {
   var property = Property(refusal: refusal(of: domain)) { source in source.draw(domain, in: .draw) }
+  property.names = [name(of: domain)]
   property.origin = Origin(fileID: fileID, filePath: filePath, line: line)
   property.shape = String(reflecting: D.self)
   return property
@@ -41,6 +45,8 @@ public struct Property<each Value> {
   var tries: Int?
   var seed: Seed?
   var examples: [(repeat each Value)] = []
+  /// Each draw's name, as `.named(…)` gave it, or nil.
+  var names: [String?] = []
   /// Where its `forAll(…)` is called, which places its files.
   var origin: Origin?
   /// Its domains' types, as the manifest's `domains` says them: changing a domain changes it,
@@ -101,7 +107,18 @@ public struct Property<each Value> {
     guard
       var run = Run.starting(asked, in: .current, launch: launch, reporting: reporting)
     else { return }
+    if let child = launch.environment[Children.variable] {
+      return await ranAsChild(child, at: origin, run, body)
+    }
     run.kept = origin.map { Kept(run, at: $0, shape: shape) }
+    guard await crashPasses(&run, launch.environment) else { return }
+    await triesRun(run, body)
+    run.watch?.finish()
+  }
+
+  /// Runs `run`'s tries: the examples, then the counterexample the last run saved, then the
+  /// random tries, each only while those before it pass.
+  private func triesRun(_ run: Run, _ body: @escaping (repeat each Value) throws -> Void) async {
     if await examplesPass(run, body) {
       run.kept?.record()
       if await savedPasses(run, body) { await triesPass(run, body) }
@@ -113,11 +130,12 @@ public struct Property<each Value> {
   ) async -> Bool {
     for index in examples.indices {
       let example = examples[index]
-      if case .failed(let fault) = await run.attempt({ try body(repeat each example) }) {
+      let trying = Trying.example(index + 1)
+      if case .failed(let fault) = await run.attempt(trying, { try body(repeat each example) }) {
         let header = "\(run.name) failed on example \(index + 1) of \(examples.count)"
+        let input = Input(values: drawn(repeat each example), names: names)
         run.failed(
-          Failure(message: fault.message, header: header, values: drawn(repeat each example)),
-          example: index + 1)
+          Failure(message: fault.message, header: header, input: input), example: index + 1)
         return false
       }
     }
@@ -134,14 +152,11 @@ public struct Property<each Value> {
         run.reporting.say(refusal)
         return
       }
-      switch await triedOnce(run, source, { try body(repeat each input) }) {
+      let trying = Trying.random(seed: run.seed, index: count.tried + count.discarded)
+      switch await triedOnce(run, source, trying, { try body(repeat each input) }) {
       case .passed: count.tried += 1
       case .discarded(let by):
-        count.discards[by, default: 0] += 1
-        if count.discarded > run.tries * discardsPerTry {
-          run.giveUp(count)
-          return
-        }
+        guard count.discard(by: by, of: run.tries) else { return run.giveUp(count) }
       case .failed(let fault):
         let found = sources.found(after: count, on: source)
         await failed(
@@ -152,25 +167,35 @@ public struct Property<each Value> {
     run.passed(count, corpus: sources.fromCorpus(after: count))
   }
 
-  /// How one random try went: discarded by what rejected its input, if anything did, else run.
-  func triedOnce(_ run: Run, _ source: Source, _ body: @escaping () throws -> Void) async
-    -> Ending
-  {
+  /// How one random try went: discarded by what rejected its input, if anything did, else run as
+  /// `trying`.
+  func triedOnce(
+    _ run: Run, _ source: Source, _ trying: Trying, _ body: @escaping () throws -> Void
+  ) async -> Ending {
     if let by = source.rejected {
       return .discarded(by: by)
     }
-    switch await run.attempt(body) {
+    switch await run.attempt(trying, body) {
     case .passed: return .passed
     case .discarded: return .discarded(by: "assume")
     case .failed(let fault): return .failed(fault)
     }
   }
 
-  /// Each drawn value as the failure shows it, one draw after another.
-  func drawn(_ input: repeat each Value) -> [Spelled] {
-    var parts: [Spelled] = []
-    repeat parts.append(shown(each input))
+  /// Each drawn value, one draw after another.
+  func drawn(_ input: repeat each Value) -> [Any] {
+    var parts: [Any] = []
+    repeat parts.append(each input)
     return parts
+  }
+
+  /// `values`, a failing input `choices` draw, as its failure writes it: drawn again noting what
+  /// `.writtenAs(…)` says of each value, so a form is asked only for a pin line (decision 95).
+  func input(_ values: [Any], noting choices: Choices) -> Input {
+    let source = Source.replay(choices)
+    source.noting = true
+    _ = draw(source)
+    return Input(values: values, names: names, notes: source.notes)
   }
 }
 
@@ -192,4 +217,11 @@ struct Count {
 
   /// How many tries were discarded, by every cause.
   var discarded: Int { discards.values.reduce(0, +) }
+
+  /// Counts a try discarded `by` a cause: whether the run goes on, as it does until more than
+  /// `discardsPerTry` were discarded for each of the `tries` asked for.
+  mutating func discard(by cause: String, of tries: Int) -> Bool {
+    discards[cause, default: 0] += 1
+    return discarded <= tries * discardsPerTry
+  }
 }

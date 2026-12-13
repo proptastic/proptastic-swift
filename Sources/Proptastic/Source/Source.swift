@@ -31,6 +31,11 @@ public final class Source {
   /// What rejected this try's input, `a filter` that found no value it keeps: the try is
   /// discarded, as `assume` discards one, and counts toward giving up.
   private(set) var rejected: String?
+  /// Whether this draws an input again for its pin line, noting what `.writtenAs(…)` says of each
+  /// value, so a passing try never asks a form.
+  var noting = false
+  /// What `.writtenAs(…)` said of each value drawn, while noting.
+  var notes: [Note] = []
 
   /// Fresh choices from `seed`: the same seed draws the same choices.
   static func random(_ seed: UInt64) -> Source {
@@ -118,6 +123,13 @@ public final class Source {
   /// Discards this try, `by` saying what rejected it; the first said is kept.
   func reject(by: String) {
     rejected = rejected ?? by
+  }
+
+  /// Stops the run, `reason` saying why, as a domain's refusal would: what a domain says when
+  /// it finds a bug in itself, rather than hand the property a value it never asked for. The first
+  /// said is kept.
+  func stop(because reason: String) {
+    refusal = refusal ?? reason
   }
 
   /// A value of `domain`, drawn from this try's choices.
