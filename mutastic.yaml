@@ -1,0 +1,12 @@
+# mutastic's settings for proptastic-swift.
+#
+# Every exclude needs Brian's yes first. This one has it (12 Dec 2026), for this test alone, until
+# mutastic-swift reads a test that passes with a known issue as passing (carded on the Mutastic
+# board): then it goes.
+exclude-tests:
+  - test: ProptasticTests.ReportedAsAnIssueTests/aFailureIsAnIssueOfTheRunningTestAtThePropertysLine()
+    reason: >-
+      It passes with a known issue, the only way Swift Testing shows that check records its report
+      as an issue of the running test, and mutastic-swift 1.5.1 reads a known issue as a failing
+      test, so no mutant can be judged with it in. Every other test reaches the same code through
+      check(reporting:).
