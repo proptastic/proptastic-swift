@@ -26,13 +26,17 @@ struct Days {
   let offsets: Whole
   /// The index of the allowed day nearest the anchor.
   let anchor: Int64
+  /// The range's first and last days, which its refinements may leave out.
+  let bounds: ClosedRange<Day>
 
   /// Every day of the window: what a refused domain keeps, as it never draws.
-  static let window = Days(.every(first: earliestDay, last: latestDay))
+  static let window = Days(
+    .every(first: earliestDay, last: latestDay), bounds: earliestDay...latestDay)
 
-  /// What a draw needs, worked out from the allowed days.
-  init(_ days: AllowedDays) {
+  /// What a draw needs, worked out from the allowed days in the range `bounds`.
+  init(_ days: AllowedDays, bounds: ClosedRange<Day>) {
     self.days = days
+    self.bounds = bounds
     anchor = days.nearest(anchorDay)
     offsets = Whole(min: offsetKey(-anchor), max: offsetKey(days.count - 1 - anchor), zero: signBit)
     edges = CalendarEdges.of(days, anchor: anchorDay)
@@ -49,7 +53,10 @@ struct Days {
     }
     let first = low ?? (high.map { high in high < earliestDay ? past(high, -1) : earliestDay })
     let last = high ?? (low.map { low in low > latestDay ? past(low, 1) : latestDay })
-    self.init(try allowed(said, first ?? earliestDay, last ?? latestDay, leaving))
+    let lower = first ?? earliestDay
+    let upper = last ?? latestDay
+    let days = try allowed(said, lower, upper, leaving)
+    self.init(days, bounds: lower...upper)
   }
 
   /// Whether it's an edge; an edge's class and its member; else its offset from the anchor, each
@@ -60,6 +67,14 @@ struct Days {
       return members[Int(source.even(UInt64(members.count - 1)))]
     }
     return days.at(anchor + Int64(Int128(bitPattern: offsets.evenly(source) ^ signBit)))
+  }
+
+  /// The choices that draw `day` with no edge: no edge, then its offset from the anchor among
+  /// the allowed days; nil for a day that isn't one.
+  func plainChoices(of day: Day) -> [UInt64]? {
+    let index = days.nearest(day)
+    guard days.at(index) == day else { return nil }
+    return offsets.choices(of: offsetKey(index - anchor)).map { offset in [0] + offset }
   }
 }
 

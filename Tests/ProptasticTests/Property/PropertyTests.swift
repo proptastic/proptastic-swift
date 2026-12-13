@@ -179,15 +179,16 @@ extension Array {
   var only: Element? { count == 1 ? first : nil }
 }
 
-/// The public `check` records its report as an issue of the running test, at the property's
-/// line. Swift Testing can only show that as a known issue, and the test passes with it, as
-/// mutastic-swift reads it from 1.5.4.
+/// The public `check` records its report as an issue of the running test, at the line of
+/// `forAll(…)` (S7). Swift Testing can only show that as a known issue, and the test passes with
+/// it, as mutastic-swift reads it from 1.5.4.
 @Suite struct ReportedAsAnIssueTests {
   @Test func aFailureIsAnIssueOfTheRunningTestAtThePropertysLine() async {
-    let here: SourceLocation = #_sourceLocation
+    let nine = forAll(Digits(), filePath: outsideAnyPackage).example(9)
+    let here = SourceLocation(
+      fileID: #fileID, filePath: outsideAnyPackage, line: #line - 2, column: 1)
     await withKnownIssue {
-      let nine = forAll(Digits(), filePath: outsideAnyPackage).example(9)
-      await nine.check(sourceLocation: here) { digit in #expect(digit < 5) }
+      await nine.check { digit in #expect(digit < 5) }
     } matching: { issue in
       issue.sourceLocation == here
         && issue.comments.first?.rawValue.contains("failed on example 1 of 1") == true
