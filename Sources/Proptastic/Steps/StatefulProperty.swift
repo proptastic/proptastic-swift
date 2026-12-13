@@ -1,15 +1,13 @@
-import Testing
-
 /// Starts a stateful test of `steps`: `forAll(purse).check()`, with `.tries`, `.seed` and
 /// `.example` as on any property.
 public func forAll<S>(
   _ steps: Steps<S>, fileID: String = #fileID, filePath: String = #filePath, line: Int = #line
 ) -> StatefulProperty<S> {
-  var property = Property<Script<S>>(refusal: nil) { source in
+  let origin = Origin(fileID: fileID, filePath: filePath, line: line)
+  var property = Property<Script<S>>(refusal: nil, at: origin) { source in
     source.draw(StepsDomain(steps: steps), in: .draw)
   }
   property.names = [nil]
-  property.origin = Origin(fileID: fileID, filePath: filePath, line: line)
   property.shape = String(reflecting: Steps<S>.self)
   return StatefulProperty(steps: steps, property: property, refusal: steps.refused)
 }
@@ -50,10 +48,10 @@ public struct StatefulProperty<S> {
   }
 
   /// Runs it now: the examples, then the random tries, each on a new state. A try fails when an
-  /// invariant breaks or a step fails, and the failure is recorded at this line with the steps
-  /// shrunk. `check` is `async` (S6): run it with `await` in an `async` test.
-  public func check(sourceLocation: SourceLocation = #_sourceLocation) async {
-    await check(reporting: .issues(at: sourceLocation), keeping: property.origin, launch: .current)
+  /// invariant breaks or a step fails, and the failure is recorded at the line of `forAll(…)`
+  /// with the steps shrunk. `check` is `async` (S6): run it with `await` in an `async` test.
+  public func check() async {
+    await check(reporting: .issues(at: property.origin), keeping: property.origin, launch: .current)
   }
 
   /// `check`, its reports going through `reporting`, its files kept by `origin`, its settings read

@@ -202,10 +202,11 @@ struct TooMuch: Error, CustomStringConvertible {
 /// property's line.
 @Suite struct StepsReportedAsAnIssueTests {
   @Test func aFailureIsAnIssueOfTheRunningTestAtThePropertysLine() async {
-    let here: SourceLocation = #_sourceLocation
+    let spent = forAll(purse(), filePath: outsideAnyPackage).example(step("spend", 1 as Int64))
+    let here = SourceLocation(
+      fileID: #fileID, filePath: outsideAnyPackage, line: #line - 2, column: 1)
     await withKnownIssue {
-      let spent = forAll(purse(), filePath: outsideAnyPackage).example(step("spend", 1 as Int64))
-      await spent.check(sourceLocation: here)
+      await spent.check()
     } matching: { issue in
       issue.sourceLocation == here
         && issue.comments.first?.rawValue.contains("failed on example 1 of 1") == true

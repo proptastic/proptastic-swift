@@ -39,7 +39,8 @@ import Testing
     }
     #expect(
       try #require(issues.only)
-        == "proptastic: check found no running test: run it inside a Swift Testing @Test")
+        == "proptastic: check found no running test: run it inside a Swift Testing @Test or an "
+        + "XCTest method")
   }
 
   @Test func aSettingThatCantBeReadIsSaid() async throws {
