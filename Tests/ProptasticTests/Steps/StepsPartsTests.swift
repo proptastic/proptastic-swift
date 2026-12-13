@@ -96,6 +96,24 @@ func brokenFault(_ name: String, _ message: String) -> Fault {
           shrunk counterexample: 0 steps
                          pin it: .seed(0x5eed)  // no source form for this input
         """))
+    let pinned = forAll(watched).tries(0).example(step("pay", 1 as Int64))
+    #expect(
+      try await failure(pinned).hasSuffix("failed on example 1 of 1\n  counterexample: 1 step"))
+  }
+
+  @Test func aStepThatAssumesWhatDoesntHoldIsntListed() async throws {
+    let careful = steps { Purse() }
+      .step("pay", cents()) { purse, cents in purse.cents += cents }
+      .step("spend", cents()) { purse, cents in
+        try assume(cents <= purse.cents)
+        purse.cents -= cents
+      }
+      .invariant("at most a dollar") { purse in purse.cents <= 100 }
+    let pinned = forAll(careful).tries(0)
+      .example(step("spend", 5 as Int64), step("pay", 100 as Int64), step("pay", 1 as Int64))
+    #expect(
+      try await failure(pinned).hasPrefix(
+        "invariant \"at most a dollar\" broke after step 2: pay(1)\n"))
   }
 
   @Test func aFailuresEventSaysTheStepThatFailedAndPinsTheSteps() async throws {
