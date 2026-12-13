@@ -1,0 +1,100 @@
+import Foundation
+import Testing
+
+/// Where a property's `forAll(…)` is called: its file as `#fileID` and `#filePath` give it, and
+/// its line. The manifest's `at` is the first and the line; the second finds the package.
+struct Origin: Equatable {
+  var fileID: String
+  var filePath: String
+  var line: Int
+}
+
+/// What one property leaves for the CLI and the next run (the `files` binding, E4): its line in
+/// the manifest, its event, the counterexample it saved, and its corpus (decisions 29, 52, 58, 61
+/// and 67). The settings say which: `PROPTASTIC_EVENTS=false`, as on a mutant's run, writes no
+/// event and no manifest line; `PROPTASTIC_REPLAY=false` neither replays nor saves a
+/// counterexample; `PROPTASTIC_CORPUS=off` keeps no corpus, and `PROPTASTIC_CORPUS_RECORD` adds
+/// each failing input to it. A file that can't be written never fails a test: the failure already
+/// says all a person needs, and the files are a tool's convenience.
+struct Kept {
+  /// Where its files go.
+  let place: Place
+  /// Its line in the manifest, which names it.
+  let line: ManifestProperty
+  /// Its corpus; nil when it keeps none.
+  let corpus: Corpus?
+  let settings: Settings
+  /// What every event it writes carries.
+  let stamp: Event.Stamp
+
+  /// The files of `run`'s property, whose `forAll(…)` is at `origin` and whose domains are of
+  /// `shape`.
+  init(_ run: Run, at origin: Origin, shape: String) {
+    let (id, suites) = Self.identity(of: run.test.id)
+    place = Place(of: origin.filePath, under: run.settings)
+    line = ManifestProperty(
+      id: id, class: suites, method: run.name, signature: run.name, key: id, domains: shape,
+      seed: run.seed.description, seeded: run.seeded, tries: run.tries, budget: nil,
+      profile: "local", at: .init(path: origin.fileID, line: origin.line))
+    corpus = place.corpus.map { Corpus(root: $0, key: id, shape: shape) }
+    settings = run.settings
+    stamp = Event.Stamp(property: run.name, started: run.started)
+  }
+
+  /// The test's own id as Swift Testing writes it, `Module.Outer/Inner/sortKeepsSize()`, with no
+  /// source position, and its class, the module and suites: `Module.Outer/Inner`, or the module
+  /// alone for a test in no suite.
+  static func identity(of test: Test.ID) -> (id: String, suites: String) {
+    let suites = test.nameComponents.dropLast()
+    let id = test.moduleName + "." + test.nameComponents.joined(separator: "/")
+    return (
+      id, suites.isEmpty ? test.moduleName : test.moduleName + "." + suites.joined(separator: "/")
+    )
+  }
+
+  /// The counterexamples it saves.
+  var counterexamples: Counterexamples { Counterexamples(dir: place.dir, property: line.id) }
+
+  /// Records its line in the manifest, once its pinned examples pass (decision 29).
+  func record() {
+    if settings.events { try? Manifest.record(line, in: place.dir) }
+  }
+
+  /// The counterexample its last run saved, to replay first; none when replay is off, or the file
+  /// is refused, which counts as none saved (decision 67).
+  func saved() -> Counterexample? {
+    settings.replay ? (try? counterexamples.saved()) ?? nil : nil
+  }
+
+  /// Saves `choices`, found from `seed`, when replay is on; either way their counterexample's id:
+  /// the saved file's, kept when its choices are these, else a new one.
+  func save(_ choices: Choices, seed: Seed) -> String {
+    let found = Counterexample(seed: seed.value, choices: choices)
+    let saved = settings.replay ? try? counterexamples.save(found) : nil
+    return saved ?? counterexamples.id(of: choices)
+  }
+
+  /// Deletes the saved counterexample, which passed.
+  func passedSaved() {
+    try? counterexamples.delete()
+  }
+
+  /// The corpus's entries, in the order they're replayed, once its folder says its property; none
+  /// without a corpus.
+  func entries() -> [Entry] {
+    guard let corpus else { return [] }
+    try? corpus.describe()
+    return corpus.entries()
+  }
+
+  /// Adds a failing input to the corpus, shown as `input`, when each one is recorded.
+  func add(_ choices: Choices, input: String) {
+    if settings.corpusRecord { _ = try? corpus?.add(choices, input: input) }
+  }
+
+  /// Writes its event, `reason` with `fields`, over the last.
+  func write(_ reason: String, _ fields: [(String, JSON)]) {
+    let event = Event(reason: reason, stamp: stamp, fields: fields)
+    if settings.events { try? event.write(in: place.dir, of: line.id) }
+  }
+}
