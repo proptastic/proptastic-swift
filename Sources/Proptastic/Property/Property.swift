@@ -54,6 +54,8 @@ public struct Property<each Value> {
   /// Its domains' types, as the manifest's `domains` says them: changing a domain changes it,
   /// which marks the corpus's entries stale.
   var shape = ""
+  /// The outcomes of the model it follows that `.unreachable(…)` says can't come up.
+  var unreachable: [Unreachable] = []
 
   init(
     refusal: String?, at origin: Origin, drawing draw: @escaping (Source) -> (repeat each Value)
@@ -101,10 +103,11 @@ public struct Property<each Value> {
 
   /// `check`, its reports going through `reporting`, its files kept by its package's `origin`;
   /// none without one, as proptastic's own tests leave none unless they ask. It reads its settings
-  /// from `launch`, which in proptastic's own tests sets none unless they ask.
+  /// from `launch`, which in proptastic's own tests sets none unless they ask. A pass is held to
+  /// the model it's `following`, if any.
   func check(
     reporting: Reporting, keeping origin: Origin? = nil, launch: Launch = [:],
-    _ body: @escaping (repeat each Value) throws -> Void
+    following: Following? = nil, _ body: @escaping (repeat each Value) throws -> Void
   ) async {
     if let refusal {
       reporting.say(refusal)
@@ -118,6 +121,7 @@ public struct Property<each Value> {
       return await ranAsChild(child, at: origin, run, body)
     }
     run.kept = origin.map { Kept(run, at: $0, shape: shape) }
+    run.following = following
     guard await crashPasses(&run, launch.environment) else { return }
     await triesRun(run, body)
     run.watch?.finish()

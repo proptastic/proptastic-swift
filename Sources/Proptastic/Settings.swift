@@ -13,6 +13,7 @@ public enum Setting: String, CaseIterable, Sendable {
   case commands = "COMMANDS"
   case agent = "AGENT"
   case mutant = "MUTANT"
+  case models = "MODELS"
 
   /// The variable that sets it: `PROPTASTIC_SEED`.
   public var variable: String { "PROPTASTIC_" + rawValue }
@@ -50,6 +51,9 @@ public struct Settings: Equatable, Sendable {
   var agent = false
   /// `PROPTASTIC_MUTANT`: the mutant this run tests, when mutastic runs it.
   var mutant: String?
+  /// `PROPTASTIC_MODELS`: where a model named without a path is, when it's set; else `models` in
+  /// the package's root (decision 36).
+  var models: String?
 
   /// Settings as given: none set, unless named.
   public init(seed: Seed? = nil, tries: Int? = nil, shrink: Bool = true) {
@@ -85,6 +89,7 @@ public struct Settings: Equatable, Sendable {
     commands = given(.commands)
     agent = given(.agent).map { ["1", "true", "on"].contains($0.lowercased()) } ?? false
     mutant = given(.mutant)
+    models = given(.models)
   }
 
   /// `PROPTASTIC_COLOR`'s choice, `auto` when it's not said; any other word is refused.
