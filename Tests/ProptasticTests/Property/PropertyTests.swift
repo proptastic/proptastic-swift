@@ -8,6 +8,10 @@ struct Digits: Domain {
   func draw(_ source: Source) -> UInt64 { source.choice(9) }
 }
 
+/// A file in no package, for a test that calls the public `check`: what the property keeps goes
+/// to the temporary folder's `proptastic`, never into this package, so mutants can run at once.
+let outsideAnyPackage = "/proptastic-tests/outside-any-package/Tests.swift"
+
 /// What a check saw, kept across its tries.
 final class Seen: @unchecked Sendable {
   private let lock = NSLock()
@@ -77,7 +81,9 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
   @Test func theSameSeedDrawsTheSameTries() async {
     func drawn() async -> [String] {
       let seen = Seen()
-      await forAll(Digits()).seed(7).tries(30).check { digit in seen.add("\(digit)") }
+      await forAll(Digits(), filePath: outsideAnyPackage).seed(7).tries(30).check { digit in
+        seen.add("\(digit)")
+      }
       return seen.all
     }
     let first = await drawn()
@@ -87,7 +93,9 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
 
   @Test func examplesRunFirstAndDontCountTowardTheTries() async {
     let seen = Seen()
-    await forAll(Digits()).example(70).example(80).tries(3).check { digit in seen.add("\(digit)") }
+    await forAll(Digits(), filePath: outsideAnyPackage).example(70).example(80).tries(3).check {
+      digit in seen.add("\(digit)")
+    }
     #expect(seen.all.count == 5)
     #expect(Array(seen.all.prefix(2)) == ["70", "80"])
   }
@@ -115,7 +123,8 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
 
   @Test func severalDrawsAreDrawnEachTry() async {
     let seen = Seen()
-    await forAll(Digits(), Digits()).seed(9).tries(40).check { first, second in
+    await forAll(Digits(), Digits(), filePath: outsideAnyPackage).seed(9).tries(40).check {
+      first, second in
       seen.add("\(first) \(second)")
     }
     #expect(seen.all.count == 40)
@@ -172,7 +181,9 @@ extension Array {
   @Test func aFailureIsAnIssueOfTheRunningTestAtThePropertysLine() async {
     let here: SourceLocation = #_sourceLocation
     await withKnownIssue {
-      await forAll(Digits()).example(9).check(sourceLocation: here) { digit in #expect(digit < 5) }
+      await forAll(Digits(), filePath: outsideAnyPackage).example(9).check(sourceLocation: here) {
+        digit in #expect(digit < 5)
+      }
     } matching: { issue in
       issue.sourceLocation == here
         && issue.comments.first?.rawValue.contains("failed on example 1 of 1") == true

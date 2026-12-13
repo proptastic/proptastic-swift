@@ -57,7 +57,7 @@ import Testing
 
   @Test func aPropertyDrawsFromRanges() async {
     let seen = Seen()
-    await forAll(1...6, 0.0..<1.0).tries(20).check { die, unit in
+    await forAll(1...6, 0.0..<1.0, filePath: outsideAnyPackage).tries(20).check { die, unit in
       #expect((1...6).contains(die) && (0..<1).contains(unit))
       seen.add("\(die)")
     }
