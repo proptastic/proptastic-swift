@@ -152,6 +152,22 @@ public final class Source {
     }
   }
 
+  /// Whether a domain draws one of its edges this time: at random, with chance `chance`. Unlike a
+  /// `flag`, it's kept with itself as its bound, `0/0` or `1/1`: a replay and the shrinker read it
+  /// as a flag, but turning each choice up to its bound never turns a `0/0`, so each value is run
+  /// once, by the plain path (Java's `edge`).
+  func edge(_ chance: Double) -> Bool {
+    let value: UInt64
+    switch origin {
+    case .random(var random):
+      value = random.unit() < chance ? 1 : 0
+      origin = .random(random)
+    case .replay(let choices, let next):
+      value = replayed(choices, next, 1)
+    }
+    return record(value, value) == 1
+  }
+
   /// The next replayed value, clamped to `bound`; 0 once the choices run out. Moves past it.
   private func replayed(_ choices: [Choice], _ next: Int, _ bound: UInt64) -> UInt64 {
     origin = .replay(choices, next: next + 1)
