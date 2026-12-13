@@ -5,3 +5,5 @@
 xcuserdata/
 DerivedData/
 core.*
+# proptastic's own tests keep a corpus where a package's properties keep theirs.
+/.proptastic/

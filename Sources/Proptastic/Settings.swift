@@ -4,6 +4,11 @@ public enum Setting: String, CaseIterable, Sendable {
   case seed = "SEED"
   case tries = "TRIES"
   case shrink = "SHRINK"
+  case dir = "DIR"
+  case events = "EVENTS"
+  case replay = "REPLAY"
+  case corpus = "CORPUS"
+  case corpusRecord = "CORPUS_RECORD"
 
   /// The variable that sets it: `PROPTASTIC_SEED`.
   public var variable: String { "PROPTASTIC_" + rawValue }
@@ -17,6 +22,21 @@ public struct Settings: Equatable, Sendable {
   public var tries: Int?
   /// `PROPTASTIC_SHRINK`: on unless it says `false`.
   public var shrink = true
+  /// `PROPTASTIC_DIR`: where counterexamples, events and the manifest go, when it's set; else
+  /// `.build/proptastic` in the package's root.
+  public var dir: String?
+  /// `PROPTASTIC_EVENTS`: whether each property writes its event and its manifest line, on
+  /// unless it says `false`, as a mutant's run does (decision 25).
+  public var events = true
+  /// `PROPTASTIC_REPLAY`: whether the counterexample a property's last run saved is tried first,
+  /// and saved; on unless it says `false`.
+  public var replay = true
+  /// `PROPTASTIC_CORPUS`: the corpus's folder, when it's set; `off` keeps none. Else
+  /// `.proptastic/corpus` in the package's root.
+  public var corpus: String?
+  /// `PROPTASTIC_CORPUS_RECORD`: whether each failing input is added to the corpus; off unless it
+  /// says `true`.
+  public var corpusRecord = false
 
   /// Settings as given: none set, unless named.
   public init(seed: Seed? = nil, tries: Int? = nil, shrink: Bool = true) {
@@ -28,11 +48,7 @@ public struct Settings: Equatable, Sendable {
   /// Reads each setting from `environment`, where a blank value counts as not set. A value that
   /// can't be read is an error saying what was given and what to write instead.
   public init(environment: [String: String]) throws(SettingError) {
-    func given(_ setting: Setting) -> String? {
-      environment[setting.variable].map { $0.trimmingWhitespace() }.flatMap {
-        $0.isEmpty ? nil : $0
-      }
-    }
+    let given = { (setting: Setting) in Self.given(setting, in: environment) }
     if let said = given(.seed) {
       guard let seed = Seed(parsing: said) else {
         throw SettingError(Seed.refusal(of: said, where: Setting.seed.variable))
@@ -46,9 +62,18 @@ public struct Settings: Equatable, Sendable {
       }
       self.tries = tries
     }
-    if let said = given(.shrink) {
-      shrink = said.lowercased() != "false"
-    }
+    shrink = given(.shrink)?.lowercased() != "false"
+    dir = given(.dir)
+    events = given(.events)?.lowercased() != "false"
+    replay = given(.replay)?.lowercased() != "false"
+    corpus = given(.corpus)
+    corpusRecord = given(.corpusRecord)?.lowercased() == "true"
+  }
+
+  /// What `environment` says of `setting`, its spaces trimmed; nil when it's unset or blank.
+  private static func given(_ setting: Setting, in environment: [String: String]) -> String? {
+    let said = environment[setting.variable]?.trimmingWhitespace()
+    return said?.isEmpty == false ? said : nil
   }
 }
 
