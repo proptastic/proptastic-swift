@@ -76,7 +76,8 @@ extension Property {
     let source = Source.spanned(choices)
     let input = draw(source)
     guard source.refusal == nil, source.rejected == nil,
-      case .failed(let fault) = await run.attempt({ try body(repeat each input) })
+      case .failed(let fault) = await run.attempt(
+        .choices(source.choices), { try body(repeat each input) })
     else { return nil }
     return Trial(fault: fault, drawn: source.typed, values: drawn(repeat each input))
   }
