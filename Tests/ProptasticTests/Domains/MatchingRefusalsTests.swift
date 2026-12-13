@@ -31,6 +31,9 @@ import Testing
     (#"[^\s\S]"#, #"a class that holds no character, [^\s\S], at 0"#),
     (#"\R"#, #"a line break, \R, at 0"#), (#"\X"#, #"a grapheme cluster, \X, at 0"#),
     (#"a\N{BEL}"#, #"a named character, \N{BEL}, at 1"#),
+    (#"[\N{BEL}]"#, #"a named character, \N{BEL}, at 1"#),
+    (#"\N{XXAB}"#, #"a named character, \N{XXAB}, at 0"#),
+    ("[a--b]", "a class difference, --, at 2"),
   ])
   func whatDoesntDrawACharacterIsRefusedByName(pattern: String, what: String) {
     let expected = "proptastic: matching() can't draw \(what) in \(pattern)"

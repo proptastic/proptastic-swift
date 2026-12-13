@@ -27,7 +27,7 @@ struct PatternReader {
 
   /// The scalar `ahead` past the next, nil past the end.
   func peek(_ ahead: Int = 0) -> Unicode.Scalar? {
-    at + ahead < scalars.count ? scalars[at + ahead] : nil
+    scalars.dropFirst(at + ahead).first
   }
 
   /// Whether the next scalar is `scalar`, read past it if so.

@@ -34,7 +34,7 @@ private func replayed(_ pattern: String, _ text: String) throws -> (value: Strin
     #"\W\S\h\H\v\V[a[bc]][^[a]]"#, #"\Aab\z"#, #"\Ga\Z"#, #"[\x{D000}-\x{E000}]"#, "a{x}{,}{",
     #"\Qa.b\Ec"#, "(?#a comment)x", #"[\Q]\E\b\n-\r\d-]"#, #"[\x41-\x{5A}a-\u{7A}\o{60}-\071]"#,
     #"\e\a\f\r\n\-\ "#, "a{2}?b*+c++", "[^ab-]+", #"[:a][:a:b]"#, #"\w+Ω[^\W]+Ω[\w\d]Ω"#,
-    #"[^[^\w]]Ω[\W]Ω\WΩ"#,
+    #"[^[^\w]]Ω[\W]Ω\WΩ"#, #"\QaE\E\Qa\b\E\x414\01234\u00414[\N{U+41}]"#, "a(?#c)b|c", #"\Qa\"#,
   ])
   func everyDrawMatchesInFull(pattern: String) throws {
     let (strings, stopped) = drawn(pattern)
@@ -58,6 +58,10 @@ private func replayed(_ pattern: String, _ text: String) throws -> (value: Strin
         == ("dogss", "1/1 0/0 0/0 0/0 1/1 0/0 1/1 0/0 0/1"))
     #expect(try replayed("(cat|dog)s*", "") == ("cat", "0/1 0/0 0/0 0/0 0/1"))
     #expect(try replayed("a|b|c", "2") == ("c", "2/2 0/0"))
+    // A comment draws nothing, and the alternation goes on after it.
+    #expect(try replayed("a(?#c)b|c", "1").value == "c")
+    #expect(try replayed(#"\u00414"#, "").value == "A4")
+    #expect(try replayed("[:]", "") == (":", "0/0"))
     // All zeros is the simplest: what a counterexample shrinks to.
     #expect(try replayed(#"[A-Z]{3}-\d{4}"#, "").value == "AAA-0000")
   }
@@ -105,6 +109,11 @@ private func replayed(_ pattern: String, _ text: String) throws -> (value: Strin
     // Half of the code points below U+10FFFF, the surrogates aside, is most of Unicode.
     #expect(try replayed(#"[\x{0}-\x{887FE}]"#, "0").value == "a")
     #expect(try replayed(#"[\x{0}-\x{887FD}]"#, "0").value == "\0")
+    // Printable ASCII and the controls are each a place; the rest a range by code point.
+    #expect(try replayed(#"[^\x{0}-\x{7E}]"#, "127").value == "\u{7F}")
+    let eighty = #"[\x{0}-\x{80}\x{100}-\x{10FFFF}]"#
+    #expect(try replayed(eighty, "128").value == "\u{80}")
+    #expect(try matches(eighty, "\u{80}"))
     // A character at the end of one of its ranges is held.
     #expect(try replayed("[^b]", "0").value == "a")
   }
@@ -126,6 +135,7 @@ private func replayed(_ pattern: String, _ text: String) throws -> (value: Strin
     #expect(ScalarSet([5...9, 1...2, 3...4, 7...12]) == ScalarSet([1...12]))
     #expect(ScalarSet([1...2, 4...5]).ranges.count == 2)
     #expect(ScalarSet([1...2]).inverted == ScalarSet([0...0, 3...ScalarSet.last]))
+    #expect(ScalarSet([0...0x10_FFFE]).inverted == ScalarSet([ScalarSet.last...ScalarSet.last]))
     #expect(try replayed(#"[\x{D7FF}-\x{E000}]"#, "1") == ("\u{E000}", "1/1"))
   }
 

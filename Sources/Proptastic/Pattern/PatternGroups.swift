@@ -48,12 +48,11 @@ extension PatternReader {
   }
 
   /// A group's name, read past: `(?<name>`, `(?P<name>` or `(?'name'`; `(?P=name)` is a back
-  /// reference. `Regex` refuses a lookbehind, `(?<=` and `(?<!`, itself.
+  /// reference. `Regex` refuses a lookbehind, `(?<=` and `(?<!`, itself, and a name with `=`.
   mutating func name(from start: Int, opened kind: Unicode.Scalar) throws(Unreadable) {
-    if kind == "P", skip("=") {
+    if skip("=") {
       throw refused("a back reference", from: start)
     }
-    at += kind == "P" ? 1 : 0
     _ = text(upTo: kind == "'" ? "'" : ">")
   }
 
@@ -83,13 +82,14 @@ extension PatternReader {
     case "A", "G": return try anchored(start == 0, from: start)
     case "z", "Z": return try anchored(at == scalars.count, from: start)
     case "Q": return .sequence(quoted().map(PatternNode.literal))
-    default: return .sequence(try points(letter, from: start).map(PatternNode.literal))
+    case "N": return .literal(try named(from: start))
+    default: return .sequence(points(letter).map(PatternNode.literal))
     }
   }
 
   /// The code points the escape `letter` writes, its letter read: a control, a code point in hex
-  /// or octal, several in `\u{…}`, a named character, or the punctuation it escapes.
-  mutating func points(_ letter: Unicode.Scalar, from start: Int) throws(Unreadable) -> [UInt32] {
+  /// or octal, several in `\u{…}`, or the punctuation it escapes.
+  mutating func points(_ letter: Unicode.Scalar) -> [UInt32] {
     if let control = Self.controls[letter] {
       return [control]
     }
@@ -99,7 +99,6 @@ extension PatternReader {
     case "U": return [digits(16, most: 8)]
     case "o": return braced(8)
     case "0": return [digits(8, most: 3)]
-    case "N": return [try named(from: start)]
     default: return [letter.value]
     }
   }

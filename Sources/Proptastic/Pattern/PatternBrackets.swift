@@ -47,12 +47,12 @@ extension PatternReader {
     switch first {
     case "[": return try bracketed(from: start)
     case "\\": return try memberEscape(from: start)
-    default: return try ranged(from: first.value)
+    default: return ranged(from: first.value)
     }
   }
 
-  /// An escape in a class, its `\` read: a shorthand, quoted text, or a character, which may
-  /// start a range. A Unicode property is refused.
+  /// An escape in a class, its `\` read: a shorthand, quoted text, a named character, or a
+  /// character, which may start a range. A Unicode property is refused.
   mutating func memberEscape(from start: Int) throws(Unreadable) -> Members {
     let letter = next()
     if let set = Shorthands.set(letter) {
@@ -61,27 +61,27 @@ extension PatternReader {
     switch letter {
     case "Q": return Members(ScalarSet(quoted().map { point in point...point }))
     case "p", "P": throw refused("a Unicode property", from: start)
-    default: return try ranged(from: try points(letter, from: start)[0])
+    case "N": return Members(ScalarSet([try named(from: start)].map { point in point...point }))
+    default: return ranged(from: points(letter)[0])
     }
   }
 
   /// `lower`, or the range from it to the character after a `-`, where one follows that isn't
   /// the class's end or another `-`. `Regex` refuses a range whose ends are out of order, so its
   /// ends are taken in order rather than trap.
-  mutating func ranged(from lower: UInt32) throws(Unreadable) -> Members {
+  mutating func ranged(from lower: UInt32) -> Members {
     guard peek() == "-", let after = peek(1), after != "]", after != "-" else {
       return Members(ScalarSet([lower...lower]))
     }
     at += 1
-    let upper = try bound()
+    let upper = bound()
     return Members(ScalarSet([min(lower, upper)...max(lower, upper)]))
   }
 
   /// A range's upper end: a character, or an escape of one.
-  mutating func bound() throws(Unreadable) -> UInt32 {
-    let start = at
+  mutating func bound() -> UInt32 {
     let first = next()
     guard first == "\\" else { return first.value }
-    return try points(next(), from: start)[0]
+    return points(next())[0]
   }
 }

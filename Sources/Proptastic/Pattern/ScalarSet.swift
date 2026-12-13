@@ -15,16 +15,8 @@ struct ScalarSet: Equatable, Sendable {
 
   /// Every scalar `holds` says is in it, each asked in turn.
   static func of(where holds: (Unicode.Scalar) -> Bool) -> ScalarSet {
-    var ranges: [ClosedRange<UInt32>] = []
-    for point in 0...last {
-      guard let scalar = Unicode.Scalar(point), holds(scalar) else { continue }
-      if let open = ranges.last, open.upperBound + 1 == point {
-        ranges[ranges.count - 1] = open.lowerBound...point
-      } else {
-        ranges.append(point...point)
-      }
-    }
-    return ScalarSet(ranges)
+    let held = (0...last).compactMap { point in Unicode.Scalar(point) }.filter(holds)
+    return ScalarSet(held.map { scalar in scalar.value...scalar.value })
   }
 
   /// The scalars in either.
@@ -77,8 +69,12 @@ private func withoutSurrogates(_ range: ClosedRange<UInt32>) -> [ClosedRange<UIn
 
 /// `ranges` in order, those that overlap or touch made one.
 private func merged(_ ranges: [ClosedRange<UInt32>]) -> [ClosedRange<UInt32>] {
+  // Each range as one number, its lower bound above its upper, so they sort by lower bound
+  // without a comparison of their own.
+  let keys = ranges.map { range in UInt64(range.lowerBound) << 32 | UInt64(range.upperBound) }
   var merged: [ClosedRange<UInt32>] = []
-  for range in ranges.sorted(by: { left, right in left.lowerBound < right.lowerBound }) {
+  for key in keys.sorted() {
+    let range = UInt32(key >> 32)...UInt32(truncatingIfNeeded: key)
     if let open = merged.last, range.lowerBound <= open.upperBound + 1 {
       merged[merged.count - 1] = open.lowerBound...max(open.upperBound, range.upperBound)
     } else {

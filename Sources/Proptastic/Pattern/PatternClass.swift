@@ -60,24 +60,23 @@ struct PatternClass {
   }
 
   /// The places in strings' order of `set`'s characters, as ranges in order: printable ASCII and
-  /// the controls each a place of its own, as the order shuffles them, and the rest by code point,
-  /// as the order keeps them.
+  /// the controls each a place of its own, as the order shuffles them, then the rest by code
+  /// point, as the order keeps them, after all of those.
   private static func places(of set: ScalarSet) -> [ClosedRange<UInt64>] {
-    var places: [ClosedRange<UInt64>] = []
+    var low: [UInt64] = []
+    var high: [ClosedRange<UInt64>] = []
     for range in set.ranges {
       let lowEnd = min(range.upperBound, 0x7F)
       if range.lowerBound <= lowEnd {
-        places += (range.lowerBound...lowEnd).map { point in
-          StringOrder.place(ofPoint: point)...StringOrder.place(ofPoint: point)
-        }
+        low += (range.lowerBound...lowEnd).map(StringOrder.place(ofPoint:))
       }
       let highStart = max(range.lowerBound, 0x80)
       if highStart <= range.upperBound {
-        places.append(
+        high.append(
           StringOrder.place(ofPoint: highStart)...StringOrder.place(ofPoint: range.upperBound))
       }
     }
-    return places.sorted { left, right in left.lowerBound < right.lowerBound }
+    return low.sorted().map { place in place...place } + high
   }
 
   /// The character at `index` in `set`, by code point.
