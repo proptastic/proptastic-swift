@@ -23,6 +23,8 @@ import Testing
     #expect(during == ["at=A.swift:1\nexample=2\n"])
     #expect(armed.only.flatMap { $0 } != nil)
     #expect(pthread_getspecific(Signals.slot) == nil)
+    // Once it has run it isn't the last armed: another try may be since, but never this one.
+    #expect(Signals.last.armed != armed.only.flatMap { $0 })
     #expect(contents(file) == "at=A.swift:1\nexample=2\n")
   }
 
@@ -88,6 +90,13 @@ import Testing
     #expect(Signals.owner(thread: thread, sentItself: false, last: last) == thread)
     #expect(Signals.owner(thread: nil, sentItself: true, last: last) == last)
     #expect(Signals.owner(thread: nil, sentItself: false, last: last) == nil)
+  }
+
+  @Test func aSignalSentItselfIsNoFaultFromThisProcess() {
+    #expect(Signals.sentItself(fault: false, sender: 7, me: 7))
+    #expect(!Signals.sentItself(fault: true, sender: 7, me: 7))
+    #expect(!Signals.sentItself(fault: false, sender: 8, me: 7))
+    #expect(!Signals.sentItself(fault: false, sender: nil, me: 7))
   }
 
   @Test func aSignalsSenderIsTheProcessItsDetailsName() {

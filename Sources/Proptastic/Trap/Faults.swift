@@ -27,6 +27,11 @@ extension Signals {
     instruction & 0xFFE0_001F == 0xD420_0000
   }
 
+  /// Whether a signal is one process `me` sent itself: not a fault, and `sender` is `me`.
+  static func sentItself(fault: Bool, sender: pid_t?, me: pid_t) -> Bool {
+    !fault && sender == me
+  }
+
   /// The process that sent the signal `info` describes, as its sender's details say it; for a
   /// fault, whatever those bytes hold.
   static func sender(of info: UnsafePointer<siginfo_t>?) -> pid_t? {

@@ -99,7 +99,7 @@ private func onTrap(
   _ signal: Int32, _ info: UnsafeMutablePointer<siginfo_t>?, _ context: UnsafeMutableRawPointer?
 ) {
   let fault = Signals.isFault(info, context)
-  let sentItself = !fault && Signals.sender(of: info) == getpid()
+  let sentItself = Signals.sentItself(fault: fault, sender: Signals.sender(of: info), me: getpid())
   if let raw = Signals.owner(
     thread: pthread_getspecific(Signals.slot), sentItself: sentItself, last: Signals.last.armed)
   {
