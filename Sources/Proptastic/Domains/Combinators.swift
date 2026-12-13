@@ -23,6 +23,59 @@ extension Domain {
   }
 }
 
+/// How often `.edges(…)` draws one of its values: one try in this many.
+let edgesOneIn: UInt64 = 8
+
+extension Domain {
+  /// This domain, with `values` drawn as well, one try in 8: edge values of your own, such as
+  /// `integers().atLeast(1).atMost(3000).edges(1900, 2000, 2100)` for a leap-year rule. The other
+  /// tries draw from this domain as before.
+  public func edges(_ first: Value, _ rest: Value...) -> Edges<Self> {
+    Edges(domain: self, values: [first] + rest)
+  }
+}
+
+extension Domain where Value: Equatable {
+  /// This domain without `values`, told apart by `==`: a value the domain can't draw is no
+  /// matter. `integers()` and `elements(…)` step over the values by their index, so none is ever
+  /// drawn; any other domain rejects one as `filter` does, and giving up counts it (decision 92).
+  public func excluding(_ values: Value...) -> Excluding<Self> {
+    Excluding(domain: self, left: values)
+  }
+}
+
+/// A domain with edge values of your own: made by `.edges(…)`. It draws as
+/// `oneOf(weighted(7, domain), elements(values))` draws, a part, then its value.
+public struct Edges<D: Domain>: Domain, Refusing {
+  let domain: D
+  let values: [D.Value]
+
+  var refusal: String? { Proptastic.refusal(of: domain) }
+
+  /// A part, then its value: the domain seven picks in eight, else one of the edges.
+  public func draw(_ source: Source) -> D.Value {
+    let last = edgesOneIn - 1
+    if source.even(last) < last {
+      return source.draw(domain)
+    }
+    return values[Int(source.even(UInt64(values.count - 1)))]
+  }
+}
+
+/// A domain's values but those left out: made by `.excluding(…)` on a domain that doesn't draw by
+/// index. A value drawn that's left out is rejected, as a filter rejects one.
+public struct Excluding<D: Domain>: Domain, Refusing where D.Value: Equatable {
+  let domain: D
+  let left: [D.Value]
+
+  var refusal: String? { Proptastic.refusal(of: domain) }
+
+  /// As a filter draws, a value left out rejected.
+  public func draw(_ source: Source) -> D.Value {
+    filtered(source, domain, by: "`.excluding(…)`") { value in !left.contains(value) }
+  }
+}
+
 /// A domain's values passed through a function: made by `map`.
 public struct Map<D: Domain, Value>: Domain, Refusing {
   let domain: D
@@ -45,15 +98,23 @@ public struct Filter<D: Domain>: Domain, Refusing {
 
   /// The first value drawn that `keep` keeps; the try rejected after 100 that it doesn't.
   public func draw(_ source: Source) -> D.Value {
-    var value = source.draw(domain)
-    for _ in 1..<filterAttempts where !keep(value) {
-      value = source.draw(domain)
-    }
-    if !keep(value) {
-      source.reject(by: "a filter")
-    }
-    return value
+    filtered(source, domain, by: "a filter", keep)
   }
+}
+
+/// The first value of `domain` that `keep` keeps, within 100 draws; the try rejected after 100
+/// that it doesn't, `by` saying what rejected it.
+func filtered<D: Domain>(
+  _ source: Source, _ domain: D, by: String, _ keep: (D.Value) -> Bool
+) -> D.Value {
+  var value = source.draw(domain)
+  for _ in 1..<filterAttempts where !keep(value) {
+    value = source.draw(domain)
+  }
+  if !keep(value) {
+    source.reject(by: by)
+  }
+  return value
 }
 
 /// A value from the domain another value picks: made by `flatMap`.
