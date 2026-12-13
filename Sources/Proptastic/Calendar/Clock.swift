@@ -40,7 +40,7 @@ func fractionText(_ fraction: UInt64) -> String {
 }
 
 /// A grid's step in nanoseconds, and how it was written.
-struct Step {
+struct GridStep {
   let nanos: UInt64
   let said: String
 
@@ -67,7 +67,7 @@ enum Clock {
 
   /// The times from `low` to `high`, on `step`'s grid where there is one, a domain written as
   /// `said`. Refused with none, or a step that doesn't divide a day.
-  init(said: String, low: TimeOfDay, high: TimeOfDay, step: Step?) throws(Refused) {
+  init(said: String, low: TimeOfDay, high: TimeOfDay, step: GridStep?) throws(Refused) {
     guard low <= high else {
       throw Refused(
         reason: """

@@ -39,7 +39,7 @@ let package = Package(
   targets: [
     .target(
       name: "Proptastic",
-      dependencies: ["ProptasticProbes"],
+      dependencies: ["ProptasticProbes", "ProptasticLoad"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // Identifiers with a check, drawn on the core's source.
@@ -70,6 +70,13 @@ let package = Package(
     // proptastic's only unsafe code, and never instrumented, as `-Xswiftc` doesn't reach it.
     .target(
       name: "ProptasticProbes",
+      cSettings: [.enableWarning("all"), .enableWarning("extra"), .treatAllWarnings(as: .error)]
+    ),
+    // The one function run as the library loads, before any test starts: it registers the
+    // observer that tells proptastic which XCTest case is running (S9), as a property's first
+    // check comes after its test has started.
+    .target(
+      name: "ProptasticLoad",
       cSettings: [.enableWarning("all"), .enableWarning("extra"), .treatAllWarnings(as: .error)]
     ),
     // What the macros expand to, run by the compiler.

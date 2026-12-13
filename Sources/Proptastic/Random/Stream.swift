@@ -1,7 +1,8 @@
 /// The seed of a property's random stream: the run's seed and the test's name mixed, so seeds a
 /// few apart draw unrelated streams, and two tests of one name draw the same (decision 12). The
-/// name is `Test.current.name`, the function with its argument labels, `sortKeepsSize()`, never
-/// its suite, so mutastic's renamed copies of a test draw what the original drew. Rust's formula.
+/// name is `Test.current.name`, the function with its argument labels, `sortKeepsSize()`, or under
+/// XCTest the method, `testSortKeepsSize`, never its suite or class, so mutastic's renamed copies
+/// of a test draw what the original drew. Rust's formula.
 func streamSeed(_ seed: Seed, name: String) -> UInt64 {
   mixed(mixed(seed.value ^ streamKey) &+ fnv1a(name))
 }
