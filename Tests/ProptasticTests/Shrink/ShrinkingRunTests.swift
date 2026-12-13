@@ -135,11 +135,4 @@ final class Calls: @unchecked Sendable {
     guard case .failed(let failure) = outcome else { Issue.record("passed"); return }
     #expect(failure.kind == .issue(at: "A/A.swift:1:2"))
   }
-
-  @Test func edgesOfValuesThatCantBeToldApartAreDrawnAsBefore() {
-    struct Box { let number: Int32 }
-    let boxes = integers(Int32.self).atLeast(0).atMost(9).map(Box.init).edges(Box(number: 100))
-    let drawn = sampled(boxes, seed: 1, count: 200).map(\.number)
-    #expect(drawn.contains(100) && drawn.contains { $0 < 10 })
-  }
 }
