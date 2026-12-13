@@ -65,8 +65,54 @@ import Testing
   func aFaultsCodeIsFrom1AndASignalSentsIsNot(code: Int32, fault: Bool) {
     var info = siginfo_t()
     info.si_code = code
-    #expect(Signals.isFault(&info) == fault)
-    #expect(!Signals.isFault(nil))
+    #expect(Signals.isFault(&info, nil) == fault)
+    #expect(!Signals.isFault(nil, nil))
+    #expect(Signals.isFault(code: code, instruction: nil) == fault)
+  }
+
+  /// `brk #0`, `brk #1` and `brk #0xf000`, Swift's trap; `svc #0x80`, where a raise stops; `nop`.
+  @Test(arguments: [
+    (UInt32(0xD420_0000), true), (0xD420_0020, true), (0xD43E_0000, true), (0xD400_1001, false),
+    (0xD503_201F, false), (0xD440_0000, false), (0xD420_0001, false), (0xD460_0000, false),
+  ])
+  func aBreakpointIsAFaultWhateverItsCode(instruction: UInt32, breakpoint: Bool) {
+    #expect(Signals.isBreakpoint(instruction) == breakpoint)
+    #expect(Signals.isFault(code: 0, instruction: instruction) == breakpoint)
+    #expect(Signals.isFault(code: 1, instruction: instruction))
+  }
+
+  @Test func aSignalIsTheThreadsTryOrForOneSentItselfTheLastArmed() {
+    let thread = UnsafeMutableRawPointer(bitPattern: 0x10)
+    let last = UnsafeMutableRawPointer(bitPattern: 0x20)
+    #expect(Signals.owner(thread: thread, sentItself: true, last: last) == thread)
+    #expect(Signals.owner(thread: thread, sentItself: false, last: last) == thread)
+    #expect(Signals.owner(thread: nil, sentItself: true, last: last) == last)
+    #expect(Signals.owner(thread: nil, sentItself: false, last: last) == nil)
+  }
+
+  @Test func aSignalsSenderIsTheProcessItsDetailsName() {
+    var info = siginfo_t()
+    #if canImport(Glibc)
+      info._sifields._kill.si_pid = 42
+    #else
+      info.si_pid = 42
+    #endif
+    #expect(Signals.sender(of: &info) == 42)
+    #expect(Signals.sender(of: nil) == nil)
+  }
+
+  @Test func theLastArmedIsNoneOnceItRanUnlessAnotherWasArmedSince() throws {
+    let tries = LastArmed()
+    let first = try #require(UnsafeMutableRawPointer(bitPattern: 0x10))
+    let second = try #require(UnsafeMutableRawPointer(bitPattern: 0x20))
+    #expect(tries.armed == nil)
+    tries.arm(first)
+    #expect(tries.armed == first)
+    tries.arm(second)
+    tries.disarm(first)
+    #expect(tries.armed == second)
+    tries.disarm(second)
+    #expect(tries.armed == nil)
   }
 
   @Test func theHandlerIsInstalledForEachTrapsSignalOnce() {
