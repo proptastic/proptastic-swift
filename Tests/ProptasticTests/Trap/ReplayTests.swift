@@ -200,7 +200,8 @@ func trappingFrom5() -> Children {
   }
 
   @Test func theLineAHandlerSaysNamesThePropertyItsSeedAndItsRerunLine() throws {
-    let plain = try seeded(Reporting { _ in })
+    var plain = try seeded(Reporting { _ in })
+    plain.launch = Launch(environment: [:], arguments: ["--testing-library", "swift-testing"])
     #expect(
       plain.crashLine == """
         proptastic: theLineAHandlerSaysNamesThePropertyItsSeedAndItsRerunLine() crashed (seed \
@@ -209,9 +210,20 @@ func trappingFrom5() -> Children {
         'ProptasticTests.ReplayTests/theLineAHandlerSaysNamesThePropertyItsSeedAndItsRerunLine\\('
 
         """)
-    let tried = try seeded(Reporting { _ in }, ["PROPTASTIC_TRIES": "20"])
+    var tried = plain
+    tried.launch.environment = ["PROPTASTIC_TRIES": "20"]
     #expect(
       tried.crashLine.contains("rerun: PROPTASTIC_SEED=0x5eed PROPTASTIC_TRIES=20 swift test"))
+  }
+
+  @Test func whereTheHostCantBeToldTheLineHasNoRerun() throws {
+    let unknown = try seeded(Reporting { _ in })
+    #expect(
+      unknown.crashLine == """
+        proptastic: whereTheHostCantBeToldTheLineHasNoRerun() crashed (seed 0x5eed); its next run \
+        replays the crashing try in child processes and shrinks it
+
+        """)
   }
 }
 
@@ -297,7 +309,7 @@ func trappingFrom5() -> Children {
     let reports = await reported { reporting in
       await property.check(
         reporting: reporting, keeping: package.origin,
-        environment: [Children.variable: file.path]
+        launch: [Children.variable: file.path]
       ) { digit in
         seen.add("\(digit)")
         throw Broke()
@@ -334,7 +346,7 @@ func trappingFrom5() -> Children {
     let seen = Seen()
     _ = await reported { reporting in
       await forAll(Digits()).example(1).check(
-        reporting: reporting, environment: [Children.variable: file.path]
+        reporting: reporting, launch: [Children.variable: file.path]
       ) { digit in seen.add("\(digit)") }
     }
     #expect(seen.all.isEmpty)

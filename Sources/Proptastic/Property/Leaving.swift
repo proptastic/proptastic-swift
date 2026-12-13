@@ -1,30 +1,41 @@
 import Foundation
 
-/// A failure as it's reported: the check's own message, the header, and each drawn value as the
-/// failure shows it.
+/// A failure as it's reported: the check's own message, the header, each drawn value as the
+/// failure shows it, and the line that runs it again.
 struct Failure {
   var message: String
   var header: String
-  var values: [String]
+  var values: [Spelled]
   /// Whether its input was shrunk.
   var shrunk = false
   /// Whether its input passed when it ran again.
   var flaky = false
+  /// The rerun line, where the host's command is known and the chain doesn't fix the seed.
+  var rerun: String?
 
-  /// The drawn values, one after another.
-  var shown: String { values.joined(separator: ", ") }
+  /// The drawn values, one after another, on one line.
+  var shown: String { values.map(\.flat).joined(separator: ", ") }
 
-  /// proptastic's report, as the failure prints it after the check's message: the counterexample
-  /// under `shrunk counterexample` where it was shrunk, and a flaky one's warning.
-  var rendered: String {
+  /// The facts under the header, in order (decision 14): the counterexample, under `shrunk
+  /// counterexample` where it was shrunk, its values broken to fit four spaces in from `width`, as
+  /// they are when the facts stack; then the rerun line.
+  func facts(width: Int) -> [Fact] {
     let key = shrunk ? "shrunk counterexample" : "counterexample"
-    return "\(header)\n  \(key): \(shown)" + (flaky ? "\n  ! " + flakyWarning : "")
+    var facts = [Fact(key: key, value: counterexampleText(values, width: width - 4))]
+    if let rerun { facts.append(Fact(key: "rerun", value: rerun)) }
+    return facts
+  }
+
+  /// proptastic's report, as the failure prints it after the check's message, plain: the header,
+  /// the facts, and a flaky one's warning.
+  func rendered(width: Int) -> String {
+    block(header, facts: facts(width: width), warnings: flaky ? [flakyWarning] : [], width: width)
   }
 
   /// What every failure's event says: whether it shrank or was flaky, the input, the check's
   /// message.
   var said: [(String, JSON)] {
-    let drawn = values.map { JSON.object([("name", .null), ("text", .string($0))]) }
+    let drawn = values.map { JSON.object([("name", .null), ("text", .string($0.flat))]) }
     return [
       ("shrunk", .bool(shrunk)), ("flaky", .bool(flaky)),
       ("counterexample", .object([("text", .string(shown)), ("values", .array(drawn))])),
@@ -95,12 +106,17 @@ extension Run {
     let fields = [("example", JSON.number(example))] + failure.said
     kept?.write(
       "property-failed",
-      fields + [("assertion", .string(failure.message)), ("rendered", .string(failure.rendered))])
+      fields + [
+        ("assertion", .string(failure.message)),
+        ("rendered", .string(failure.rendered(width: width))),
+      ])
   }
 
   /// Reports a failure on an input the run found, saves its counterexample, adds it to the corpus
   /// when each one is recorded, and writes its event with the counterexample's id.
-  func failed(_ failure: Failure, found: Found) {
+  func failed(_ reported: Failure, found: Found) {
+    var failure = reported
+    failure.rerun = rerun(from: found.seed)
     report(failure)
     guard let kept else { return }
     let id = kept.save(found.choices, seed: found.seed)
@@ -113,7 +129,8 @@ extension Run {
     let after: [(String, JSON)] = [
       ("failsForAny", .array([])), ("assertion", .string(failure.message)),
       ("statistics", .object([])), ("durationMs", .number(milliseconds)),
-      ("rendered", .string(failure.rendered)), ("pin", .null), ("rerun", .null),
+      ("rendered", .string(failure.rendered(width: width))), ("pin", .null),
+      ("rerun", .optional(failure.rerun)),
       ("location", .null),
     ]
     kept.write("property-failed", counted + failure.said + after)

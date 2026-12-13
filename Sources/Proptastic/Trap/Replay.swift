@@ -38,14 +38,9 @@ extension Run {
   /// What the signal handler says should one of its tries trap (S10): which property crashed, on
   /// which seed, and the line to run it again, before Swift's own crash report.
   var crashLine: String {
-    let id = Kept.identity(of: test.id).id
-    let filter = id.prefix { $0 != "(" } + "\\("
-    let tries = settings.tries.map { tries in "PROPTASTIC_TRIES=\(tries) " } ?? ""
-    return """
-      proptastic: \(name) crashed (seed \(seed)); \(nextRun)
-        rerun: PROPTASTIC_SEED=\(seed) \(tries)swift test --filter '\(filter)'
-
-      """
+    let rerun = Rerun.line(test.id, seed: seed, launch: launch, commands: settings.commands)
+    return "proptastic: \(name) crashed (seed \(seed)); \(nextRun)\n"
+      + (rerun.map { line in "  rerun: \(line)\n" } ?? "")
   }
 }
 
@@ -198,7 +193,7 @@ extension Property {
   }
 
   /// Each value `choices` draw, as the failure shows it.
-  private func shown(_ choices: Choices) -> [String] {
+  private func shown(_ choices: Choices) -> [Spelled] {
     let input = draw(.replay(choices))
     return drawn(repeat each input)
   }

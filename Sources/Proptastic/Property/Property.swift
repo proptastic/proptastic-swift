@@ -83,14 +83,14 @@ public struct Property<each Value> {
     sourceLocation: SourceLocation = #_sourceLocation,
     _ body: @escaping (repeat each Value) throws -> Void
   ) async {
-    await check(reporting: .issues(at: sourceLocation), keeping: origin, body)
+    await check(reporting: .issues(at: sourceLocation), keeping: origin, launch: .current, body)
   }
 
   /// `check`, its reports going through `reporting`, its files kept by its package's `origin`;
-  /// none without one, as proptastic's own tests leave none unless they ask.
+  /// none without one, as proptastic's own tests leave none unless they ask. It reads its settings
+  /// from `launch`, which in proptastic's own tests sets none unless they ask.
   func check(
-    reporting: Reporting, keeping origin: Origin? = nil,
-    environment: [String: String] = ProcessInfo.processInfo.environment,
+    reporting: Reporting, keeping origin: Origin? = nil, launch: Launch = [:],
     _ body: @escaping (repeat each Value) throws -> Void
   ) async {
     if let refusal {
@@ -99,13 +99,13 @@ public struct Property<each Value> {
     }
     let asked = Run.Asked(tries: tries, seed: seed)
     guard
-      var run = Run.starting(asked, in: .current, environment: environment, reporting: reporting)
+      var run = Run.starting(asked, in: .current, launch: launch, reporting: reporting)
     else { return }
-    if let child = environment[Children.variable] {
+    if let child = launch.environment[Children.variable] {
       return await ranAsChild(child, at: origin, run, body)
     }
     run.kept = origin.map { Kept(run, at: $0, shape: shape) }
-    guard await crashPasses(&run, environment) else { return }
+    guard await crashPasses(&run, launch.environment) else { return }
     await triesRun(run, body)
     run.watch?.finish()
   }
@@ -177,9 +177,9 @@ public struct Property<each Value> {
   }
 
   /// Each drawn value as the failure shows it, one draw after another.
-  func drawn(_ input: repeat each Value) -> [String] {
-    var parts: [String] = []
-    repeat parts.append(String(describing: each input))
+  func drawn(_ input: repeat each Value) -> [Spelled] {
+    var parts: [Spelled] = []
+    repeat parts.append(shown(each input))
     return parts
   }
 }
