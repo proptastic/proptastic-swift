@@ -94,6 +94,46 @@ extension SizedDomain {
     return resized(sizing.of(lower: least, upper: most, written: written))
   }
 
+  /// As many elements as `range` holds, with its Swift meaning: `.ofSize(1...50)`.
+  public func ofSize(_ range: ClosedRange<Int>) -> Self {
+    sized(WrittenRange(start: range.lowerBound, end: range.upperBound, inclusive: true))
+  }
+
+  /// As many elements as `range` holds: `.ofSize(0..<10)`.
+  public func ofSize(_ range: Range<Int>) -> Self {
+    sized(WrittenRange(start: range.lowerBound, end: range.upperBound, inclusive: false))
+  }
+
+  /// `range`'s start or more elements: `.ofSize(2...)`.
+  public func ofSize(_ range: PartialRangeFrom<Int>) -> Self {
+    sized(WrittenRange(start: range.lowerBound, end: nil, inclusive: true))
+  }
+
+  /// Up to `range`'s end: `.ofSize(...8)`.
+  public func ofSize(_ range: PartialRangeThrough<Int>) -> Self {
+    sized(WrittenRange(start: nil, end: range.upperBound, inclusive: true))
+  }
+
+  /// Up to just before `range`'s end: `.ofSize(..<8)`.
+  public func ofSize(_ range: PartialRangeUpTo<Int>) -> Self {
+    sized(WrittenRange(start: nil, end: range.upperBound, inclusive: false))
+  }
+
+  /// Sized by `range`, refused as written where it holds no size.
+  private func sized(_ range: WrittenRange<Int>) -> Self {
+    let written = "ofSize(\(range))"
+    let holds = { (range: WrittenRange<Int>) in range.holds(least: 0, most: .max) { end in end - 1 }
+    }
+    let word = { (range: WrittenRange<Int>) in "ofSize(\(range))" }
+    if let refusal = range.refusal(holds: holds, noun: "size", as: word, of: "sizes") {
+      var refused = sizing
+      refused.refusal = sizing.refusal ?? refusal
+      return resized(refused)
+    }
+    let upper = range.end.map { end in range.inclusive ? end : end - 1 }
+    return resized(sizing.of(lower: range.start, upper: upper, written: written))
+  }
+
   /// At least one element.
   public func nonEmpty() -> Self {
     resized(sizing.nonEmpty())

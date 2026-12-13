@@ -81,6 +81,11 @@ public struct Doubles<T: BinaryFloatingPoint>: Domain, Refusing {
     bounded("lessThan(\(bound))", range.lowerBound, bound.nextDown)
   }
 
+  /// This domain, refused for `refusal`: a range written with no values in it, `1.5..<1.5`.
+  func refusing(_ refusal: String) -> Self {
+    Doubles(range, specials: specials, written: written, refusal: refusal)
+  }
+
   /// This domain from `min` to `max`, finite, said with `word` after it: an empty range refused.
   private func bounded(_ word: String, _ min: T, _ max: T) -> Self {
     let written = written.then(word)

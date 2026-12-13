@@ -3,8 +3,8 @@
 /// least is a choice of 1 then the element's own, and the list ends with a 0: `[0, 0]` from
 /// `integers(Int32.self)` is `1/1 0/4294967295 1/1 0/4294967295 0/1`. So a counterexample shrinks
 /// by dropping elements.
-public func lists<D: Domain>(_ elements: D) -> Lists<D> {
-  Lists(elements: elements, sizing: Sizing())
+public func lists<D: IntoDomain>(_ elements: D) -> Lists<D.AsDomain> {
+  Lists(elements: elements.asDomain, sizing: Sizing())
 }
 
 /// Lists: made by `lists(…)`.
@@ -35,8 +35,8 @@ public struct Lists<D: Domain>: SizedDomain, Refusing {
 
 /// Sets of distinct values drawn from `elements`, Swift's `Set`, smallest first. A value drawn
 /// again is dropped; a set that can't reach its least size from the elements discards the try.
-public func sets<D: Domain>(_ elements: D) -> Sets<D> where D.Value: Hashable {
-  Sets(elements: elements, sizing: Sizing())
+public func sets<D: IntoDomain>(_ elements: D) -> Sets<D.AsDomain> where D.Value: Hashable {
+  Sets(elements: elements.asDomain, sizing: Sizing())
 }
 
 /// Sets: made by `sets(…)`.
@@ -71,9 +71,11 @@ public struct Sets<D: Domain>: SizedDomain, Refusing where D.Value: Hashable {
 /// Maps of distinct keys drawn from `keys`, each to a value from `values`, Swift's `Dictionary`,
 /// smallest first. Each entry draws its key, then its value; a key drawn again keeps its first
 /// value.
-public func maps<K: Domain, V: Domain>(_ keys: K, _ values: V) -> Maps<K, V>
+public func maps<K: IntoDomain, V: IntoDomain>(_ keys: K, _ values: V) -> Maps<
+  K.AsDomain, V.AsDomain
+>
 where K.Value: Hashable {
-  Maps(keys: keys, values: values, sizing: Sizing())
+  Maps(keys: keys.asDomain, values: values.asDomain, sizing: Sizing())
 }
 
 /// Maps: made by `maps(…)`.
@@ -129,8 +131,8 @@ func reaches(_ draws: Int, _ least: Int, _ by: String, _ source: Source) -> Bool
 }
 
 /// `nil` first, then a value from `values`, three tries in four.
-public func optionals<D: Domain>(_ values: D) -> Optionals<D> {
-  Optionals(values: values)
+public func optionals<D: IntoDomain>(_ values: D) -> Optionals<D.AsDomain> {
+  Optionals(values: values.asDomain)
 }
 
 /// Optional values: made by `optionals(…)`.
