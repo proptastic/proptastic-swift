@@ -4,6 +4,22 @@ let maxSize = 100
 /// A collection's chance of one more element past its least, at random: about 7 more on average.
 let moreChance = 0.875
 
+/// How a domain's sizes are named where it refuses one: a collection's `ofSize` and `size`, or a
+/// string's `ofLength` and `length`.
+struct SizeWords: Equatable, Sendable {
+  /// The word that sizes it: `ofSize`.
+  let word: String
+  /// One of its sizes: `size`.
+  let noun: String
+  /// The word that sets its average: `averageSize`.
+  let average: String
+
+  /// A collection's.
+  static let sizes = SizeWords(word: "ofSize", noun: "size", average: "averageSize")
+  /// A string's, in characters.
+  static let lengths = SizeWords(word: "ofLength", noun: "length", average: "averageLength")
+}
+
 /// A collection's least and most elements, the average size asked for, if any, and why it has no
 /// sizes, if it has none: `ofSize(atLeast: 9, atMost: 3)`.
 public struct Sizing: Equatable, Sendable {
@@ -11,6 +27,8 @@ public struct Sizing: Equatable, Sendable {
   var most = maxSize
   var average: Double?
   var refusal: String?
+  /// How its sizes are named where one is refused.
+  var words = SizeWords.sizes
 
   /// Sized from `lower` to `upper`, either unsaid, written as `written`. An unsaid upper bound is
   /// 100 or twice the lower, whichever is more, so `atLeast: 500` still varies.
@@ -19,18 +37,35 @@ public struct Sizing: Equatable, Sendable {
     let least = lower ?? 0
     let most = upper ?? (least > Int.max / 2 ? .max : Swift.max(2 * least, maxSize))
     if least < 0 || most < 0 {
-      sized.refusal = refusal ?? "proptastic: \(written) has no sizes, because a size is 0 or more."
+      sized.refusal =
+        refusal
+        ?? "proptastic: \(written) has no \(words.noun)s, because a \(words.noun) is 0 or more."
     } else if least > most {
       sized.refusal =
         refusal ?? """
-          proptastic: \(written) has no sizes, because \(least) is above \(most).
+          proptastic: \(written) has no \(words.noun)s, because \(least) is above \(most).
           Swap the bounds, or drop one:
-            ofSize(atLeast: \(most), atMost: \(least))
+            \(words.word)(atLeast: \(most), atMost: \(least))
           """
     } else {
       (sized.least, sized.most) = (least, most)
     }
     return sized
+  }
+
+  /// Sized by `range`, refused as written where it holds no size.
+  func of(_ range: WrittenRange<Int>) -> Sizing {
+    let word = { (range: WrittenRange<Int>) in "\(words.word)(\(range))" }
+    let holds = { (range: WrittenRange<Int>) in range.holds(least: 0, most: .max) { end in end - 1 }
+    }
+    let kind = "\(words.noun)s"
+    if let refused = range.refusal(holds: holds, noun: words.noun, as: word, of: kind) {
+      var sized = self
+      sized.refusal = refusal ?? refused
+      return sized
+    }
+    let upper = range.end.map { end in range.inclusive ? end : end - 1 }
+    return of(lower: range.start, upper: upper, written: word(range))
   }
 
   /// At least one element.
@@ -49,7 +84,8 @@ public struct Sizing: Equatable, Sendable {
       sized.average = average
     } else {
       sized.refusal =
-        refusal ?? "proptastic: averageSize() needs a size of 0 or more, not \(average)."
+        refusal
+        ?? "proptastic: \(words.average)() needs a \(words.noun) of 0 or more, not \(average)."
     }
     return sized
   }
@@ -121,17 +157,7 @@ extension SizedDomain {
 
   /// Sized by `range`, refused as written where it holds no size.
   private func sized(_ range: WrittenRange<Int>) -> Self {
-    let written = "ofSize(\(range))"
-    let holds = { (range: WrittenRange<Int>) in range.holds(least: 0, most: .max) { end in end - 1 }
-    }
-    let word = { (range: WrittenRange<Int>) in "ofSize(\(range))" }
-    if let refusal = range.refusal(holds: holds, noun: "size", as: word, of: "sizes") {
-      var refused = sizing
-      refused.refusal = sizing.refusal ?? refusal
-      return resized(refused)
-    }
-    let upper = range.end.map { end in range.inclusive ? end : end - 1 }
-    return resized(sizing.of(lower: range.start, upper: upper, written: written))
+    resized(sizing.of(range))
   }
 
   /// At least one element.
