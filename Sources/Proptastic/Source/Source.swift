@@ -73,6 +73,22 @@ public final class Source {
     return record(value, bound)
   }
 
+  /// A choice in `0...bound` drawn as `even` draws one, but at random one of `likely`, each at
+  /// most `bound`, with chance `chance`: a range's ends, where bugs live.
+  func evenOr(_ bound: UInt64, likely: [UInt64], chance: Double) -> UInt64 {
+    let value: UInt64
+    switch origin {
+    case .random(var random):
+      value =
+        random.unit() < chance
+        ? likely[Int(random.upTo(UInt64(likely.count - 1)))] : random.upTo(bound)
+      origin = .random(random)
+    case .replay(let choices, let next):
+      value = replayed(choices, next, bound)
+    }
+    return record(value, bound)
+  }
+
   /// A choice of 0 or 1, kept as `1/1` or `0/1`: drawn at random, true with chance `chance`.
   func flag(_ chance: Double) -> Bool {
     let value: UInt64
