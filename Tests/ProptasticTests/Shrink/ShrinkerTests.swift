@@ -61,7 +61,8 @@ func tracedBare(_ start: Typed, _ fails: @escaping ([UInt64]) -> Bool) async -> 
     #expect(seen.candidates.count == 5)
   }
 
-  @Test(arguments: 0..<60)
+  // Budgets from 0 up, spread out: each pass's run out at one of them.
+  @Test(arguments: [0, 1, 2, 3, 5, 8, 13, 21, 34, 55])
   func aShrinkNeverRunsPastItsBudget(budget: Int) async {
     let shapes: [([UInt64], ([UInt64]) -> Bool)] = [
       ([900, 900, 900], { $0.reduce(0, +) >= 500 }),

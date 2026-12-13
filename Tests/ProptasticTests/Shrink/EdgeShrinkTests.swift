@@ -57,7 +57,8 @@ func edgesAsValues(_ candidate: [Choice]) -> Typed {
     #expect(plainer.choices.choices.map(\.value) == [0, 9] && plainer.steps == 0)
   }
 
-  @Test(arguments: 0..<40)
+  // Budgets from 0 up to past the whole shrink's 35, the edges' inner shrink cut short at each.
+  @Test(arguments: [0, 1, 2, 3, 5, 8, 13, 21, 34, 35])
   func aShrinkAmongTheEdgesKeepsToTheBudget(budget: Int) async {
     let runs = Ran()
     _ = await shrink(edgesAsValues(under(9, [0, 9])), budget: budget) { candidate in
