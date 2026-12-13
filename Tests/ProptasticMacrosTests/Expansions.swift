@@ -7,7 +7,7 @@ let tradeSource = """
     let side: Side
     var quantity: UInt32 = 1
     let venue = "XLON"
-    var limit: Int? { didSet {} }
+    var limit: Int? { willSet {} didSet {} }
     var total: Int { 2 }
     var spare: Int { get { 1 } set {} }
     static var fee = 1
@@ -23,7 +23,7 @@ let tradeExpanded = #"""
     let side: Side
     var quantity: UInt32 = 1
     let venue = "XLON"
-    var limit: Int? { didSet {} }
+    var limit: Int? { willSet {} didSet {} }
     var total: Int { 2 }
     var spare: Int { get { 1 } set {} }
     static var fee = 1
