@@ -4,7 +4,8 @@ import Testing
 
 @Suite struct RunTests {
   func started(_ asked: Run.Asked, _ environment: [String: String] = [:]) -> Run? {
-    Run.starting(asked, in: .current, environment: environment, reporting: Reporting { _ in })
+    Run.starting(
+      asked, in: .current, launch: Launch(environment: environment), reporting: Reporting { _ in })
   }
 
   @Test func withNothingSaidItMakes100TriesFromANewSeed() throws {
@@ -34,7 +35,7 @@ import Testing
 
   @Test func noRunningTestIsSaid() async throws {
     let issues = await reported { reporting in
-      #expect(Run.starting(Run.Asked(), in: nil, environment: [:], reporting: reporting) == nil)
+      #expect(Run.starting(Run.Asked(), in: nil, launch: [:], reporting: reporting) == nil)
     }
     #expect(
       try #require(issues.only)
@@ -44,7 +45,7 @@ import Testing
   @Test func aSettingThatCantBeReadIsSaid() async throws {
     let issues = await reported { reporting in
       let run = Run.starting(
-        Run.Asked(), in: .current, environment: ["PROPTASTIC_TRIES": "ten"], reporting: reporting)
+        Run.Asked(), in: .current, launch: ["PROPTASTIC_TRIES": "ten"], reporting: reporting)
       #expect(run == nil)
     }
     #expect(
@@ -54,7 +55,7 @@ import Testing
 
   @Test func oneCheckedTryWasChecked() async throws {
     let issues = await reported { reporting in
-      let run = Run.starting(Run.Asked(), in: .current, environment: [:], reporting: reporting)
+      let run = Run.starting(Run.Asked(), in: .current, launch: [:], reporting: reporting)
       run?.giveUp(Count(tried: 1, discards: ["assume": 12]))
     }
     let said = try #require(issues.only)
@@ -100,7 +101,7 @@ import Testing
 @Suite struct GivingUpTests {
   func said(_ count: Count) async throws -> String {
     let issues = await reported { reporting in
-      Run.starting(Run.Asked(), in: .current, environment: [:], reporting: reporting)?.giveUp(count)
+      Run.starting(Run.Asked(), in: .current, launch: [:], reporting: reporting)?.giveUp(count)
     }
     return try #require(issues.only)
   }

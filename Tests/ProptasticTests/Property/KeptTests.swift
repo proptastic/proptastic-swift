@@ -63,7 +63,8 @@ func shownIn(_ report: String?) -> String {
   ) async -> [String] {
     await reported { reporting in
       await property.check(
-        reporting: reporting, keeping: package.origin, environment: environment, body)
+        reporting: reporting, keeping: package.origin, launch: Launch(environment: environment),
+        body)
     }
   }
 
@@ -271,7 +272,7 @@ func shownIn(_ report: String?) -> String {
 
   @Test func aRunCountsTheMillisecondsSinceItStarted() throws {
     var run = try #require(
-      Run.starting(Run.Asked(), in: .current, environment: [:], reporting: Reporting { _ in }))
+      Run.starting(Run.Asked(), in: .current, launch: [:], reporting: Reporting { _ in }))
     run.started = Date(timeIntervalSinceNow: -2)
     #expect((2000..<60_000).contains(run.milliseconds))
   }
@@ -345,7 +346,9 @@ func shownIn(_ report: String?) -> String {
 
   @Test func runsSayWhereTheirSeedCameFrom() throws {
     let start = { (asked: Run.Asked, environment: [String: String]) in
-      Run.starting(asked, in: .current, environment: environment, reporting: Reporting { _ in })
+      Run.starting(
+        asked, in: .current, launch: Launch(environment: environment), reporting: Reporting { _ in }
+      )
     }
     #expect(
       try #require(start(Run.Asked(seed: Seed(1)), ["PROPTASTIC_SEED": "0x2"])).seeded == "chain")

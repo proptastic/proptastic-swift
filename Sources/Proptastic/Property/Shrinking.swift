@@ -1,7 +1,8 @@
-/// What a flaky failure warns, on its `!` lines.
+/// What a flaky failure warns, on its `!` lines: the report sets its lines after the first four
+/// spaces in.
 let flakyWarning = """
   flaky: the same input passed and failed, so the result depends on more than the input:
-      time, shared state, threads or iteration order. A pinned example will be flaky too.
+  time, shared state, threads or iteration order. A pinned example will be flaky too.
   """
 
 /// A failure a random try found, as shrinking takes it: the input, the fault, and its drawn values
@@ -9,7 +10,7 @@ let flakyWarning = """
 struct Caught {
   var found: Found
   var fault: Fault
-  var values: [String]
+  var values: [Spelled]
 }
 
 /// A try that failed, replayed keeping its spans: how it failed, what it drew, and its drawn values
@@ -17,7 +18,7 @@ struct Caught {
 struct Trial {
   let fault: Fault
   let drawn: Typed
-  let values: [String]
+  let values: [Spelled]
 }
 
 extension Property {
