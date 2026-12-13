@@ -57,11 +57,13 @@ struct Sources {
   let limit: Int
   let seed: Seed
 
-  init(_ run: Run) {
-    stream = SplitMix64(seed: streamSeed(run.seed, name: run.name))
+  /// The sources of `run`'s tries, drawn from `seed`, the run's own unless said.
+  init(_ run: Run, seed: Seed? = nil) {
+    let seed = seed ?? run.seed
+    stream = SplitMix64(seed: streamSeed(seed, name: run.name))
     entries = run.kept?.entries() ?? []
     limit = run.tries > 0 ? run.tries : entries.count
-    seed = run.seed
+    self.seed = seed
   }
 
   /// The next try's source, after the tries `count` says were made.
@@ -137,7 +139,9 @@ extension Property {
     guard let saved = run.kept?.saved() else { return true }
     let source = Source.replay(saved.choices)
     let input = draw(source)
-    guard case .failed(let bug) = await triedOnce(run, source, { try body(repeat each input) })
+    let trying = Trying.choices(saved.choices)
+    guard
+      case .failed(let bug) = await triedOnce(run, source, trying, { try body(repeat each input) })
     else {
       run.kept?.passedSaved()
       return true

@@ -1,4 +1,4 @@
-/// How a try failed: what it said, and whether it threw or recorded an issue.
+/// How a try failed: what it said, and whether it threw, recorded an issue or trapped.
 struct Fault: Equatable, Sendable {
   /// Where a failure came from.
   enum Kind: Equatable, Sendable {
@@ -6,6 +6,9 @@ struct Fault: Equatable, Sendable {
     case thrown(type: String)
     /// It recorded an issue, here, where Swift Testing knows the place.
     case issue(at: String?)
+    /// It trapped, ending the child process it ran in, here: where the runtime said it trapped,
+    /// `Swift/Array.swift:7`, or the signal it ended with (S10).
+    case trapped(at: String)
   }
 
   let message: String
@@ -14,13 +17,16 @@ struct Fault: Equatable, Sendable {
   /// Whether `other` is the same failure, so shrinking keeps the one it was given and never trades
   /// it for another (E29): a thrown error and a recorded issue never are; two thrown errors are
   /// when they're of one type and say a message of the same shape; two issues when they were
-  /// recorded at the same place, or say a message of the same shape.
+  /// recorded at the same place, or say a message of the same shape; two traps when they're at the
+  /// same place.
   func same(_ other: Fault) -> Bool {
     switch (kind, other.kind) {
     case (.thrown(let type), .thrown(let otherType)):
       return type == otherType && shape(message) == shape(other.message)
     case (.issue(let place), .issue(let otherPlace)):
       return (place != nil && place == otherPlace) || shape(message) == shape(other.message)
+    case (.trapped(let place), .trapped(let otherPlace)):
+      return place == otherPlace
     default:
       return false
     }

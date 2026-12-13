@@ -22,6 +22,13 @@ let package = Package(
       dependencies: ["Proptastic"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
+    // The integration tier: tests that start the test binary again, as a crash's replay does
+    // (S10). Each starts few, each cheap, as mutastic runs a test against every mutant it reaches.
+    .testTarget(
+      name: "IntegrationTests",
+      dependencies: ["Proptastic"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
     // The contract this edition keeps, read from the pinned copy in contract/.
     .testTarget(
       name: "ContractTests",

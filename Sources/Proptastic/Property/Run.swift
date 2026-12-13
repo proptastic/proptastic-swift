@@ -18,6 +18,9 @@ struct Run {
   /// What it leaves for the CLI and the next run; nil in proptastic's own tests, which leave
   /// nothing.
   var kept: Kept?
+  /// Its running file, written before each try so a try that traps is named and replayed (S10);
+  /// nil when it keeps none.
+  var watch: Watch?
 
   /// What the property itself asked for, before the environment has its say.
   struct Asked {
@@ -50,16 +53,21 @@ struct Run {
     return run
   }
 
-  /// Runs one try, in a scope that keeps every issue the try records from the test (S7), and
-  /// says how it went.
-  func attempt(_ body: @escaping () throws -> Void) async -> Outcome {
+  /// Runs one try, `trying` where it's said, in a scope that keeps every issue the try records
+  /// from the test (S7), and says how it went. A try said is written to the running file first, so
+  /// should it trap, the next run replays it.
+  func attempt(_ trying: Trying? = nil, _ body: @escaping () throws -> Void) async -> Outcome {
     let tried = Tried(body)
     let scope = IssueHandlingTrait.compactMapIssues { issue in
       tried.record(issue)
       return nil
     }
+    let watch = self.watch
     // The scope rethrows only what the try threw, which `tried` has kept already.
-    try? await scope.provideScope(for: test, testCase: Test.Case.current) { tried.run() }
+    try? await scope.provideScope(for: test, testCase: Test.Case.current) {
+      guard let watch, let trying else { return tried.run() }
+      watch.around(trying, tried.run)
+    }
     return tried.outcome
   }
 
