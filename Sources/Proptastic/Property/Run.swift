@@ -130,13 +130,17 @@ struct Reporting {
   /// Where a pass's line goes: the test's output, or, in proptastic's own tests, nowhere unless
   /// the test keeps it.
   var tell: (String) -> Void = { _ in }
+  /// Where a warning goes that leaves the run passing: stderr, or, in proptastic's own tests,
+  /// nowhere unless the test keeps it.
+  var warn: (String) -> Void = { _ in }
 
   /// Each report an issue of the running test, recorded at `sourceLocation`; each pass's line
-  /// printed.
+  /// printed, and each warning written to stderr.
   static func issues(at sourceLocation: SourceLocation) -> Reporting {
     Reporting(
       say: { text in Issue.record(Comment(rawValue: text), sourceLocation: sourceLocation) },
-      tell: { line in print(line) })
+      tell: { line in print(line) },
+      warn: { warning in FileHandle.standardError.write(Data((warning + "\n").utf8)) })
   }
 }
 
