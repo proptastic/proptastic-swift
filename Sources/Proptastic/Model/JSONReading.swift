@@ -47,7 +47,7 @@ struct JSONReader {
     at += 1
     var members: [ModelJSON.Member] = []
     space()
-    if skipped("}") { return .object(members) }
+    if skipped("}") { return .object([]) }
     repeat {
       space()
       let name = try string()
@@ -64,7 +64,7 @@ struct JSONReader {
     at += 1
     var items: [ModelJSON] = []
     space()
-    if skipped("]") { return items }
+    if skipped("]") { return [] }
     repeat {
       items.append(try value())
       space()

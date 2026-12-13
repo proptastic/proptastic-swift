@@ -114,6 +114,7 @@ private func allows(_ model: String, _ code: ModelJSON) throws -> Bool {
     #expect(try !allows("null", .bool(false)))
     #expect(try allows("[1,2]", oneTwo))
     #expect(try !allows("[2,1]", oneTwo))
+    #expect(try !allows("[1,3]", oneTwo))
     #expect(try !allows("[1]", oneTwo))
     #expect(try !allows("[1,2,3]", oneTwo))
     #expect(try !allows("{}", oneTwo))
@@ -156,7 +157,8 @@ private func allows(_ model: String, _ code: ModelJSON) throws -> Bool {
     (1e15, "1000000000000000.0"), (1e16, "1e16"), (1.5e16, "1.5e16"), (-2.5e-7, "-2.5e-7"),
     (Double.leastNonzeroMagnitude, "5e-324"),
     (Double.greatestFiniteMagnitude, "1.7976931348623157e308"),
-    (0.1, "0.1"), (123_456_789.125, "123456789.125"),
+    (0.1, "0.1"), (0.00012, "0.00012"), (9.5e15, "9500000000000000.0"),
+    (123_456_789.125, "123456789.125"),
   ])
   func floatingPointIsWrittenAsRustsDebugAndJavasDoubleWriteIt(value: Double, written: String) {
     #expect(ModelJSON.floating(value) == written)

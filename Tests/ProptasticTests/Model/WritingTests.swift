@@ -97,6 +97,42 @@ private struct EveryItem: Encodable {
   }
 }
 
+/// A value that holds one that can't be written, in each place a value can be held.
+private struct Holding: Encodable {
+  var field: Unencodable?
+  var optional: Unencodable?
+
+  private enum Keys: CodingKey {
+    case field, optional
+  }
+
+  func encode(to encoder: any Encoder) throws {
+    var object = encoder.container(keyedBy: Keys.self)
+    if let field { try object.encode(field, forKey: .field) }
+    try object.encodeIfPresent(optional, forKey: .optional)
+  }
+}
+
+/// A value whose `Encodable` writes nothing.
+private struct Silent: Encodable {
+  func encode(to encoder: any Encoder) throws {}
+}
+
+/// An enum whose own `Encodable` writes two members, which no case of `Codable`'s makes.
+private enum Both: Encodable {
+  case both
+
+  private enum Keys: CodingKey {
+    case one, other
+  }
+
+  func encode(to encoder: any Encoder) throws {
+    var object = encoder.container(keyedBy: Keys.self)
+    try object.encodeNil(forKey: .one)
+    try object.encodeNil(forKey: .other)
+  }
+}
+
 /// An optional value no container writes by itself.
 private struct HeldSteps: Encodable {
   var steps: [Instruction]?
@@ -205,6 +241,8 @@ private struct Nesting: Encodable {
 
   @Test func aCaseIsItsNameOrTaggedWithIt() throws {
     #expect(try line(Instruction.close) == #""close""#)
+    #expect(try line(Both.both) == #"{"one":null,"other":null}"#)
+    #expect(try line(Silent()) == "{}")
     #expect(try line(Instruction.deposit(amount: 5)) == #"{"deposit":{"amount":5}}"#)
     #expect(try line(Instruction.withdraw(3)) == #"{"withdraw":3}"#)
     #expect(try line(Instruction.move(1, 2)) == #"{"move":[1,2]}"#)
@@ -231,6 +269,8 @@ private struct Nesting: Encodable {
   @Test func aMapIsAnObjectItsKeysAsStringsInOrder() throws {
     #expect(try line([10: "ten", -2: "minus two"]) == #"{"-2":"minus two","10":"ten"}"#)
     #expect(try line(["open": true]) == #"{"open":true}"#)
+    let letters = ["f": 6, "b": 2, "e": 5, "a": 1, "d": 4, "c": 3, "h": 8, "g": 7]
+    #expect(try line(letters) == #"{"a":1,"b":2,"c":3,"d":4,"e":5,"f":6,"g":7,"h":8}"#)
     #expect(try line([Direction.buy: 1]) == #"{"buy":1}"#)
     #expect(try line([UInt64.max: 0]) == #"{"18446744073709551615":0}"#)
     #expect(try line([true: 0]) == #"{"true":0}"#)
@@ -252,6 +292,9 @@ private struct Nesting: Encodable {
   @Test func whatAValuesEncodableThrowsIsWhyItIsntWritten() {
     let why = NotWritten(reason: "no JSON for this")
     #expect(throws: why) { try ModelJSON.written(Unencodable()) }
+    #expect(throws: why) { try ModelJSON.written(Holding(field: Unencodable())) }
+    #expect(throws: why) { try ModelJSON.written(Holding(optional: Unencodable())) }
+    #expect(throws: why) { try ModelJSON.written(Unencodable?.some(Unencodable())) }
     #expect(throws: why) { try ModelJSON.written([Unencodable()]) }
     #expect(throws: why) { try ModelJSON.written(["key": Unencodable()]) }
     #expect(throws: why) { try ModelJSON.written([Unencodable(): 1]) }

@@ -1,3 +1,5 @@
+import Foundation
+
 extension ModelJSON {
   /// `value` as a model's JSON (the `modelJson` binding, E15), through its `Encodable`: every
   /// `FixedWidthInteger` up to `Int128` and `UInt128` an exact whole number, `Float` and `Double`
@@ -64,7 +66,7 @@ extension Dictionary: KeyedByText where Key: Encodable, Value: Encodable {
     let members = try map { key, value in
       ModelJSON.Member(try ModelJSON.key(key), try ModelJSON.writing(value))
     }
-    return members.sorted { one, other in one.name < other.name }
+    return members.sorted(using: KeyPathComparator(\.name))
   }
 }
 

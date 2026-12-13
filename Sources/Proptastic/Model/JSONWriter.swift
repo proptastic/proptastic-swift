@@ -13,8 +13,9 @@ final class Slot {
   }
 
   var kind = Kind.value
-  /// The value written whole, for a slot of that kind.
-  var held = ModelJSON.null
+  /// The value written whole, for a slot of that kind: an object of no members until it is, as
+  /// `JSONEncoder` writes a value that wrote nothing.
+  var held = ModelJSON.object([])
   var items: [Slot] = []
   var members: [Named] = []
 
