@@ -48,6 +48,9 @@ private func allows(_ model: String, _ code: ModelJSON) throws -> Bool {
     #expect(try read(#""\ud83d\u0041""#) == .text("\u{fffd}A"))
     #expect(try read(#""\ude00\ud83d""#) == .text("\u{fffd}\u{fffd}"))
     #expect(try read(#""\ud83d\u00e9""#) == .text("\u{fffd}é"))
+    #expect(try read(#""\u0041\ud83d\ude00""#) == .text("A\u{1f600}"))
+    #expect(try read(#""\ud83d\ud83d\ude00""#) == .text("\u{fffd}\u{1f600}"))
+    #expect(try read(#""\ud83dXYde00""#) == .text("\u{fffd}XYde00"))
     #expect(try read("\"日本\"") == .text("日本"))
   }
 
