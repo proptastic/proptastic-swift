@@ -84,6 +84,27 @@ func isEven(_ number: Int32) -> Bool { number % 2 == 0 }
         == "record[0,3){field[1,3){filter[2,3)}} optional[3,4){element[3,4)}")
   }
 
+  @Test func aMapsEntriesEachHaveASpanFromTheirFlag() throws {
+    let digits = integers(UInt32.self).atMost(9)
+    let text = try spans(maps(digits, digits), "1/1 3/9 4/9 1/1 5/9 6/9 0/1")
+    #expect(text == "draw[0,7){map[0,7){entry[0,3) entry[3,6)}}")
+  }
+
+  @Test func onlyTheSpansStraightInsideAParentAreItsAndTheInnermostHoldsFromItsFirst() throws {
+    let source = Source.spanned(try Choices(parsing: "1/1 1/1 7/9 0/1 1/1 0/1 0/1").choices)
+    _ = source.draw(lists(lists(integers(UInt32.self).atMost(9))), in: .draw)
+    let spans = source.typed.spans
+    #expect(
+      spans.text
+        == "draw[0,7){list[0,7){element[0,4){list[1,4){element[1,3)}} element[4,6){list[5,6)}}}")
+    #expect(spans.inside(0, [.list]) == [1])
+    #expect(spans.inside(1, [.element]) == [2, 5])
+    #expect(spans.inside(3, [.element]) == [4])
+    #expect(spans.innermost(1, [.element]) == 4)
+    #expect(spans.innermost(4, [.element]) == 5)
+    #expect(spans.innermost(3, [.element]) == 2)
+  }
+
   @Test func aRandomTryAndAPlainReplayKeepNoSpans() throws {
     let random = Source.random(7)
     _ = random.draw(lists(integers(Int32.self)), in: .draw)

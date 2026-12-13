@@ -8,8 +8,9 @@ struct Digits: Domain {
   func draw(_ source: Source) -> UInt64 { source.choice(9) }
 }
 
-/// A file in no package, for a test that calls the public `check`: what the property keeps goes
-/// to the temporary folder's `proptastic`, never into this package, so mutants can run at once.
+/// A file in no package, for a test that must call the public `check`: what the property keeps
+/// goes to the temporary folder's `proptastic`, never into this package, so mutants can run at
+/// once. A test that needn't calls `check(reporting:)`, which keeps nothing.
 let outsideAnyPackage = "/proptastic-tests/outside-any-package/Tests.swift"
 
 /// What a check saw, kept across its tries.
@@ -81,8 +82,10 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
   @Test func theSameSeedDrawsTheSameTries() async {
     func drawn() async -> [String] {
       let seen = Seen()
-      await forAll(Digits(), filePath: outsideAnyPackage).seed(7).tries(30).check { digit in
-        seen.add("\(digit)")
+      _ = await reported { reporting in
+        await forAll(Digits()).seed(7).tries(30).check(reporting: reporting) { digit in
+          seen.add("\(digit)")
+        }
       }
       return seen.all
     }
@@ -93,8 +96,10 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
 
   @Test func examplesRunFirstAndDontCountTowardTheTries() async {
     let seen = Seen()
-    let digits = forAll(Digits(), filePath: outsideAnyPackage).example(70).example(80)
-    await digits.tries(3).check { digit in seen.add("\(digit)") }
+    let digits = forAll(Digits()).example(70).example(80).tries(3)
+    _ = await reported { reporting in
+      await digits.check(reporting: reporting) { digit in seen.add("\(digit)") }
+    }
     #expect(seen.all.count == 5)
     #expect(Array(seen.all.prefix(2)) == ["70", "80"])
   }
@@ -122,8 +127,10 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
 
   @Test func severalDrawsAreDrawnEachTry() async {
     let seen = Seen()
-    let pairs = forAll(Digits(), Digits(), filePath: outsideAnyPackage).seed(9)
-    await pairs.tries(40).check { first, second in seen.add("\(first) \(second)") }
+    let pairs = forAll(Digits(), Digits()).seed(9).tries(40)
+    _ = await reported { reporting in
+      await pairs.check(reporting: reporting) { first, second in seen.add("\(first) \(second)") }
+    }
     #expect(seen.all.count == 40)
     #expect(seen.all.contains { pair in pair.split(separator: " ").count == 2 })
     #expect(Set(seen.all).count > 1)
