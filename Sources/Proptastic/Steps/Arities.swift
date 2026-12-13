@@ -1,7 +1,7 @@
 // Each of `.step`'s arities: a closure's `inout` state is inferred only where the arguments'
 // types are spelled out one by one, not through a parameter pack of any other length than one
 // (Swift 6.2 and 6.3), so each number of arguments, none to six as Java's, is a method of its own.
-// Each takes one domain per argument, each of its own type, which a pack or variadics would lose:
+// Each takes one `Argument` per argument, each of its own type, which a pack or variadics would lose:
 // the fluent vocabulary's typed arities, the exception to the four parameters (AGENTS.md, 16).
 
 extension Steps {
@@ -14,9 +14,10 @@ extension Steps {
   }
 
   /// A step named `name`, its argument drawn from `first`, and taken by `take` on the state:
-  /// `.step("pay", cents()) { purse, cents in … }`. A step that records an issue fails, `step 3
-  /// failed: pay(1)`; one that throws, `step 3 threw: pay(1)`; one that rejects its argument with
-  /// `try assume(…)` before it changes anything is skipped.
+  /// `.step("pay", cents()) { purse, cents in … }`. The argument is an `Argument`: a domain, the
+  /// `Handles` earlier steps kept, or `fromState { … }`. A step that records an issue fails, `step
+  /// 3 failed: pay(1)`; one that throws, `step 3 threw: pay(1)`; one that rejects its argument
+  /// with `try assume(…)` before it changes anything, or whose handle isn't live, is skipped.
   public func step<A: Argument>(
     _ name: String, _ first: A, take: @escaping (inout S, A.Value) throws -> Void
   ) -> Self {

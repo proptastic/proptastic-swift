@@ -36,6 +36,25 @@ func spendingUpTo(over: Int64) -> Steps<Purse> {
         "invariant \"never in debt\" broke after step 2: spend(7)\n"))
   }
 
+  @Test func aStepSkippedAsItGoesDrawsNoArgumentsAndTheRunGoesOn() async throws {
+    let script = Script<Purse>(lent: .replay(try Choices(parsing: "1/1 1/1 1/1 0/1 0/0 0/1")))
+    try spendingUpTo(over: 0).play(script)
+    #expect(script.played == 2)
+    #expect(
+      await failures(forAll(spendingUpTo(over: 0)).example(step("spend", 1))) == [
+        """
+        proptastic: step "spend" takes (Int64), and the example gives (Int): write each \
+        argument as its type, such as 1 as Int64
+        """
+      ])
+  }
+
+  @Test func onlyStepsThatDrawFromWhatTheRunHasDoneDrawAsItGoes() {
+    #expect(!purse().asItGoes)
+    #expect(spendingUpTo(over: 0).asItGoes)
+    #expect(steps { Bank() }.step("deposit", accounts, cents()) { _, _, _ in }.asItGoes)
+  }
+
   @Test func aDomainWithNoValuesFailsTheStepThatDrewIt() async throws {
     let held = fromState { (purse: Purse) in integers(Int64.self).atLeast(1).atMost(purse.cents) }
     let empty = steps { Purse() }.step("spend", held) { purse, cents in purse.cents -= cents }

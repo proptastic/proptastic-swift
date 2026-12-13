@@ -40,8 +40,9 @@ public struct ArgumentDrawer<S, Value> {
   let resolve: (Any) throws -> Value
   /// The type a pin gives in its place, as a pin that gives another is told.
   var takes = String(describing: Value.self)
-  /// Whether a pin's argument is of the type drawn in this place.
-  var gives: (Any) -> Bool = { given in given is Value }
+  /// Whether a pin's argument is of the type drawn in this place: one the step takes as it is,
+  /// unless said.
+  var gives: (Any) -> Bool
   /// Whether it draws from what the run has done, so the steps are drawn as the run takes them.
   var asItGoes = false
   /// Why it can't be drawn: a mistake made building it.
@@ -52,6 +53,7 @@ public struct ArgumentDrawer<S, Value> {
   ) {
     self.resolve = resolve
     self.draw = draw
+    gives = { given in (try? resolve(given)) != nil }
   }
 }
 

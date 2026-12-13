@@ -12,9 +12,10 @@ struct Said: Equatable, Sendable {
   /// // keeps account1, account2` for several (decision 105).
   func keeping(_ kept: [KeptHandle]) -> Said {
     var said = self
-    if kept.count == 1 {
-      said.shown = .field(prefix: "let \(kept[0]) = ", value: shown)
-    } else if kept.count > 1 {
+    switch kept.count {
+    case 0: break
+    case 1: said.shown = .field(prefix: "let \(kept[0]) = ", value: shown)
+    default:
       said.shown = .text(
         shown.flat + "  // keeps " + kept.map(\.description).joined(separator: ", "))
     }
