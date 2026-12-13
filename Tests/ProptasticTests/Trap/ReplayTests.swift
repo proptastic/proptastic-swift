@@ -178,16 +178,23 @@ func trappingFrom5() -> Children {
   @Test(arguments: ["rejected", "refused"])
   func aCandidateWhoseDrawIsRejectedOrRefusedIsntRunInAChild(by: String) async throws {
     let refused = integers(UInt64.self).atLeast(1).atMost(0)
-    let domain: Made<UInt64> = domain { source in
-      let digit = source.draw(Digits())
-      guard digit < 3 else { return digit }
-      if by == "rejected" { source.reject(by: "a test") }
-      return by == "rejected" ? digit : source.draw(refused)
-    }
+    let domain: Made<UInt64> =
+      by == "rejected"
+      ? domain { source in
+        let digit = source.draw(Digits())
+        if digit < 3 { source.reject(by: "a test") }
+        return digit
+      }
+      // The refused draw takes one choice, as many as the digit after a kept one.
+      : domain { source in
+        let digit = source.draw(Digits())
+        return digit < 3 ? source.draw(refused) : digit + 0 * source.draw(Digits())
+      }
     let children = Children(at: "SumTests/SumTests.swift:12") { _ in trapAtA(0) }
+    let start = Choices(by == "rejected" ? under(9, [7]) : under(9, [7, 0]))
     let reports = await reported { reporting in
       guard let run = try? keptRun(reporting, in: Package()) else { return }
-      _ = await forAll(domain).reportedCrash(.choices(Choices(under(9, [7]))), run, children)
+      _ = await forAll(domain).reportedCrash(.choices(start), run, children)
     }
     #expect(shownIn(reports.only) == "3")
   }
