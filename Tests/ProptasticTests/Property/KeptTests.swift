@@ -63,7 +63,8 @@ func shownIn(_ report: String?) -> String {
   ) async -> [String] {
     await reported { reporting in
       await property.check(
-        reporting: reporting, keeping: package.origin, environment: environment, body)
+        reporting: reporting, keeping: package.origin, launch: Launch(environment: environment),
+        body)
     }
   }
 
@@ -128,7 +129,7 @@ func shownIn(_ report: String?) -> String {
       failed["rendered"] as? String == """
         aFailuresEventSaysWhatItsReportSays() failed after \
         \(counted(tries, "try", "tries")) (seed 0x5eed)
-          counterexample: \(digit)
+          shrunk counterexample: \(digit)
         """)
     #expect(failed.keys.contains("pin") && failed["pin"] is NSNull)
   }
@@ -205,7 +206,8 @@ func shownIn(_ report: String?) -> String {
       tried.add("\(digit)")
       #expect(digit < 5)
     }
-    #expect(tried.all == [digit])
+    // The entry is the first try, and fails: what runs after it is its shrinking.
+    #expect(tried.all.first == digit)
     #expect(try #require(issues.only).contains("failed after 1 try (seed 0x1)"))
     #expect(try package.event()["fromCorpus"] as? Bool == true)
   }
@@ -270,7 +272,7 @@ func shownIn(_ report: String?) -> String {
 
   @Test func aRunCountsTheMillisecondsSinceItStarted() throws {
     var run = try #require(
-      Run.starting(Run.Asked(), in: .current, environment: [:], reporting: Reporting { _ in }))
+      Run.starting(Run.Asked(), in: .current, launch: [:], reporting: Reporting { _ in }))
     run.started = Date(timeIntervalSinceNow: -2)
     #expect((2000..<60_000).contains(run.milliseconds))
   }
@@ -344,7 +346,9 @@ func shownIn(_ report: String?) -> String {
 
   @Test func runsSayWhereTheirSeedCameFrom() throws {
     let start = { (asked: Run.Asked, environment: [String: String]) in
-      Run.starting(asked, in: .current, environment: environment, reporting: Reporting { _ in })
+      Run.starting(
+        asked, in: .current, launch: Launch(environment: environment), reporting: Reporting { _ in }
+      )
     }
     #expect(
       try #require(start(Run.Asked(seed: Seed(1)), ["PROPTASTIC_SEED": "0x2"])).seeded == "chain")

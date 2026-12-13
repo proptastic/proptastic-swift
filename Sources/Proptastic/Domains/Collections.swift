@@ -15,14 +15,19 @@ public struct Lists<D: Domain>: SizedDomain, Refusing {
 
   var refusal: String? { sizing.refusal ?? Proptastic.refusal(of: elements) }
 
-  /// Its least elements, then one more for each flag that comes up, to its most.
+  /// In a list's span, its least elements, then one more for each flag that comes up, to its
+  /// most: each element in its own span, from its flag where it has one.
   public func draw(_ source: Source) -> [D.Value] {
+    let list = source.open(.list)
+    defer { source.close(list) }
     var drawn: [D.Value] = []
     while drawn.count < sizing.least {
-      drawn.append(source.draw(elements))
+      drawn.append(source.draw(elements, in: .element))
     }
-    while drawn.count < sizing.most && source.flag(sizing.more) {
-      drawn.append(source.draw(elements))
+    while drawn.count < sizing.most {
+      let flag = source.mark
+      guard source.flag(sizing.more) else { break }
+      drawn.append(source.draw(elements, in: .element, from: flag))
     }
     return drawn
   }
@@ -47,17 +52,22 @@ public struct Sets<D: Domain>: SizedDomain, Refusing where D.Value: Hashable {
 
   var refusal: String? { sizing.refusal ?? Proptastic.refusal(of: elements) }
 
-  /// Values until it has its least, then one more for each flag that comes up, to its most.
+  /// In a set's span, values until it has its least, then one more for each flag that comes up,
+  /// to its most: each in an element's span, from its flag where it has one.
   public func draw(_ source: Source) -> Set<D.Value> {
+    let set = source.open(.set)
+    defer { source.close(set) }
     var drawn: Set<D.Value> = []
     var draws = 0
     while drawn.count < sizing.least {
       guard reaches(draws, sizing.least, "sets(…)", source) else { return drawn }
-      drawn.insert(source.draw(elements))
+      drawn.insert(source.draw(elements, in: .element))
       draws += 1
     }
-    while drawn.count < sizing.most && source.flag(sizing.more) {
-      drawn.insert(source.draw(elements))
+    while drawn.count < sizing.most {
+      let flag = source.mark
+      guard source.flag(sizing.more) else { break }
+      drawn.insert(source.draw(elements, in: .element, from: flag))
     }
     return drawn
   }
@@ -89,17 +99,22 @@ public struct Maps<K: Domain, V: Domain>: SizedDomain, Refusing where K.Value: H
     sizing.refusal ?? Proptastic.refusal(of: keys) ?? Proptastic.refusal(of: values)
   }
 
-  /// Entries until it has its least, then one more for each flag that comes up, to its most.
+  /// In a map's span, entries until it has its least, then one more for each flag that comes up,
+  /// to its most: each in an entry's span, from its flag where it has one.
   public func draw(_ source: Source) -> [K.Value: V.Value] {
+    let map = source.open(.map)
+    defer { source.close(map) }
     var drawn: [K.Value: V.Value] = [:]
     var draws = 0
     while drawn.count < sizing.least {
       guard reaches(draws, sizing.least, "maps(…)", source) else { return drawn }
-      entry(source, into: &drawn)
+      entry(source, from: source.mark, into: &drawn)
       draws += 1
     }
-    while drawn.count < sizing.most && source.flag(sizing.more) {
-      entry(source, into: &drawn)
+    while drawn.count < sizing.most {
+      let flag = source.mark
+      guard source.flag(sizing.more) else { break }
+      entry(source, from: flag, into: &drawn)
     }
     return drawn
   }
@@ -109,8 +124,11 @@ public struct Maps<K: Domain, V: Domain>: SizedDomain, Refusing where K.Value: H
     Maps(keys: keys, values: values, sizing: sizing)
   }
 
-  /// One entry, its key then its value, kept unless the key is there already.
-  private func entry(_ source: Source, into drawn: inout [K.Value: V.Value]) {
+  /// One entry, in its span from `from`: its key then its value, kept unless the key is there
+  /// already.
+  private func entry(_ source: Source, from: Int, into drawn: inout [K.Value: V.Value]) {
+    let entry = source.open(.entry, from: from)
+    defer { source.close(entry) }
     let key = source.draw(keys)
     let value = source.draw(values)
     if drawn[key] == nil {
@@ -141,8 +159,10 @@ public struct Optionals<D: Domain>: Domain, Refusing {
 
   var refusal: String? { Proptastic.refusal(of: values) }
 
-  /// A flag, and the value where it's set.
+  /// In an optional's span: a flag, and the value where it's set.
   public func draw(_ source: Source) -> D.Value? {
-    source.flag(0.75) ? source.draw(values) : nil
+    let optional = source.open(.optional)
+    defer { source.close(optional) }
+    return source.flag(0.75) ? source.draw(values) : nil
   }
 }

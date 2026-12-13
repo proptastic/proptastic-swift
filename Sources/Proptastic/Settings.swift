@@ -9,6 +9,10 @@ public enum Setting: String, CaseIterable, Sendable {
   case replay = "REPLAY"
   case corpus = "CORPUS"
   case corpusRecord = "CORPUS_RECORD"
+  case color = "COLOR"
+  case commands = "COMMANDS"
+  case agent = "AGENT"
+  case mutant = "MUTANT"
 
   /// The variable that sets it: `PROPTASTIC_SEED`.
   public var variable: String { "PROPTASTIC_" + rawValue }
@@ -37,6 +41,15 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_CORPUS_RECORD`: whether each failing input is added to the corpus; off unless it
   /// says `true`.
   public var corpusRecord = false
+  /// `PROPTASTIC_COLOR`: whether what proptastic prints is in colour, `auto` unless said.
+  var color = ColorChoice.auto
+  /// `PROPTASTIC_COMMANDS`: which commands a failure's `rerun:` line is written in, when it's set.
+  var commands: String?
+  /// `PROPTASTIC_AGENT`: whether a coding agent reads what proptastic prints; off unless it says
+  /// `1`, `true` or `on`.
+  var agent = false
+  /// `PROPTASTIC_MUTANT`: the mutant this run tests, when mutastic runs it.
+  var mutant: String?
 
   /// Settings as given: none set, unless named.
   public init(seed: Seed? = nil, tries: Int? = nil, shrink: Bool = true) {
@@ -68,6 +81,21 @@ public struct Settings: Equatable, Sendable {
     replay = given(.replay)?.lowercased() != "false"
     corpus = given(.corpus)
     corpusRecord = given(.corpusRecord)?.lowercased() == "true"
+    color = try Self.color(given(.color))
+    commands = given(.commands)
+    agent = given(.agent).map { ["1", "true", "on"].contains($0.lowercased()) } ?? false
+    mutant = given(.mutant)
+  }
+
+  /// `PROPTASTIC_COLOR`'s choice, `auto` when it's not said; any other word is refused.
+  private static func color(_ said: String?) throws(SettingError) -> ColorChoice {
+    guard let said else { return .auto }
+    guard let choice = ColorChoice(rawValue: said) else {
+      throw SettingError(
+        "proptastic: \(Setting.color.variable) is \(said), and takes auto, always or never: "
+          + "whether what proptastic prints is in colour")
+    }
+    return choice
   }
 
   /// What `environment` says of `setting`, its spaces trimmed; nil when it's unset or blank.

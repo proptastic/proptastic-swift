@@ -32,7 +32,15 @@ extension Domain {
   /// `integers().atLeast(1).atMost(3000).edges(1900, 2000, 2100)` for a leap-year rule. The other
   /// tries draw from this domain as before.
   public func edges(_ first: Value, _ rest: Value...) -> Edges<Self> {
-    Edges(domain: self, values: [first] + rest)
+    Edges(domain: self, values: [first] + rest, same: nil)
+  }
+}
+
+extension Domain where Value: Equatable {
+  /// `.edges(…)`, which, its values told apart by `==`, shrinks an edge as the domain's plain value
+  /// it is, and a plain value that is an edge among the edges too (decision 80).
+  public func edges(_ first: Value, _ rest: Value...) -> Edges<Self> {
+    Edges(domain: self, values: [first] + rest, same: ==)
   }
 }
 
@@ -50,16 +58,39 @@ extension Domain where Value: Equatable {
 public struct Edges<D: Domain>: Domain, Refusing {
   let domain: D
   let values: [D.Value]
+  /// How two values are told apart, where they can be: what says an edge's plain form.
+  let same: ((D.Value, D.Value) -> Bool)?
 
   var refusal: String? { Proptastic.refusal(of: domain) }
 
-  /// A part, then its value: the domain seven picks in eight, else one of the edges.
+  /// A part, then its value: the domain seven picks in eight, else one of the edges. Where values
+  /// can be told apart, an edge says the choices the domain draws it from plainly, and a plain
+  /// value that is an edge says its edge's, so a counterexample shrinks to the smallest value
+  /// that fails, among the edges first.
   public func draw(_ source: Source) -> D.Value {
+    let mark = source.mark
     let last = edgesOneIn - 1
     if source.even(last) < last {
-      return source.draw(domain)
+      let value = source.draw(domain)
+      if let same, let at = values.firstIndex(where: { edge in same(edge, value) }) {
+        let edge = source.checked(self, draws: value, from: [last, UInt64(at)], same: same)
+        source.asEdge(from: mark, edge)
+      }
+      return value
     }
-    return values[Int(source.even(UInt64(values.count - 1)))]
+    let value = values[Int(source.even(UInt64(values.count - 1)))]
+    if let same {
+      let plain = source.checked(self, draws: value, from: plainChoices(of: value), same: same)
+      source.plainly(from: mark, plain)
+    }
+    return value
+  }
+}
+
+extension Edges: PlainChoosing {
+  /// The domain's part, then its choices for `value`.
+  func plainChoices(of value: D.Value) -> [UInt64]? {
+    Proptastic.plainChoices(of: domain, value).map { plain in [0] + plain }
   }
 }
 
@@ -108,9 +139,11 @@ public struct Filter<D: Domain>: Domain, Refusing {
 func filtered<D: Domain>(
   _ source: Source, _ domain: D, by: String, _ keep: (D.Value) -> Bool
 ) -> D.Value {
-  var value = source.draw(domain)
+  let filter = source.open(.filter)
+  defer { source.close(filter) }
+  var value = source.draw(domain, in: .attempt)
   for _ in 1..<filterAttempts where !keep(value) {
-    value = source.draw(domain)
+    value = source.draw(domain, in: .attempt)
   }
   if !keep(value) {
     source.reject(by: by)
@@ -155,7 +188,12 @@ public func domain<Value, each D: IntoDomain>(
 ) -> Made<Value> {
   var refusals: [String?] = []
   repeat refusals.append(refusal(of: each domains))
-  return Made(body: { source in make(repeat source.draw(each domains)) }, refused: refusals)
+  let body = { (source: Source) in
+    let record = source.open(.record)
+    defer { source.close(record) }
+    return make(repeat source.draw(each domains, in: .field))
+  }
+  return Made(body: body, refused: refusals)
 }
 
 /// Your own domain: made by `domain(…)`.

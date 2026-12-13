@@ -32,6 +32,25 @@ import Testing
     }
   }
 
+  /// The Unicode version and categories are the contract's, and each golden code point is
+  /// escaped, or not, as the contract says: a lone surrogate, which a Swift string can't hold, by
+  /// the table alone.
+  @Test func everyGoldenPointIsEscapedAsTheContractSays() throws {
+    let escaping = try #require(contract["escaping"] as? [String: Any])
+    #expect(escaping["unicode"] as? String == escapingUnicode)
+    #expect(escaping["categories"] as? [String] == ["Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"])
+    let golden = try #require(escaping["golden"] as? [[String: Any]])
+    #expect(golden.count >= 15)
+    for entry in golden {
+      let point = try #require(UInt32(entry["point"] as? String ?? "", radix: 16))
+      let escaped = try #require(entry["escaped"] as? Bool)
+      #expect(Escaping.held(point) == escaped, "\(entry)")
+      if let scalar = Unicode.Scalar(point) {
+        #expect(Escaping.escaped(scalar) == escaped, "\(entry)")
+      }
+    }
+  }
+
   @Test func aSeedIsReadAsTheContractSays() throws {
     let settings = try #require(contract["settings"] as? [String: Any])
     let variables = try #require(settings["variables"] as? [[String: Any]])
