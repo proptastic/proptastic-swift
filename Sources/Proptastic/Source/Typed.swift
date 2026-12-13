@@ -20,12 +20,32 @@ struct Typed: Equatable, Sendable {
 /// wins however it was found; between the same values drawn two ways, the one with no edge, then
 /// by their own choices (decisions 43 and 80).
 func simpler(_ first: Typed, _ second: Typed) -> Bool {
-  switch shortlex(first.plainChoices, second.plainChoices) {
+  switch order(first.plainChoices, second.plainChoices) {
   case .before: return true
   case .after: return false
   case .same where first.edged != second.edged: return second.edged
-  case .same: return shortlex(first.choices, second.choices) == .before
+  case .same: return order(first.choices, second.choices) == .before
   }
+}
+
+/// Whether `first` comes before `second`: fewer characters past printable ASCII first, then
+/// shortlex. So `"aaaaaa"` is simpler than `"aa😀"`, though it takes more choices (decision 43).
+func order(_ first: [Choice], _ second: [Choice]) -> Order {
+  let (unusualFirst, unusualSecond) = (unusual(first), unusual(second))
+  if unusualFirst < unusualSecond { return .before }
+  if unusualFirst > unusualSecond { return .after }
+  return shortlex(first, second)
+}
+
+/// Whether `choice` is a character past printable ASCII, as strings draw them: a character's
+/// choice is known by its bound, and its value is its place in strings' order.
+func isUnusual(_ choice: Choice) -> Bool {
+  choice.bound == StringOrder.bound && choice.value >= StringOrder.everyday
+}
+
+/// How many of `choices` are characters past printable ASCII.
+func unusual(_ choices: [Choice]) -> Int {
+  choices.lazy.filter(isUnusual).count
 }
 
 /// Which of two comes first.
