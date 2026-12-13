@@ -72,8 +72,9 @@ import Testing
     @Test func aChildNeverStartsChildrenOfItsOwn() throws {
       let run = try keptRun(Reporting { _ in }, in: Package())
       let kept = try #require(run.kept)
-      #expect(Children.replaying(run.test, kept, [:]) != nil)
-      #expect(Children.replaying(run.test, kept, [Children.variable: "/try.txt"]) == nil)
+      let test = try #require(run.tested.test)
+      #expect(Children.replaying(test, kept, [:]) != nil)
+      #expect(Children.replaying(test, kept, [Children.variable: "/try.txt"]) == nil)
     }
 
     @Test func aChildThatCantStartDidntTrap() {

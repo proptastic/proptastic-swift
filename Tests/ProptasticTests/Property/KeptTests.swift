@@ -290,7 +290,7 @@ func shownIn(_ report: String?) -> String {
   }
 
   @Test func theTestsIDLeavesOutItsPlace() throws {
-    var test = try #require(Test.current).id
+    var test = Tested.Identity(try #require(Test.current).id)
     #expect(Kept.identity(of: test).id == "ProptasticTests.KeptTests/theTestsIDLeavesOutItsPlace()")
     #expect(Kept.identity(of: test).suites == "ProptasticTests.KeptTests")
     test.nameComponents = ["Outer", "Inner", "nested()"]
@@ -303,13 +303,13 @@ func shownIn(_ report: String?) -> String {
 
   @Test func forAllKnowsWhereItIsAndWhatItDraws() {
     let one = forAll(Digits())
-    #expect(one.origin?.line == #line - 1)
-    #expect(one.origin?.fileID == #fileID)
-    #expect(one.origin?.filePath == #filePath)
+    #expect(one.origin.line == #line - 1)
+    #expect(one.origin.fileID == #fileID)
+    #expect(one.origin.filePath == #filePath)
     #expect(one.shape == "ProptasticTests.Digits")
     let two = forAll(Digits(), booleans())
-    #expect(two.origin?.line == #line - 1)
-    #expect(two.origin?.filePath == #filePath)
+    #expect(two.origin.line == #line - 1)
+    #expect(two.origin.filePath == #filePath)
     #expect(two.shape == "ProptasticTests.Digits, Proptastic.Booleans")
   }
 }
