@@ -69,6 +69,13 @@ import Testing
   }
 
   #if os(macOS) || os(Linux)
+    @Test func aChildNeverStartsChildrenOfItsOwn() throws {
+      let run = try keptRun(Reporting { _ in }, in: Package())
+      let kept = try #require(run.kept)
+      #expect(Children.replaying(run.test, kept, [:]) != nil)
+      #expect(Children.replaying(run.test, kept, [Children.variable: "/try.txt"]) == nil)
+    }
+
     @Test func aChildThatCantStartDidntTrap() {
       let child = Child(
         executable: URL(fileURLWithPath: "/proptastic-tests/no-such-binary"), arguments: [],

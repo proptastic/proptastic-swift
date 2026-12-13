@@ -98,8 +98,12 @@ func escapedForRegex(_ text: String) -> String {
     /// Children that are each the test binary, started as this process was, run for `test`
     /// alone, to replay the tries of the property whose files are `kept`: the try written to its
     /// `child` file, whose path `variable` gives, and Swift's backtracer off, so a child that
-    /// traps ends at once.
-    static func replaying(_ test: Test, _ kept: Kept) -> Children? {
+    /// traps ends at once. None in a child itself, as `environment` says: a child never starts
+    /// another, so however a child goes wrong, a replay is one process deep.
+    static func replaying(_ test: Test, _ kept: Kept, _ environment: [String: String])
+      -> Children?
+    {
+      guard environment[variable] == nil else { return nil }
       let file = kept.child
       let arguments = CommandLine.arguments
       let id = String(describing: test.id)
@@ -145,6 +149,8 @@ func escapedForRegex(_ text: String) -> String {
 
   extension Children {
     /// None: no child process can be started here.
-    static func replaying(_ test: Test, _ kept: Kept) -> Children? { nil }
+    static func replaying(_ test: Test, _ kept: Kept, _ environment: [String: String])
+      -> Children?
+    { nil }
   }
 #endif

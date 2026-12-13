@@ -105,7 +105,7 @@ public struct Property<each Value> {
       return await ranAsChild(child, at: origin, run, body)
     }
     run.kept = origin.map { Kept(run, at: $0, shape: shape) }
-    guard await crashPasses(&run) else { return }
+    guard await crashPasses(&run, environment) else { return }
     await triesRun(run, body)
     run.watch?.finish()
   }

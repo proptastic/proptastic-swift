@@ -88,11 +88,12 @@ extension Property {
 
   /// Replays the try the last run crashed on, where it did, in child processes, and reports it;
   /// then opens the run's running file. Whether the run goes on: it does when no try crashed, or
-  /// the one that did doesn't crash again.
-  func crashPasses(_ run: inout Run) async -> Bool {
+  /// the one that did doesn't crash again. `environment` is the process's, which says whether it's
+  /// a child itself.
+  func crashPasses(_ run: inout Run, _ environment: [String: String]) async -> Bool {
     guard let kept = run.kept else { return true }
     if let crashed = kept.crashed(),
-      let children = Children.replaying(run.test, kept),
+      let children = Children.replaying(run.test, kept, environment),
       await reportedCrash(crashed.trying, run, children)
     {
       return false
