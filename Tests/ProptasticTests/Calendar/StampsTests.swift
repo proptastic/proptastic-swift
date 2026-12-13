@@ -9,7 +9,7 @@ private func at(_ day: Day, _ seconds: Int64, _ nanos: Int64 = 0) -> DateTime {
 }
 
 /// The date-times from `low` to `high` on `step`'s grid, as `dateTimes()` builds them.
-private func stamps(_ low: DateTime? = nil, _ high: DateTime? = nil, _ step: Step? = nil)
+private func stamps(_ low: DateTime? = nil, _ high: DateTime? = nil, _ step: GridStep? = nil)
   throws(Refused) -> Stamps
 {
   try Stamps(said: "dateTimes()", low: low, high: high, step: step)
@@ -25,7 +25,7 @@ private func draws(_ stamps: Stamps, _ goldens: [(String, String)]) throws {
 }
 
 /// The reason the date-times from `low` to `high` on `step`'s grid are refused.
-private func refused(_ low: DateTime?, _ high: DateTime?, _ step: Step? = nil) -> String? {
+private func refused(_ low: DateTime?, _ high: DateTime?, _ step: GridStep? = nil) -> String? {
   do {
     _ = try stamps(low, high, step)
     return nil
@@ -34,7 +34,7 @@ private func refused(_ low: DateTime?, _ high: DateTime?, _ step: Step? = nil) -
   }
 }
 
-private let hourly = Step(nanos: 3_600 * nanosPerSecond, said: "1h")
+private let hourly = GridStep(nanos: 3_600 * nanosPerSecond, said: "1h")
 
 private let march = Day(year: 2026, month: 3, day: 1)
 
@@ -77,7 +77,8 @@ private let march = Day(year: 2026, month: 3, day: 1)
         """)
     try draws(stamps(at(march, 60), at(march, 60)), [("", "2026-03-01T00:01")])
     #expect(
-      refused(nil, nil, Step(nanos: 7, said: "7ns"))?.hasSuffix("every day: 7ns doesn't") == true)
+      refused(nil, nil, GridStep(nanos: 7, said: "7ns"))?.hasSuffix("every day: 7ns doesn't")
+        == true)
     #expect(
       refused(at(march, 1), at(march, 2), hourly)?.hasSuffix(
         "is after 2026-03-01T00:00:02.\nSwap the bounds, or drop one.") == true)
