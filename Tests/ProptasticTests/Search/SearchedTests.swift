@@ -18,7 +18,7 @@ final class Said: Search.Answers, @unchecked Sendable {
 
 /// The id of the property the running test checks, as the manifest has it.
 func runningID() throws -> String {
-  Kept.identity(of: try #require(Test.current).id).id
+  Kept.identity(of: Tested.Identity(try #require(Test.current).id)).id
 }
 
 @Suite struct SearchedTests {

@@ -144,7 +144,7 @@
       let wiring = Search.Wiring(
         probes: { modules in SanitizerCoverage(covering: modules) }, answers: { answered },
         first: { true })
-      let id = Kept.identity(of: try #require(Test.current).id).id
+      let id = Kept.identity(of: Tested.Identity(try #require(Test.current).id)).id
       let launch = Launch(environment: [
         "PROPTASTIC_FUZZ": id, "PROPTASTIC_FUZZ_SEED": "0x5eed", "PROPTASTIC_TRIES": "5000",
         "PROPTASTIC_FUZZ_COVER": "InstrumentedTests",
