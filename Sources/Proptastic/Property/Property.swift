@@ -13,11 +13,11 @@ public func forAll<each D: IntoDomain>(
   repeat refusals.append(refusal(of: each domain))
   repeat shapes.append(String(reflecting: type(of: each domain)))
   repeat names.append(name(of: each domain))
-  var property = Property(refusal: refusals.lazy.compactMap { $0 }.first) { source in
+  let origin = Origin(fileID: fileID, filePath: filePath, line: line)
+  var property = Property(refusal: refusals.lazy.compactMap { $0 }.first, at: origin) { source in
     (repeat source.draw(each domain, in: .draw))
   }
   property.names = names
-  property.origin = Origin(fileID: fileID, filePath: filePath, line: line)
   property.shape = shapes.joined(separator: ", ")
   return property
 }
@@ -28,9 +28,11 @@ public func forAll<each D: IntoDomain>(
 public func forAll<D: IntoDomain>(
   _ domain: D, fileID: String = #fileID, filePath: String = #filePath, line: Int = #line
 ) -> Property<D.Value> {
-  var property = Property(refusal: refusal(of: domain)) { source in source.draw(domain, in: .draw) }
+  let origin = Origin(fileID: fileID, filePath: filePath, line: line)
+  var property = Property(refusal: refusal(of: domain), at: origin) { source in
+    source.draw(domain, in: .draw)
+  }
   property.names = [name(of: domain)]
-  property.origin = Origin(fileID: fileID, filePath: filePath, line: line)
   property.shape = String(reflecting: D.self)
   return property
 }
@@ -47,14 +49,17 @@ public struct Property<each Value> {
   var examples: [(repeat each Value)] = []
   /// Each draw's name, as `.named(…)` gave it, or nil.
   var names: [String?] = []
-  /// Where its `forAll(…)` is called, which places its files.
-  var origin: Origin?
+  /// Where its `forAll(…)` is called, which places its files and its failure.
+  let origin: Origin
   /// Its domains' types, as the manifest's `domains` says them: changing a domain changes it,
   /// which marks the corpus's entries stale.
   var shape = ""
 
-  init(refusal: String?, drawing draw: @escaping (Source) -> (repeat each Value)) {
+  init(
+    refusal: String?, at origin: Origin, drawing draw: @escaping (Source) -> (repeat each Value)
+  ) {
     self.refusal = refusal
+    self.origin = origin
     self.draw = draw
   }
 
@@ -83,13 +88,15 @@ public struct Property<each Value> {
 
   /// Runs the property now: the examples, then the random tries, each inside the running test. A
   /// try fails when `body` throws or records an issue (`#expect`, `#require`), and only the
-  /// failure proptastic reports is recorded, at this line. `check` is `async` (S6): run it with
-  /// `await` in an `async` test.
-  public func check(
-    sourceLocation: SourceLocation = #_sourceLocation,
-    _ body: @escaping (repeat each Value) throws -> Void
-  ) async {
-    await check(reporting: .issues(at: sourceLocation), keeping: origin, launch: .current, body)
+  /// failure proptastic reports is recorded, at the line of `forAll(…)` (S7). `check` is `async`
+  /// (S6): run it with `await` in an `async` test.
+  ///
+  /// Under XCTest, in an `async` test method, a try fails when `body` throws, or in a class that
+  /// inherits `PropertyTestCase`, when an `XCTAssert…` fails (S9); an `#expect` or `#require`
+  /// there fails it too, saying to use an `XCTAssert…` or a throw, as XCTest would never see it
+  /// (S8).
+  public func check(_ body: @escaping (repeat each Value) throws -> Void) async {
+    await check(reporting: .issues(at: origin), keeping: origin, launch: .current, body)
   }
 
   /// `check`, its reports going through `reporting`, its files kept by its package's `origin`;

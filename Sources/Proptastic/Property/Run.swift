@@ -4,7 +4,7 @@ import Testing
 /// One run of a property inside the running test: its name, seed and tries, settled before the
 /// first try, and how each try is run and judged.
 struct Run {
-  let test: Test
+  let tested: Tested
   let name: String
   let seed: Seed
   let tries: Int
@@ -27,14 +27,16 @@ struct Run {
     var seed: Seed?
   }
 
-  /// The run inside `test`, or nil when it can't start, having said why through `reporting`: no
+  /// The run inside `tested`, or nil when it can't start, having said why through `reporting`: no
   /// running test to key the stream on and report to, or a setting `launch` gives that can't be
   /// read.
-  static func starting(_ asked: Asked, in test: Test?, launch: Launch, reporting: Reporting)
+  static func starting(_ asked: Asked, in tested: Tested?, launch: Launch, reporting: Reporting)
     -> Run?
   {
-    guard let test else {
-      reporting.say("proptastic: check found no running test: run it inside a Swift Testing @Test")
+    guard let tested else {
+      reporting.say(
+        "proptastic: check found no running test: run it inside a Swift Testing @Test or an "
+          + "XCTest method")
       return nil
     }
     let settings: Settings
@@ -46,7 +48,7 @@ struct Run {
     }
     let seed = asked.seed ?? settings.seed ?? Seed(.random(in: .min ... .max))
     var run = Run(
-      test: test, name: test.name, seed: seed, tries: settings.tries ?? asked.tries ?? 100,
+      tested: tested, name: tested.name, seed: seed, tries: settings.tries ?? asked.tries ?? 100,
       reporting: reporting)
     run.settings = settings
     run.launch = launch
@@ -55,9 +57,14 @@ struct Run {
   }
 
   /// Runs one try, in a scope that keeps every issue the try records from the test (S7), and
-  /// says how it went.
+  /// says how it went. Under XCTest, where there's no such scope, a `PropertyTestCase` keeps them
+  /// (S9).
   func attempt(_ body: @escaping () throws -> Void) async -> Outcome {
     let tried = Tried(body)
+    guard let test = tested.test else {
+      tried.runUnderXCTest()
+      return tried.outcome
+    }
     let scope = IssueHandlingTrait.compactMapIssues { issue in
       tried.record(issue)
       return nil
@@ -88,7 +95,7 @@ struct Run {
   /// test's own `.seed(…)` wins over the variable, or where the host can't be told.
   func rerun(from seed: Seed) -> String? {
     guard seeded != "chain" else { return nil }
-    return Rerun.line(test.id, seed: seed, launch: launch, commands: settings.commands)
+    return Rerun.line(tested.id, seed: seed, launch: launch, commands: settings.commands)
   }
 
   /// Records that the run gave up: too many tries discarded for the checks it made.
@@ -119,9 +126,16 @@ struct Run {
 struct Reporting {
   let say: (String) -> Void
 
-  /// Each report an issue of the running test, recorded at `sourceLocation`.
-  static func issues(at sourceLocation: SourceLocation) -> Reporting {
-    Reporting { text in Issue.record(Comment(rawValue: text), sourceLocation: sourceLocation) }
+  /// Each report an issue of the running test, recorded at `origin`, where `forAll(…)` is: a
+  /// failure of the XCTest case running, where one is, else a Swift Testing issue.
+  static func issues(at origin: Origin) -> Reporting {
+    Reporting { text in
+      if !recordedOnCase(text, at: origin) {
+        let place = SourceLocation(
+          fileID: origin.fileID, filePath: origin.filePath, line: origin.line, column: 1)
+        Issue.record(Comment(rawValue: text), sourceLocation: place)
+      }
+    }
   }
 }
 
@@ -152,12 +166,18 @@ final class Tried: @unchecked Sendable {
     do { try body() } catch { lock.withLock { thrown = error } }
   }
 
-  func record(_ issue: Issue) {
-    let said = ([String(describing: issue.kind)] + issue.comments.map(\.rawValue))
+  /// Records `issue`, what it says followed by `adding`, where that's said.
+  func record(_ issue: Issue, adding: String? = nil) {
+    let said = [String(describing: issue.kind)] + issue.comments.map(\.rawValue) + [adding]
     let at = issue.sourceLocation.map { at in "\(at.fileID):\(at.line):\(at.column)" }
+    record(said.compactMap { $0 }.joined(separator: "\n"), at: at)
+  }
+
+  /// Records an issue that says `said`, recorded at `place`, where that's known.
+  func record(_ said: String, at place: String?) {
     lock.withLock {
-      place = issues.isEmpty ? at : place
-      issues.append(said.joined(separator: "\n"))
+      self.place = issues.isEmpty ? place : self.place
+      issues.append(said)
     }
   }
 
