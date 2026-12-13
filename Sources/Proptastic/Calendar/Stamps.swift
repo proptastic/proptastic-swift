@@ -1,13 +1,13 @@
 import Foundation
 
 /// A day and a time on it, with no zone: a `Date` read in UTC.
-struct DateTime: Comparable, CustomStringConvertible {
-  let day: Day
+package struct DateTime: Comparable, CustomStringConvertible {
+  package let day: Day
   let time: TimeOfDay
 
   /// The day `days` after 1970's first and `nanos` into it, which may be past its end or before
   /// its start.
-  init(day: Day, nanos: Int64) {
+  package init(day: Day, nanos: Int64) {
     let perDay = Int64(nanosPerDay)
     let days = floorDivision(nanos, perDay)
     self.day = day.plus(days)
@@ -34,9 +34,12 @@ struct DateTime: Comparable, CustomStringConvertible {
   }
 
   /// As ISO 8601 writes it, `2001-01-01T00:00`.
-  var description: String { "\(day)T\(time)" }
+  package var description: String { "\(day)T\(time)" }
 
-  static func < (left: DateTime, right: DateTime) -> Bool {
+  /// Nanoseconds into its day.
+  package var nanos: UInt64 { time.nanos }
+
+  package static func < (left: DateTime, right: DateTime) -> Bool {
     (left.day, left.time) < (right.day, right.time)
   }
 }
@@ -96,6 +99,14 @@ struct Stamps {
     let day = days.draw(source)
     let time = (boundDays[day] ?? anyDay).draw(source)
     return DateTime(day: day, nanos: Int64(time.nanos))
+  }
+
+  /// The choices that draw `at` with no edge: its day's, then its time's on that day.
+  func plainChoices(of at: DateTime) -> [UInt64]? {
+    guard let day = days.plainChoices(of: at.day),
+      let time = (boundDays[at.day] ?? anyDay).plainChoices(of: at.time)
+    else { return nil }
+    return day + time
   }
 }
 

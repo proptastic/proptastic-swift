@@ -1,6 +1,6 @@
 /// One choice: its value, and the largest value it could take. Every value a domain draws is
 /// made of choices, and the same choices draw the same value in every edition.
-struct Choice: Hashable, Sendable {
+package struct Choice: Hashable, Sendable {
   var value: UInt64
   var bound: UInt64
 }
