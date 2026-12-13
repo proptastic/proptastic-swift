@@ -121,7 +121,7 @@ public final class Source {
   }
 
   /// Discards this try, `by` saying what rejected it; the first said is kept.
-  func reject(by: String) {
+  package func reject(by: String) {
     rejected = rejected ?? by
   }
 
@@ -144,7 +144,7 @@ public final class Source {
 
   /// A choice in `0...bound`. Drawn at random it is the bound one time in 16; else up to 3, up to
   /// 255, or any, each a third of the rest.
-  func choice(_ bound: UInt64) -> UInt64 {
+  package func choice(_ bound: UInt64) -> UInt64 {
     if let value = writtenAhead(bound) {
       return record(value, bound)
     }
