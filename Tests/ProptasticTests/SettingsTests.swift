@@ -73,6 +73,36 @@ import Testing
       Setting.allCases.map(\.variable) == [
         "PROPTASTIC_SEED", "PROPTASTIC_TRIES", "PROPTASTIC_SHRINK", "PROPTASTIC_DIR",
         "PROPTASTIC_EVENTS", "PROPTASTIC_REPLAY", "PROPTASTIC_CORPUS", "PROPTASTIC_CORPUS_RECORD",
+        "PROPTASTIC_COLOR", "PROPTASTIC_COMMANDS", "PROPTASTIC_AGENT", "PROPTASTIC_MUTANT",
       ])
+  }
+
+  @Test func theColourIsOneOfThreeAutoUnlessSaid() throws {
+    #expect(try Settings(environment: [:]).color == .auto)
+    #expect(try Settings(environment: ["PROPTASTIC_COLOR": " always "]).color == .always)
+    #expect(try Settings(environment: ["PROPTASTIC_COLOR": "never"]).color == .never)
+    #expect(try Settings(environment: ["PROPTASTIC_COLOR": "auto"]).color == .auto)
+    #expect(
+      throws: SettingError(
+        "proptastic: PROPTASTIC_COLOR is blue, and takes auto, always or never: whether what "
+          + "proptastic prints is in colour")
+    ) {
+      try Settings(environment: ["PROPTASTIC_COLOR": "blue"])
+    }
+  }
+
+  @Test func theCommandsAnAgentAndAMutantAreReadAsSaid() throws {
+    let settings = try Settings(environment: [
+      "PROPTASTIC_COMMANDS": "proptastic", "PROPTASTIC_AGENT": "On", "PROPTASTIC_MUTANT": "m1",
+    ])
+    #expect(settings.commands == "proptastic")
+    #expect(settings.agent)
+    #expect(settings.mutant == "m1")
+    let none = try Settings(environment: [:])
+    #expect(none.commands == nil && !none.agent && none.mutant == nil)
+    for said in ["1", "true"] {
+      #expect(try Settings(environment: ["PROPTASTIC_AGENT": said]).agent)
+    }
+    #expect(try !Settings(environment: ["PROPTASTIC_AGENT": "yes"]).agent)
   }
 }

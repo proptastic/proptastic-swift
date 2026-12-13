@@ -57,10 +57,14 @@ import Testing
 
   @Test func aPropertyDrawsFromRanges() async {
     let seen = Seen()
-    await forAll(1...6, 0.0..<1.0).tries(20).check { die, unit in
-      #expect((1...6).contains(die) && (0..<1).contains(unit))
-      seen.add("\(die)")
+    let rolls = forAll(1...6, 0.0..<1.0).tries(20)
+    let issues = await reported { reporting in
+      await rolls.check(reporting: reporting) { die, unit in
+        #expect((1...6).contains(die) && (0..<1).contains(unit))
+        seen.add("\(die)")
+      }
     }
+    #expect(issues.isEmpty)
     #expect(seen.all.count == 20)
   }
 

@@ -59,8 +59,7 @@ struct Days {
       let members = edges[Int(source.even(UInt64(edges.count - 1)))]
       return members[Int(source.even(UInt64(members.count - 1)))]
     }
-    let key = offsets.at(UInt128(source.even(UInt64(offsets.bound))))
-    return days.at(anchor + Int64(Int128(bitPattern: key ^ signBit)))
+    return days.at(anchor + Int64(Int128(bitPattern: offsets.evenly(source) ^ signBit)))
   }
 }
 

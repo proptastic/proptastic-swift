@@ -2,13 +2,21 @@
 // proptastic's Swift edition: property-based testing that reads the same in every language.
 // Swift 6.2 is the oldest toolchain it builds with (Brian, 12 Dec 2026), and macOS 15 and iOS 18
 // the oldest systems, for `Int128` and the task executors steps on threads run on.
+import CompilerPluginSupport
 import PackageDescription
 
 let package = Package(
   name: "proptastic",
   platforms: [.macOS(.v15), .iOS(.v18)],
   products: [
-    .library(name: "Proptastic", targets: ["Proptastic"])
+    .library(name: "Proptastic", targets: ["Proptastic"]),
+    // The macros, `@Arbitrary`, in a product of their own: only a package that uses one builds
+    // swift-syntax, so `Proptastic` itself builds without it (the Swift edition plan's Q9).
+    .library(name: "ProptasticMacros", targets: ["ProptasticMacros"]),
+  ],
+  dependencies: [
+    // Pinned exactly, to the version Swift 6.2, the oldest toolchain, ships prebuilt.
+    .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "602.0.0")
   ],
   targets: [
     .target(
@@ -22,6 +30,23 @@ let package = Package(
       name: "ProptasticProbes",
       cSettings: [.enableWarning("all"), .enableWarning("extra"), .treatAllWarnings(as: .error)]
     ),
+    // What the macros expand to, run by the compiler.
+    .macro(
+      name: "ProptasticMacrosPlugin",
+      dependencies: [
+        .product(name: "SwiftSyntax", package: "swift-syntax"),
+        .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
+        .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
+        .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+      ],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // The macros' declarations, which a test file imports.
+    .target(
+      name: "ProptasticMacros",
+      dependencies: ["Proptastic", "ProptasticMacrosPlugin"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
     // The unit tier: no child process, no network, no sleep, writes only under a temporary
     // directory (the test tiers card).
     .testTarget(
@@ -34,6 +59,17 @@ let package = Package(
     .testTarget(
       name: "InstrumentedTests",
       dependencies: ["Proptastic"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // The macros: what each expands to, and the types it's used on drawn.
+    .testTarget(
+      name: "ProptasticMacrosTests",
+      dependencies: [
+        "ProptasticMacros",
+        "ProptasticMacrosPlugin",
+        .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
+        .product(name: "SwiftSyntaxMacrosGenericTestSupport", package: "swift-syntax"),
+      ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // The contract this edition keeps, read from the pinned copy in contract/.

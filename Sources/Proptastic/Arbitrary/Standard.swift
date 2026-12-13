@@ -1,0 +1,127 @@
+// The standard library's types by type, each drawn as its word draws it: the integers as
+// `integers(T.self)`, `Float` as `floats()`, `Double` as `doubles()`, `Bool` as `booleans()`, an
+// `Optional` as `optionals(…)`, and `Array`, `Set` and `Dictionary` as `lists`, `sets` and `maps`.
+
+extension Arbitrary where Self: FixedWidthInteger {
+  /// Every value, as `integers(T.self)` draws it.
+  public static func arbitrary(from source: Source, byType: ByType) -> Self {
+    source.draw(integers(Self.self))
+  }
+}
+
+extension Int: Arbitrary {}
+extension Int8: Arbitrary {}
+extension Int16: Arbitrary {}
+extension Int32: Arbitrary {}
+extension Int64: Arbitrary {}
+extension Int128: Arbitrary {}
+extension UInt: Arbitrary {}
+extension UInt8: Arbitrary {}
+extension UInt16: Arbitrary {}
+extension UInt32: Arbitrary {}
+extension UInt64: Arbitrary {}
+extension UInt128: Arbitrary {}
+
+extension Float: Arbitrary {
+  /// Every `Float`, as `floats()` draws it.
+  public static func arbitrary(from source: Source, byType: ByType) -> Float {
+    source.draw(floats())
+  }
+}
+
+extension Double: Arbitrary {
+  /// Every `Double`, as `doubles()` draws it.
+  public static func arbitrary(from source: Source, byType: ByType) -> Double {
+    source.draw(doubles())
+  }
+}
+
+extension Bool: Arbitrary {
+  /// `false` or `true`, as `booleans()` draws it.
+  public static func arbitrary(from source: Source, byType: ByType) -> Bool {
+    source.draw(booleans())
+  }
+}
+
+extension Optional: Arbitrary where Wrapped: Arbitrary {
+  /// As `optionals(…)` draws: `nil` first, then a value, three tries in four. Past 4 levels deep in
+  /// a type that holds itself through it, `nil`, from no choice, so the draw ends.
+  public static func arbitrary(from source: Source, byType: ByType) -> Wrapped? {
+    if byType.tooDeep(Wrapped.self) {
+      return nil
+    }
+    return source.flag(0.75) ? byType.draw(Wrapped.self, from: source) : nil
+  }
+
+  /// The wrapped type.
+  public static func holds(_ parts: inout Parts) {
+    parts.holds(Wrapped.self)
+  }
+}
+
+extension Array: Arbitrary where Element: Arbitrary {
+  /// As `lists(…)` draws one: each element after a flag of 1, ended by a flag of 0, at most 100;
+  /// fewer the deeper it is in a type that holds itself.
+  public static func arbitrary(from source: Source, byType: ByType) -> [Element] {
+    var drawn: [Element] = []
+    gathered(source, more: byType.more(Element.holds)) {
+      drawn.append(byType.draw(Element.self, from: source))
+      return drawn.count
+    }
+    return drawn
+  }
+
+  /// The element's type.
+  public static func holds(_ parts: inout Parts) {
+    parts.holds(Element.self)
+  }
+}
+
+extension Set: Arbitrary where Element: Arbitrary {
+  /// As `sets(…)` draws one: each element after a flag of 1, ended by a flag of 0, one drawn again
+  /// dropped, at most 100; fewer the deeper it is in a type that holds itself.
+  public static func arbitrary(from source: Source, byType: ByType) -> Set<Element> {
+    var drawn: Set<Element> = []
+    gathered(source, more: byType.more(Element.holds)) {
+      drawn.insert(byType.draw(Element.self, from: source))
+      return drawn.count
+    }
+    return drawn
+  }
+
+  /// The element's type.
+  public static func holds(_ parts: inout Parts) {
+    parts.holds(Element.self)
+  }
+}
+
+extension Dictionary: Arbitrary where Key: Arbitrary, Value: Arbitrary {
+  /// As `maps(…)` draws one: each entry after a flag of 1, its key then its value, ended by a flag
+  /// of 0, a key drawn again keeping its first value, at most 100; fewer the deeper it is in a type
+  /// that holds itself.
+  public static func arbitrary(from source: Source, byType: ByType) -> [Key: Value] {
+    var drawn: [Key: Value] = [:]
+    gathered(source, more: byType.more { parts in holds(&parts) }) {
+      let key = byType.draw(Key.self, from: source)
+      let value = byType.draw(Value.self, from: source)
+      drawn[key] = drawn[key] ?? value
+      return drawn.count
+    }
+    return drawn
+  }
+
+  /// The key's type and the value's.
+  public static func holds(_ parts: inout Parts) {
+    parts.holds(Key.self)
+    parts.holds(Value.self)
+  }
+}
+
+/// Elements by `add`, each after a flag of 1 with chance `more`, until a flag of 0 or `add` says
+/// there are 100.
+private func gathered(_ source: Source, more: Double, _ add: () -> Int) {
+  var count = 0
+  while count < maxSize && source.flag(more) {
+    count = add()
+  }
+}

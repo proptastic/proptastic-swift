@@ -57,9 +57,15 @@ coverage:
 probes:
     sh scripts/probes.sh
 
-# What CI runs on every pull request: the checks, with the tests measured, and the probes
+# What CI runs on every pull request: the checks, with the tests measured, the probes, and a
+# rerun line run
 [group('ci')]
-ci: lint contract coverage probes
+ci: lint contract coverage probes rerun
+
+# Runs the rerun line a failing property prints, and checks it runs that one test again
+[group('ci')]
+rerun:
+    sh scripts/rerun-check.sh
 
 # Checks the contract's copy is the pinned file, and runs the contract's tests
 [group('contract')]
