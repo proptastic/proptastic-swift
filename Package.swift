@@ -22,6 +22,15 @@ let package = Package(
     // The macros, `@Arbitrary` and `@StepBuilder`, in a product of their own: only a package that uses one builds
     // swift-syntax, so `Proptastic` itself builds without it (the Swift edition plan's Q9).
     .library(name: "ProptasticMacros", targets: ["ProptasticMacros"]),
+    // The modules, each a product of its own that a test file imports, as Rust puts each behind
+    // a feature and Java in a package: identifiers with a check (decision 98).
+    .library(name: "ProptasticIdentifiers", targets: ["ProptasticIdentifiers"]),
+    // Spreadsheet serial dates (decision 85).
+    .library(name: "ProptasticSerials", targets: ["ProptasticSerials"]),
+    // Path text with the names that broke real tools (decision 120, E32).
+    .library(name: "ProptasticPaths", targets: ["ProptasticPaths"]),
+    // IP addresses, host names, emails and URLs (decision 94, the plan's PD11).
+    .library(name: "ProptasticInternet", targets: ["ProptasticInternet"]),
   ].filter { product in !instrumented || !product.name.hasPrefix("ProptasticMacros") },
   dependencies: [
     // Pinned exactly, to the version Swift 6.2, the oldest toolchain, ships prebuilt.
@@ -31,6 +40,30 @@ let package = Package(
     .target(
       name: "Proptastic",
       dependencies: ["ProptasticProbes", "ProptasticLoad"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // Identifiers with a check, drawn on the core's source.
+    .target(
+      name: "ProptasticIdentifiers",
+      dependencies: ["Proptastic"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // Spreadsheet serial dates, drawn on the core's dates.
+    .target(
+      name: "ProptasticSerials",
+      dependencies: ["Proptastic"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // Path text, drawn on the core's source, with no dependency of its own.
+    .target(
+      name: "ProptasticPaths",
+      dependencies: ["Proptastic"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // IP addresses, host names, emails and URLs, drawn on the core's domains.
+    .target(
+      name: "ProptasticInternet",
+      dependencies: ["Proptastic"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // The callbacks the compiler's sanitizer coverage calls, for the coverage-guided search: C,
@@ -68,7 +101,10 @@ let package = Package(
     // directory (the test tiers card).
     .testTarget(
       name: "ProptasticTests",
-      dependencies: ["Proptastic"],
+      dependencies: [
+        "Proptastic", "ProptasticIdentifiers", "ProptasticSerials", "ProptasticPaths",
+        "ProptasticInternet",
+      ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // The integration tier: tests that start the test binary again, as a crash's replay does
@@ -100,7 +136,10 @@ let package = Package(
     // The contract this edition keeps, read from the pinned copy in contract/.
     .testTarget(
       name: "ContractTests",
-      dependencies: ["Proptastic"],
+      dependencies: [
+        "Proptastic", "ProptasticIdentifiers", "ProptasticSerials", "ProptasticPaths",
+        "ProptasticInternet",
+      ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
   ].filter { target in !instrumented || !macros.contains(target.name) }
