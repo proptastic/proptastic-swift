@@ -4,31 +4,34 @@ extension JSONReader {
   mutating func string() throws(NotJSON) -> String {
     try expect("\"")
     var units: [UInt16] = []
-    var text: [UInt8] = []
+    var text = ""
     while true {
       guard let byte = next else { throw wrong("'\"'") }
       at += 1
       if byte == UInt8(ascii: "\"") { break }
-      guard byte == UInt8(ascii: "\\") else {
-        Self.flush(&units, into: &text)
-        text.append(byte)
+      if byte == UInt8(ascii: "\\") {
+        try escape(&units, into: &text)
         continue
       }
-      try escape(&units, into: &text)
+      Self.flush(&units, into: &text)
+      let start = at - 1
+      while let unescaped = next, unescaped != UInt8(ascii: "\""), unescaped != UInt8(ascii: "\\") {
+        at += 1
+      }
+      text += piece(start, at)
     }
     Self.flush(&units, into: &text)
-    // Whole characters of the line, and those `\u` escapes make: valid UTF-8 throughout.
-    return String(validating: text, as: UTF8.self) ?? ""
+    return text
   }
 
   /// The escape at the reader, after its `\`: a `\u` code unit is kept in `units`, to pair with
   /// the next, and anything else written to `text`.
-  private mutating func escape(_ units: inout [UInt16], into text: inout [UInt8]) throws(NotJSON) {
-    guard let code = next else { throw wrong("an escape") }
+  private mutating func escape(_ units: inout [UInt16], into text: inout String) throws(NotJSON) {
+    guard let code = next, code < 0x80 else { throw wrong("an escape") }
     at += 1
     guard code != UInt8(ascii: "u") else {
-      let hex = at + 4 <= bytes.count ? String(validating: bytes[at..<at + 4], as: UTF8.self) : ""
-      guard let hex, let unit = UInt16(hex, radix: 16) else {
+      let hex = at + 4 <= bytes.count ? piece(at, at + 4) : ""
+      guard let unit = UInt16(hex, radix: 16) else {
         throw wrong("four hex digits")
       }
       at += 4
@@ -36,7 +39,7 @@ extension JSONReader {
       return
     }
     Self.flush(&units, into: &text)
-    text.append(Self.escaped[code] ?? code)
+    text.unicodeScalars.append(Unicode.Scalar(Self.escaped[code] ?? code))
   }
 
   /// What each escape but `\u` stands for; any other character after `\` is itself.
@@ -46,9 +49,16 @@ extension JSONReader {
   ]
 
   /// The code units kept from `\u` escapes, written to `text` as the characters they make.
-  private static func flush(_ units: inout [UInt16], into text: inout [UInt8]) {
+  private static func flush(_ units: inout [UInt16], into text: inout String) {
     guard !units.isEmpty else { return }
-    text += Array(String(decoding: units, as: UTF16.self).utf8)
+    text += String(decoding: units, as: UTF16.self)
     units.removeAll()
+  }
+
+  /// The line's text from byte `start` up to byte `end`, each on a character's edge.
+  func piece(_ start: Int, _ end: Int) -> Substring {
+    let utf8 = line.utf8
+    let from = utf8.index(utf8.startIndex, offsetBy: start)
+    return Substring(utf8[from..<utf8.index(from, offsetBy: end - start)])
   }
 }

@@ -77,7 +77,7 @@ struct JSONReader {
   private mutating func number() throws(NotJSON) -> ModelJSON {
     let start = at
     while let byte = next, "+-0123456789.eE".utf8.contains(byte) { at += 1 }
-    let said = String(validating: bytes[start..<at], as: UTF8.self) ?? ""
+    let said = String(piece(start, at))
     if let whole = Self.whole(said) { return .whole(whole) }
     guard let number = Double(said) else { throw wrong("a value") }
     return .float(number)

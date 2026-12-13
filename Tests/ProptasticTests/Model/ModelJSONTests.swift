@@ -58,6 +58,7 @@ private func allows(_ model: String, _ code: ModelJSON) throws -> Bool {
     ("{1:2}", #"'"' at 1 of {1:2}"#),
     (#""open"#, #"'"' at 5 of "open"#),
     (#""a\"#, #"an escape at 3 of "a\"#),
+    (#""\é""#, #"an escape at 2 of "\é""#),
     (#""\u12""#, #"four hex digits at 3 of "\u12""#),
     (#""\uzzzz""#, #"four hex digits at 3 of "\uzzzz""#),
     (#""\u0041"#, #"'"' at 7 of "\u0041"#),

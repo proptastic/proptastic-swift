@@ -6,7 +6,7 @@ struct ObjectContainer<Key: CodingKey>: KeyedEncodingContainerProtocol {
 
   /// Writes `value`, as a model's JSON writes it, as the member `key`.
   private func put(_ value: ModelJSON, _ key: Key) {
-    slot.member(key.stringValue).held = .value(value)
+    slot.member(key.stringValue).held = value
   }
 
   mutating func encodeNil(forKey key: Key) { put(.null, key) }
@@ -86,14 +86,11 @@ struct ArrayContainer: UnkeyedEncodingContainer {
   let slot: Slot
   let codingPath: [any CodingKey]
 
-  var count: Int {
-    guard case .items(let slots) = slot.held else { return 0 }
-    return slots.count
-  }
+  var count: Int { slot.items.count }
 
   /// Writes `value`, as a model's JSON writes it, as the next item.
   private func put(_ value: ModelJSON) {
-    slot.item().held = .value(value)
+    slot.item().held = value
   }
 
   mutating func encodeNil() { put(.null) }
@@ -121,15 +118,18 @@ struct ArrayContainer: UnkeyedEncodingContainer {
   mutating func nestedContainer<NestedKey: CodingKey>(keyedBy keyType: NestedKey.Type)
     -> KeyedEncodingContainer<NestedKey>
   {
-    ModelEncoder(slot.item(), at: codingPath + [ItemKey(count)]).container(keyedBy: keyType)
+    let key = ItemKey(count)
+    return ModelEncoder(slot.item(), at: codingPath + [key]).container(keyedBy: keyType)
   }
 
   mutating func nestedUnkeyedContainer() -> any UnkeyedEncodingContainer {
-    ModelEncoder(slot.item(), at: codingPath + [ItemKey(count)]).unkeyedContainer()
+    let key = ItemKey(count)
+    return ModelEncoder(slot.item(), at: codingPath + [key]).unkeyedContainer()
   }
 
   mutating func superEncoder() -> any Encoder {
-    ModelEncoder(slot.item(), at: codingPath + [ItemKey(count)])
+    let key = ItemKey(count)
+    return ModelEncoder(slot.item(), at: codingPath + [key])
   }
 }
 
@@ -140,7 +140,7 @@ struct ValueContainer: SingleValueEncodingContainer {
 
   /// Writes `value`, as a model's JSON writes it.
   private func put(_ value: ModelJSON) {
-    slot.held = .value(value)
+    slot.held = value
   }
 
   mutating func encodeNil() { put(.null) }

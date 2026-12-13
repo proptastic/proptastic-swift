@@ -1,11 +1,9 @@
 /// Where an `Encodable` writes one value: a value written whole, or the items or members its
 /// containers write into, each a slot of its own, read once the value has been written.
 final class Slot {
-  /// What's been written into it.
-  enum Held {
-    case value(ModelJSON)
-    case items([Slot])
-    case members([Named])
+  /// What its containers made it.
+  enum Kind {
+    case value, items, members
   }
 
   /// A member's name and the slot it's written into.
@@ -14,45 +12,39 @@ final class Slot {
     let slot: Slot
   }
 
-  var held = Held.value(.null)
+  var kind = Kind.value
+  /// The value written whole, for a slot of that kind.
+  var held = ModelJSON.null
+  var items: [Slot] = []
+  var members: [Named] = []
 
   /// What was written, as a model's JSON.
   var value: ModelJSON {
-    switch held {
-    case .value(let value): value
-    case .items(let slots): .array(slots.map(\.value))
-    case .members(let named):
-      .object(named.map { one in ModelJSON.Member(one.name, one.slot.value) })
+    switch kind {
+    case .value: held
+    case .items: .array(items.map(\.value))
+    case .members: .object(members.map { one in ModelJSON.Member(one.name, one.slot.value) })
     }
   }
 
   /// A new slot after its items, for the next item.
   func item() -> Slot {
     let slot = Slot()
-    if case .items(let slots) = held {
-      held = .items(slots + [slot])
-    } else {
-      held = .items([slot])
-    }
+    items.append(slot)
     return slot
   }
 
   /// A new slot after its members, for the member `name`.
   func member(_ name: String) -> Slot {
     let slot = Slot()
-    let named = Named(name: name, slot: slot)
-    if case .members(let all) = held {
-      held = .members(all + [named])
-    } else {
-      held = .members([named])
-    }
+    members.append(Named(name: name, slot: slot))
     return slot
   }
 
   /// `value` written through `ModelJSON.writing`, so a set, a map or an enum inside a value is
   /// written as one at the top would be.
   func write(_ value: some Encodable) throws {
-    held = .value(try ModelJSON.writing(value))
+    held = try ModelJSON.writing(value)
   }
 }
 
@@ -68,12 +60,12 @@ struct ModelEncoder: Encoder {
   }
 
   func container<Key: CodingKey>(keyedBy type: Key.Type) -> KeyedEncodingContainer<Key> {
-    if case .members = slot.held {} else { slot.held = .members([]) }
+    slot.kind = .members
     return KeyedEncodingContainer(ObjectContainer<Key>(slot: slot, codingPath: codingPath))
   }
 
   func unkeyedContainer() -> any UnkeyedEncodingContainer {
-    if case .items = slot.held {} else { slot.held = .items([]) }
+    slot.kind = .items
     return ArrayContainer(slot: slot, codingPath: codingPath)
   }
 
@@ -84,10 +76,11 @@ struct ModelEncoder: Encoder {
 
 /// A key for an item of an unkeyed container, by its place.
 struct ItemKey: CodingKey {
-  let intValue: Int?
-  var stringValue: String { "\(intValue ?? 0)" }
+  let place: Int
+  var intValue: Int? { place }
+  var stringValue: String { String(place) }
 
-  init(_ place: Int) { intValue = place }
+  init(_ place: Int) { self.place = place }
   init?(stringValue: String) { nil }
-  init?(intValue: Int) { self.intValue = intValue }
+  init?(intValue: Int) { place = intValue }
 }

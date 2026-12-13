@@ -26,7 +26,7 @@ struct Shortest: Equatable {
   /// The shortest digits of `magnitude`, a finite number above zero.
   init(_ magnitude: Double) {
     let parts = magnitude.description.split(separator: "e")
-    let power = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
+    let power = parts.dropFirst().compactMap { part in Int(part) }.first ?? 0
     let mantissa = parts[0].split(separator: ".", omittingEmptySubsequences: false)
     let whole = Array(mantissa[0])
     let all = whole + (mantissa.count > 1 ? Array(mantissa[1]) : [])

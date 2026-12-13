@@ -116,16 +116,19 @@ private struct Unencodable: Encodable {
 /// A value written through every kind of container an `Encodable` can ask for.
 private struct Nesting: Encodable {
   private enum Keys: String, CodingKey {
-    case inner, list, parent
+    case inner, list, parent, held
   }
 
   func encode(to encoder: any Encoder) throws {
+    #expect(encoder.userInfo.isEmpty)
     var object = encoder.container(keyedBy: Keys.self)
+    try object.encode(Direction.buy, forKey: .held)
     var inner = object.nestedContainer(keyedBy: Keys.self, forKey: .inner)
     try inner.encode(1, forKey: .list)
     var list = object.nestedUnkeyedContainer(forKey: .list)
     try list.encode(true)
     var deeper = list.nestedUnkeyedContainer()
+    #expect(deeper.codingPath.map(\.stringValue) == ["list", "1"])
     try deeper.encodeNil()
     var keyed = list.nestedContainer(keyedBy: Keys.self)
     try keyed.encodeNil(forKey: .inner)
@@ -256,8 +259,10 @@ private struct Nesting: Encodable {
 
   @Test func everyContainerWritesIntoItsPlace() throws {
     let expected =
-      #"{"inner":{"list":1},"list":[true,[null],{"inner":null},"super"],"parent":2,"super":3}"#
+      #"{"held":"buy","inner":{"list":1},"list":[true,[null],{"inner":null},"super"],"parent":2,"super":3}"#
     #expect(try line(Nesting()) == expected)
+    #expect(ItemKey(stringValue: "1") == nil)
+    #expect(ItemKey(intValue: 3)?.intValue == 3)
   }
 }
 
