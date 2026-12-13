@@ -93,9 +93,8 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
 
   @Test func examplesRunFirstAndDontCountTowardTheTries() async {
     let seen = Seen()
-    await forAll(Digits(), filePath: outsideAnyPackage).example(70).example(80).tries(3).check {
-      digit in seen.add("\(digit)")
-    }
+    let digits = forAll(Digits(), filePath: outsideAnyPackage).example(70).example(80)
+    await digits.tries(3).check { digit in seen.add("\(digit)") }
     #expect(seen.all.count == 5)
     #expect(Array(seen.all.prefix(2)) == ["70", "80"])
   }
@@ -123,10 +122,8 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
 
   @Test func severalDrawsAreDrawnEachTry() async {
     let seen = Seen()
-    await forAll(Digits(), Digits(), filePath: outsideAnyPackage).seed(9).tries(40).check {
-      first, second in
-      seen.add("\(first) \(second)")
-    }
+    let pairs = forAll(Digits(), Digits(), filePath: outsideAnyPackage).seed(9)
+    await pairs.tries(40).check { first, second in seen.add("\(first) \(second)") }
     #expect(seen.all.count == 40)
     #expect(seen.all.contains { pair in pair.split(separator: " ").count == 2 })
     #expect(Set(seen.all).count > 1)
@@ -181,9 +178,8 @@ extension Array {
   @Test func aFailureIsAnIssueOfTheRunningTestAtThePropertysLine() async {
     let here: SourceLocation = #_sourceLocation
     await withKnownIssue {
-      await forAll(Digits(), filePath: outsideAnyPackage).example(9).check(sourceLocation: here) {
-        digit in #expect(digit < 5)
-      }
+      let nine = forAll(Digits(), filePath: outsideAnyPackage).example(9)
+      await nine.check(sourceLocation: here) { digit in #expect(digit < 5) }
     } matching: { issue in
       issue.sourceLocation == here
         && issue.comments.first?.rawValue.contains("failed on example 1 of 1") == true
