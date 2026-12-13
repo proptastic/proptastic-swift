@@ -1,0 +1,117 @@
+import Foundation
+import Testing
+
+/// The `rerun:` line (decisions 14, 16, 63 and 142; the `rerun` binding, E3): the command that runs
+/// the one test that failed again, from the seed it failed on, as it's typed.
+///
+/// Under SwiftPM, `swift test --filter '<Module>.<Suite>/<test>\('`: Swift Testing matches the
+/// filter, a regex, against the test's whole id, so it's anchored at the name's `(`. Under
+/// `xcodebuild`, `xcodebuild test … -only-testing:'<Target>/<Suite>/<test>()'`, the scheme and
+/// destination left for the reader, as the test can't know them, and each setting written
+/// `TEST_RUNNER_PROPTASTIC_…`, as only those reach a test there (S12). Each comes after the
+/// seed's variable. With `PROPTASTIC_COMMANDS=proptastic`, which the CLI sets on every run it
+/// starts, it's the CLI's on any host, `proptastic run --only='<id>' --seed=0x…`. Where the host
+/// can't be told, there's no line.
+///
+/// The line keeps the settings that shaped the run (decision 142): a seed draws the same tries
+/// only under the same tries asked. On the host's line each is a variable after the seed's; the CLI
+/// takes the tries and the profile as options after the seed, and the rest as variables before
+/// the command.
+enum Rerun {
+  /// The hosts whose command a rerun line can be written in.
+  enum Host {
+    case cli, swiftPM, xcodebuild
+  }
+
+  /// The settings a seed reproduces a failure only under, in the order a rerun line writes them,
+  /// each by its variable, with the option the CLI takes it as, if it takes one.
+  static let shaping: [Shaping] = [
+    Shaping(variable: "PROPTASTIC_TRIES", option: "tries"),
+    Shaping(variable: "PROPTASTIC_PROFILE", option: "profile"),
+    Shaping(variable: "PROPTASTIC_CERTAINTY"), Shaping(variable: "PROPTASTIC_INCOMPLETE"),
+  ]
+
+  /// The host `launch` says runs the test: the CLI when `commands`, `PROPTASTIC_COMMANDS`, says
+  /// `proptastic`; SwiftPM, which hands Swift Testing `--testing-library`; `xcodebuild`, which
+  /// hands XCTest its configuration's file; else none.
+  static func host(of launch: Launch, commands: String?) -> Host? {
+    if commands == "proptastic" { return .cli }
+    if launch.arguments.contains("--testing-library") { return .swiftPM }
+    if launch.environment["XCTestConfigurationFilePath"] != nil { return .xcodebuild }
+    return nil
+  }
+
+  /// The line that runs `test` again from `seed`, as `launch` and `commands` say the host; none
+  /// where the host can't be told.
+  static func line(_ test: Test.ID, seed: Seed, launch: Launch, commands: String?) -> String? {
+    guard let host = host(of: launch, commands: commands) else { return nil }
+    let shaped = shaping.compactMap { $0.said(in: launch.environment) }
+    switch host {
+    case .cli:
+      let options = shaped.compactMap { shape in shape.option.map { " --\($0)=\(shape.value)" } }
+      let only = quoted(Kept.identity(of: test).id)
+      let variables = shaped.filter { $0.option == nil }.map(\.written).joined()
+      return variables + "proptastic run --only=\(only) --seed=\(seed)" + options.joined()
+    case .swiftPM:
+      let variables = shaped.map(\.written).joined()
+      return "PROPTASTIC_SEED=\(seed) \(variables)swift test --filter \(quoted(filter(test)))"
+    case .xcodebuild:
+      let only = ([test.moduleName] + test.nameComponents).joined(separator: "/")
+      let variables = shaped.map { "TEST_RUNNER_" + $0.written }.joined()
+      return "TEST_RUNNER_PROPTASTIC_SEED=\(seed) \(variables)xcodebuild test … "
+        + "-only-testing:\(quoted(only))"
+    }
+  }
+
+  /// `test`'s id as a regex Swift Testing's `--filter` matches it by alone, `Module.Suite/sort\(`:
+  /// its name up to the `(`, any character a regex reads as syntax escaped, anchored at the `(`.
+  static func filter(_ test: Test.ID) -> String {
+    let names =
+      test.nameComponents.dropLast()
+      + test.nameComponents.suffix(1).map { name in
+        String(name.prefix { $0 != "(" })
+      }
+    let id = test.moduleName + "." + names.joined(separator: "/")
+    return id.map { character in
+      "\\^$|?*+()[]{}".contains(character) ? "\\\(character)" : String(character)
+    }.joined() + "\\("
+  }
+
+  /// `value` as the shell reads it: as typed when it's only ASCII letters, digits and `._+-`, else
+  /// quoted.
+  static func shell(_ value: String) -> String {
+    let plain = value.unicodeScalars.allSatisfy { scalar in
+      scalar.isASCII
+        && (scalar.properties.isAlphabetic || ("0"..."9").contains(scalar)
+          || "._+-".unicodeScalars.contains(scalar))
+    }
+    return plain ? value : quoted(value)
+  }
+
+  /// `text` in single quotes, each quote in it closed, escaped and opened again.
+  static func quoted(_ text: String) -> String {
+    "'" + text.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
+  }
+}
+
+/// A setting that shaped the run, as a rerun line keeps it: its variable, and the option the CLI
+/// takes it as, if it takes one.
+struct Shaping {
+  var variable: String
+  var option: String?
+  /// Its value as the shell reads it, once the run's environment has said it.
+  var value = ""
+
+  /// This setting as `environment` sets it, trimmed and as the shell reads it, the profile in
+  /// lower case; nil when it's unset or blank.
+  func said(in environment: [String: String]) -> Shaping? {
+    guard let given = environment[variable]?.trimmingWhitespace(), !given.isEmpty else {
+      return nil
+    }
+    let value = variable == "PROPTASTIC_PROFILE" ? given.lowercased() : given
+    return Shaping(variable: variable, option: option, value: Rerun.shell(value))
+  }
+
+  /// It as a variable before a command: `PROPTASTIC_TRIES=20000 `.
+  var written: String { "\(variable)=\(value) " }
+}

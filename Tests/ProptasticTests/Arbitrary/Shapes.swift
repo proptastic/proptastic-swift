@@ -23,15 +23,15 @@ struct Line: Equatable, Arbitrary {
 }
 
 /// An order of lines.
-struct Order: Equatable, Arbitrary {
+struct Ticket: Equatable, Arbitrary {
   var lines: [Line]
 
-  static func arbitrary(from source: Source, byType: ByType) -> Order {
-    byType.record(Order.self) { Order(lines: byType.field(\Order.lines, from: source)) }
+  static func arbitrary(from source: Source, byType: ByType) -> Ticket {
+    byType.record(Ticket.self) { Ticket(lines: byType.field(\Ticket.lines, from: source)) }
   }
 
   static func holds(_ parts: inout Parts) {
-    parts.holds(\Order.lines)
+    parts.holds(\Ticket.lines)
   }
 }
 

@@ -20,8 +20,16 @@ import Testing
       JSON.quoted("\u{61c}\u{200e}\u{200f}\u{2028}\u{202e}\u{2066}\u{2069}")
         == #""\u061c\u200e\u200f\u2028\u202e\u2066\u2069""#)
     #expect(
-      JSON.quoted("é/😀 \u{20}\u{7e}\u{a0}\u{200d}\u{2027}\u{202f}\u{2065}\u{206a}")
-        == "\"é/😀  ~\u{a0}\u{200d}\u{2027}\u{202f}\u{2065}\u{206a}\"")
+      JSON.quoted("é/😀 \u{20}\u{7e}\u{a0}\u{2027}\u{202f}") == "\"é/😀  ~\u{a0}\u{2027}\u{202f}\"")
+  }
+
+  /// The contract's whole set, by Unicode 16.0.0: format characters past the bidi controls,
+  /// unassigned and private-use code points, and one past the Basic Multilingual Plane as its two
+  /// surrogates'.
+  @Test func aStringEscapesEveryCharacterTheContractNames() {
+    #expect(JSON.quoted("\u{ad}\u{200d}\u{2065}\u{206a}") == #""\u00ad\u200d\u2065\u206a""#)
+    #expect(JSON.quoted("\u{e000}\u{378}\u{fffe}") == #""\ue000\u0378\ufffe""#)
+    #expect(JSON.quoted("\u{e0001}\u{10ffff}") == #""\udb40\udc01\udbff\udfff""#)
   }
 
   @Test func aMomentIsWrittenInUTCToTheMillisecond() {

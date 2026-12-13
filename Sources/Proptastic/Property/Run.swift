@@ -18,6 +18,8 @@ struct Run {
   /// What it leaves for the CLI and the next run; nil in proptastic's own tests, which leave
   /// nothing.
   var kept: Kept?
+  /// How the test process was started, which says how its failures are printed.
+  var launch: Launch = [:]
 
   /// What the property itself asked for, before the environment has its say.
   struct Asked {
@@ -26,17 +28,18 @@ struct Run {
   }
 
   /// The run inside `test`, or nil when it can't start, having said why through `reporting`: no
-  /// running test to key the stream on and report to, or a setting that can't be read.
-  static func starting(
-    _ asked: Asked, in test: Test?, environment: [String: String], reporting: Reporting
-  ) -> Run? {
+  /// running test to key the stream on and report to, or a setting `launch` gives that can't be
+  /// read.
+  static func starting(_ asked: Asked, in test: Test?, launch: Launch, reporting: Reporting)
+    -> Run?
+  {
     guard let test else {
       reporting.say("proptastic: check found no running test: run it inside a Swift Testing @Test")
       return nil
     }
     let settings: Settings
     do {
-      settings = try Settings(environment: environment)
+      settings = try Settings(environment: launch.environment)
     } catch {
       reporting.say(error.description)
       return nil
@@ -46,6 +49,7 @@ struct Run {
       test: test, name: test.name, seed: seed, tries: settings.tries ?? asked.tries ?? 100,
       reporting: reporting)
     run.settings = settings
+    run.launch = launch
     run.seeded = asked.seed != nil ? "chain" : settings.seed != nil ? "setting" : "random"
     return run
   }
@@ -63,9 +67,28 @@ struct Run {
     return tried.outcome
   }
 
-  /// Records the failure, once, at the property's line.
-  func report(_ message: String, header: String, counterexample: String) {
-    reporting.say(failure(message, header: "\(header)\n  counterexample: \(counterexample)"))
+  /// Records `failure`, once, at the property's line: the check's message, then proptastic's
+  /// report, painted where colour is on.
+  func report(_ failure: Failure) {
+    let report = failure.rendered(width: width)
+    reporting.say(
+      Proptastic.failure(failure.message, header: colours ? Colour.painted(report) : report))
+  }
+
+  /// The width a report's line may reach: `COLUMNS`, at least 40, else 100.
+  var width: Int { lineWidth(columns: launch.environment["COLUMNS"]) }
+
+  /// Whether its reports are painted, as `PROPTASTIC_COLOR` and the environment say (E5).
+  var colours: Bool {
+    let reading = settings.agent || settings.mutant != nil
+    return Colour.on(settings.color, environment: launch.environment, reading: reading)
+  }
+
+  /// The line that runs the test again from `seed`; none where the chain fixes the seed, as the
+  /// test's own `.seed(…)` wins over the variable, or where the host can't be told.
+  func rerun(from seed: Seed) -> String? {
+    guard seeded != "chain" else { return nil }
+    return Rerun.line(test.id, seed: seed, launch: launch, commands: settings.commands)
   }
 
   /// Records that the run gave up: too many tries discarded for the checks it made.
@@ -107,8 +130,8 @@ enum Outcome: Equatable {
   case passed
   /// `assume` skipped it.
   case discarded
-  /// It threw or recorded an issue: what they said.
-  case failed(String)
+  /// It threw or recorded an issue: what they said, and how.
+  case failed(Fault)
 }
 
 /// One try's check, and what it threw and recorded. Shared with the issue scope's handler, which
@@ -118,6 +141,8 @@ final class Tried: @unchecked Sendable {
   private let lock = NSLock()
   private var thrown: (any Error)?
   private var issues: [String] = []
+  /// Where the first issue was recorded, where Swift Testing knows.
+  private var place: String?
 
   init(_ body: @escaping () throws -> Void) {
     self.body = body
@@ -129,16 +154,24 @@ final class Tried: @unchecked Sendable {
 
   func record(_ issue: Issue) {
     let said = ([String(describing: issue.kind)] + issue.comments.map(\.rawValue))
-    lock.withLock { issues.append(said.joined(separator: "\n")) }
+    let at = issue.sourceLocation.map { at in "\(at.fileID):\(at.line):\(at.column)" }
+    lock.withLock {
+      place = issues.isEmpty ? at : place
+      issues.append(said.joined(separator: "\n"))
+    }
   }
 
   /// Failed when it recorded an issue or threw anything but `assume`'s discard; an issue's own
   /// words win over the error `#require` throws beside it.
   var outcome: Outcome {
     lock.withLock {
-      if !issues.isEmpty { return .failed(issues.joined(separator: "\n")) }
+      if !issues.isEmpty {
+        return .failed(Fault(message: issues.joined(separator: "\n"), kind: .issue(at: place)))
+      }
       guard let thrown else { return .passed }
-      return thrown is Discarded ? .discarded : .failed(String(describing: thrown))
+      if thrown is Discarded { return .discarded }
+      let type = String(reflecting: Swift.type(of: thrown))
+      return .failed(Fault(message: String(describing: thrown), kind: .thrown(type: type)))
     }
   }
 }

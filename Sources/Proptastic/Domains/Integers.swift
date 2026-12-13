@@ -158,3 +158,10 @@ extension FixedWidthInteger {
       : Self(truncatingIfNeeded: key)
   }
 }
+
+extension Integers: PlainChoosing {
+  /// The choices that draw `value`: its index among the numbers left; nil outside them.
+  func plainChoices(of value: T) -> [UInt64]? {
+    whole.choices(of: value.key)
+  }
+}
