@@ -52,9 +52,15 @@ check: lint contract test
 coverage:
     sh scripts/coverage.sh 100
 
-# What CI runs on every pull request: the checks, with the tests measured, and a rerun line run
+# Runs the probes' tests in a build with sanitizer coverage, which a plain build can't check
+[group('check')]
+probes:
+    sh scripts/probes.sh
+
+# What CI runs on every pull request: the checks, with the tests measured, the probes, and a
+# rerun line run
 [group('ci')]
-ci: lint contract coverage rerun
+ci: lint contract coverage probes rerun
 
 # Runs the rerun line a failing property prints, and checks it runs that one test again
 [group('ci')]
