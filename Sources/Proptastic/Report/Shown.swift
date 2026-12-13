@@ -1,8 +1,10 @@
 /// `value` as a failure shows it to people (decision 30): a string quoted, with what a reader
-/// can't see escaped (E7); an array, set, dictionary, tuple, optional, struct or enum's payload
-/// item by item, so a string inside one is shown the same way; and anything else by its own
-/// `description`, with what can't be seen escaped. Never `debugDescription`, whose escapes move
-/// with the toolchain.
+/// can't see escaped (E7); a floating-point value's infinities `Infinity` and `-Infinity` and
+/// not-a-number `NaN`, as every edition prints them (decision 117); bytes in hex, `[0xCA, 0xFE] as
+/// [UInt8]` (decision 93); an array, set, dictionary, tuple, optional, struct or enum's payload
+/// item by item, so a string inside one is shown the same way, a set's items and a dictionary's
+/// entries in a stable order (E28); and anything else by its own `description`, with what can't
+/// be seen escaped. Never `debugDescription`, whose escapes move with the toolchain.
 func shown(_ value: Any) -> Spelled {
   let mirror = Mirror(reflecting: value)
   if mirror.displayStyle == .optional {
@@ -11,7 +13,8 @@ func shown(_ value: Any) -> Spelled {
     }
       ?? .text("nil")
   }
-  if let text = quoted(value) { return .text(text) }
+  if let text = quoted(value) ?? special(value) { return .text(text) }
+  if let bytes = byteString(value) { return hex(bytes) }
   if let form = gathered(mirror) { return form }
   if value is CustomStringConvertible || value is CustomDebugStringConvertible {
     return .text(Escaping.visible(String(describing: value)))
@@ -20,7 +23,7 @@ func shown(_ value: Any) -> Spelled {
 }
 
 /// A string, substring or character as a Swift literal, `"a\u{202e}"`; nil for anything else.
-private func quoted(_ value: Any) -> String? {
+func quoted(_ value: Any) -> String? {
   switch value {
   case let text as String: Escaping.quoted(text)
   case let text as Substring: Escaping.quoted(text)
@@ -29,15 +32,23 @@ private func quoted(_ value: Any) -> String? {
   }
 }
 
+/// A floating-point value that isn't a number, or is infinite, as Java prints it: `NaN`,
+/// `Infinity`, `-Infinity`; nil for anything else.
+private func special(_ value: Any) -> String? {
+  guard let real = value as? any FloatingPoint, !real.isFinite else { return nil }
+  return real.isNaN ? "NaN" : real.sign == .minus ? "-Infinity" : "Infinity"
+}
+
 /// A collection's items in brackets, as Swift writes it: `[1, 2]`, `Set([1, 2])`, `["a": 1]` (or
-/// `[:]` empty), `(1, "a")` or `(low: 1, high: 2)`; nil for anything else.
+/// `[:]` empty), `(1, "a")` or `(low: 1, high: 2)`, a set's items and a dictionary's entries in
+/// a stable order; nil for anything else.
 private func gathered(_ mirror: Mirror) -> Spelled? {
-  let items = mirror.children.map { shown($0.value) }
   switch mirror.displayStyle {
-  case .collection: return .items(open: "[", items: items, close: "]")
-  case .set: return .items(open: "Set([", items: items, close: "])")
+  case .collection:
+    return .items(open: "[", items: mirror.children.map { shown($0.value) }, close: "]")
+  case .set: return .items(open: "Set([", items: inOrder(mirror).map { shown($0) }, close: "])")
   case .dictionary:
-    let entries = mirror.children.map { entry(Mirror(reflecting: $0.value)) }
+    let entries = inOrder(mirror).map { entry(Mirror(reflecting: $0)) }
     return entries.isEmpty ? .text("[:]") : .items(open: "[", items: entries, close: "]")
   case .tuple: return .items(open: "(", items: labelled(mirror), close: ")")
   default: return nil

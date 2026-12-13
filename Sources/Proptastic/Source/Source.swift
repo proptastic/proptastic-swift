@@ -31,6 +31,11 @@ public final class Source {
   /// What rejected this try's input, `a filter` that found no value it keeps: the try is
   /// discarded, as `assume` discards one, and counts toward giving up.
   private(set) var rejected: String?
+  /// Whether this draws an input again for its pin line, noting what `.writtenAs(…)` says of each
+  /// value, so a passing try never asks a form.
+  var noting = false
+  /// What `.writtenAs(…)` said of each value drawn, while noting.
+  var notes: [Note] = []
 
   /// Fresh choices from `seed`: the same seed draws the same choices.
   static func random(_ seed: UInt64) -> Source {
