@@ -86,4 +86,46 @@ func changes(_ value: UInt64, bound: UInt64) -> [UInt64] {
     #expect(
       (0..<12).map { _ in steps.oneToSixteen() } == [8, 9, 12, 2, 14, 2, 2, 16, 5, 14, 13, 13])
   }
+
+  @Test func aBooleanFromBitsOf0IsFalse() {
+    // The seed whose first step lands the walk on 0, which mixes to 0: not negative, as in Java.
+    var zero = Splittable(seed: 0 &- Splittable.gamma)
+    #expect(zero.nextInt() == 0)
+    var flag = Splittable(seed: 0 &- Splittable.gamma)
+    #expect(flag.nextBoolean() == false)
+  }
+
+  @Test func anywhereUnderALongsMostDrawsAgainPastItAsJavaDoes() {
+    var random = Splittable(seed: 0xA11)
+    let drawn = (0..<16).map { _ in anywhere(upTo: UInt64(Int64.max), &random) }
+    #expect(
+      drawn == [
+        0x7173_a4ee_6378_a370, 0x6a50_097e_ef03_084f, 0x7476_07d2_8a3b_d4b9, 0x702c_24a1_8685_c862,
+        0x2f32_7166_8607_893c, 0x2475_2079_9379_0c04, 0x4c5e_409b_afa0_313d, 0x44d3_c2e5_0065_1a96,
+        0x788a_efec_1c84_c8e8, 0x1266_18b8_a149_e8e2, 0x6fed_14c3_3287_f912, 0x5ad4_2219_e377_d8cf,
+        0x2358_b73b_d88a_f155, 0x51a2_7a8d_d86d_587d, 0x410b_2dce_5bc5_5e8f, 0x0446_690c_784d_f725,
+      ])
+  }
+
+  @Test func anywhereKeepsADrawAtTheBound() {
+    // A seed whose first long is past a long's top bit, made the bound: it's kept, not drawn again.
+    let seed = (UInt64(1)...).first { seed in
+      var random = Splittable(seed: seed)
+      return random.nextLong() > UInt64(Int64.max)
+    }
+    var first = Splittable(seed: seed ?? 0)
+    let bound = first.nextLong()
+    var random = Splittable(seed: seed ?? 0)
+    #expect(anywhere(upTo: bound, &random) == bound)
+  }
+
+  @Test func anywhereDrawsUnderABoundNearALongsMostAsJavaDoes() {
+    #expect(
+      changes(100, bound: 0x7fff_ffff_ffff_fffe) == [
+        0x5c6d_590b_8b34_4674, 0, 0x63, 0x63, 0x5c, 0x7fff_ffff_ffff_fffe, 0x65,
+        0x4a16_479a_2447_9f42, 0x63, 0x32, 0xc8, 0, 0x7fff_ffff_ffff_fffe, 0x61, 0x73,
+        0x250c_7756_0b4d_6d01, 0xc8, 0x30ec_f7f4_0042_753e, 0, 0x54, 0x61, 0x67,
+        0x16b2_b23a_0228_c58b, 0x32,
+      ])
+  }
 }

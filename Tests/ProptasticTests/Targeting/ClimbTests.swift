@@ -177,4 +177,40 @@ func unbounded(_ texts: [String]) -> [String] {
     climb.scored(2) { [Choice(value: 20, bound: 99)] }
     #expect(climb.good.map { kept in kept.choices[0].value } == [20, 0, 1, 2, 3, 4, 5, 6])
   }
+
+  @Test func aChangeMadeAgainMayReach0() {
+    var climb = Climb()
+    climb.scored(1) { [Choice(value: 40, bound: 1_000)] }
+    climb.moved = Climb.Moved(at: 0, by: -40)
+    var random = Splittable(seed: 1)
+    #expect(climb.next(&random) == [Choice(value: 0, bound: 1_000)])
+    var past = Climb()
+    past.scored(1) { [Choice(value: 40, bound: 1_000)] }
+    past.moved = Climb.Moved(at: 0, by: -41)
+    // Past 0 it goes another way, never round to the top.
+    #expect(past.next(&random).allSatisfy { choice in choice.value <= 1_000 })
+  }
+
+  @Test func aMoveDoublesWhileItFitsAndTheLeastLongDoublesTo0() {
+    let quarter = Int64.max / 2
+    #expect(nextMove(quarter - 1, true, true) == 2 * (quarter - 1))
+    #expect(nextMove(-(quarter - 1), true, true) == -2 * (quarter - 1))
+    #expect(nextMove(quarter, true, true) == quarter)
+    #expect(nextMove(-quarter, true, true) == -quarter)
+    #expect(nextMove(.min, true, true) == 0)
+    #expect(nextMove(6, true, false) == 6)
+    #expect(nextMove(-6, false, true) == -3)
+    #expect(nextMove(6, false, false) == 0)
+  }
+
+  @Test func aDrawOfExactlyHalfAtEvenOddsChanges() throws {
+    // A seed whose first draw is exactly 1/2: at the odds a climb starts with, a join's 1/2 of
+    // 1, it changes, as a draw under the join's share joins.
+    var climb = Climb()
+    climb.scored(1) { [Choice(value: 40, bound: 1_000), Choice(value: 3, bound: 9)] }
+    var random = Splittable(seed: 0x2fed_f1ef_ce1d_5545)
+    var half = Splittable(seed: 0x2fed_f1ef_ce1d_5545)
+    #expect(half.nextDouble() == 0.5)
+    #expect(Choices(climb.next(&random)).text == "40/1000 9/9")
+  }
 }

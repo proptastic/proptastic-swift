@@ -119,6 +119,27 @@ func choices(_ values: [UInt64], under bound: UInt64) -> [Choice] {
     #expect(package.events.only?.contains("targets") == false)
   }
 
+  /// What a run of 8 tries draws, scoring each by its value where `scoring`.
+  func drawn(scoring: Bool) async -> [String] {
+    let seen = Seen()
+    _ = await reported { reporting in
+      let property = forAll(integers(UInt64.self).atMost(1_000_000)).seed(0x5eed).tries(8)
+      await property.check(reporting: reporting) { number in
+        seen.add("\(number)")
+        if scoring { target(number) }
+      }
+    }
+    return seen.all
+  }
+
+  @Test func theFirstQuarterOfTheTriesAreRandom() async {
+    let random = await drawn(scoring: false)
+    let targeted = await drawn(scoring: true)
+    #expect(targeted.count == 8)
+    #expect(targeted.prefix(2) == random.prefix(2))
+    #expect(targeted[2] != random[2])
+  }
+
   @Test func aDecimalIsWrittenAsRustWritesIt() {
     #expect(JSON.decimal(5).text == "5.0")
     #expect(JSON.decimal(1e16).text == "1e16")

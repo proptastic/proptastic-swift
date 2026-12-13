@@ -42,7 +42,7 @@ struct Climb {
   /// Nil once the try's score is known.
   private var running: Running?
   /// The last change of one choice, while it helps.
-  private var moved: Moved?
+  var moved: Moved?
 
   /// The highest score so far, once a try has scored.
   var best: Double { good[0].score }
@@ -62,7 +62,7 @@ struct Climb {
   mutating func next(_ random: inout Splittable) -> [Choice] {
     settle(higher: false)  // one that said no score, such as a discarded one, didn't help
     let from = good[0].choices
-    if from.isEmpty { return from }
+    if from.isEmpty { return [] }
     if let further = further(from) {
       running = .again
       return further
@@ -94,10 +94,10 @@ struct Climb {
   private mutating func further(_ from: [Choice]) -> [Choice]? {
     guard let last = moved, last.at < from.count else { return nil }
     let choice = from[last.at]
-    let to = choice.value &+ UInt64(bitPattern: last.by)
-    // One that wrapped round moved the other way.
-    if (to > choice.value) == (last.by > 0), to <= choice.bound {
-      return with(from, at: last.at, to: to)
+    // Where it goes, unwrapped: past 0 or the choice's most, it's gone as far as it can.
+    let to = Int128(choice.value) + Int128(last.by)
+    if to >= 0, to <= Int128(choice.bound) {
+      return with(from, at: last.at, to: UInt64(to))
     }
     moved = nil
     return nil
@@ -125,12 +125,12 @@ struct Climb {
 
 /// How far a change of one choice moves next: twice as far while a change made again helps, as
 /// far again after a first change helped, half as far once one made again doesn't, and no further
-/// after a first that didn't. A move too big to double moves as far again.
-private func nextMove(_ by: Int64, _ higher: Bool, _ again: Bool) -> Int64 {
-  // As far as it moved, wrapping as Java's `Math.abs` does: the least long stays negative.
-  let size = by < 0 ? 0 &- by : by
+/// after a first that didn't.
+func nextMove(_ by: Int64, _ higher: Bool, _ again: Bool) -> Int64 {
   switch (higher, again) {
-  case (true, true) where size < .max / 2: return by &* 2
+  // A move too big to double, past a quarter of every bit; but the least long, which Java's
+  // `Math.abs` leaves negative, doubles to 0 and so ends.
+  case (true, true) where by == .min || by.magnitude < UInt64(Int64.max / 2): return by &* 2
   case (true, _): return by
   case (false, true): return by / 2
   case (false, false): return 0
