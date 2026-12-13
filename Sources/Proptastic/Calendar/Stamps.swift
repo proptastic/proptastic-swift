@@ -63,7 +63,7 @@ struct Stamps {
   /// The date-times from `low` to `high`, on `step`'s grid where there is one, a domain written
   /// as `said`; an unsaid bound as `Days` takes one. A low bound off the grid moves to its next
   /// point. Refused with none, or a step that doesn't divide a day.
-  init(said: String, low: DateTime?, high: DateTime?, step: Step?) throws(Refused) {
+  init(said: String, low: DateTime?, high: DateTime?, step: GridStep?) throws(Refused) {
     let grid = try step?.dividingADay(said)
     let low = grid.map { grid in onGrid(from: low, grid) } ?? low
     if let low, let high, low > high {

@@ -134,8 +134,7 @@ public struct Property<each Value> {
       if case .failed(let fault) = await run.attempt(trying, { try body(repeat each example) }) {
         let header = "\(run.name) failed on example \(index + 1) of \(examples.count)"
         let input = Input(values: drawn(repeat each example), names: names)
-        run.failed(
-          Failure(message: fault.message, header: header, input: input), example: index + 1)
+        run.failed(Failure(fault, header: header, input: input), example: index + 1)
         return false
       }
     }
