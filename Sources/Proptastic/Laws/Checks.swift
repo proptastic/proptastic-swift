@@ -198,10 +198,7 @@ extension Property where repeat each Value: Comparable {
     { one, other in
       var order = ComparisonResult.orderedSame
       for (this, that) in repeat (each one, each other) {
-        let placed =
-          this < that
-          ? ComparisonResult.orderedAscending : that < this ? .orderedDescending : .orderedSame
-        order = order == .orderedSame ? placed : order
+        order = order == .orderedSame ? placed(this, that) : order
       }
       return order
     }
@@ -222,4 +219,9 @@ func spanned<Value>(_ source: Source, _ draw: (Source) -> Value) -> Value {
   let span = source.open(.draw)
   defer { source.close(span) }
   return draw(source)
+}
+
+/// How `this` sorts against `that`, by `<`.
+func placed<Value: Comparable>(_ this: Value, _ that: Value) -> ComparisonResult {
+  this < that ? .orderedAscending : that < this ? .orderedDescending : .orderedSame
 }
