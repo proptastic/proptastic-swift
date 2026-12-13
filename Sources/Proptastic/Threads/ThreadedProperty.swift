@@ -1,5 +1,3 @@
-import Testing
-
 extension StatefulProperty where S: AnyObject & Sendable {
   /// Runs the steps on `count` threads at once, 1 to 8, sharing one state (decision 39): each try
   /// draws some steps to take first, on one thread, then each thread's, and runs them on every
@@ -32,11 +30,10 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
     steps = stateful.steps
     self.count = count
     let (steps, threads) = (stateful.steps, count)
-    property = Property<Threaded<S>>(refusal: nil) { source in
+    property = Property<Threaded<S>>(refusal: nil, at: stateful.property.origin) { source in
       source.draw(ThreadsDomain(steps: steps, count: threads), in: .draw)
     }
     property.names = [nil]
-    property.origin = stateful.property.origin
     property.shape = stateful.property.shape + ".threads(\(count))"
     property.tries = stateful.property.tries
     property.seed = stateful.property.seed
@@ -72,10 +69,10 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
   }
 
   /// Runs it now: the examples, then the random tries, each on every schedule. A failure is
-  /// recorded at this line with the steps shrunk and their interleaving. `check` is `async` (S6):
-  /// run it with `await` in an `async` test.
-  public func check(sourceLocation: SourceLocation = #_sourceLocation) async {
-    await check(reporting: .issues(at: sourceLocation), keeping: property.origin, launch: .current)
+  /// recorded at the line of `forAll(…)` with the steps shrunk and their interleaving. `check` is
+  /// `async` (S6): run it with `await` in an `async` test.
+  public func check() async {
+    await check(reporting: .issues(at: property.origin), keeping: property.origin, launch: .current)
   }
 
   /// `check`, its reports going through `reporting`, its files kept by `origin`, its settings read
