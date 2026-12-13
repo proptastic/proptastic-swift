@@ -21,6 +21,7 @@ just fmt           # format the code
 just lint          # swift-format and SwiftLint, without the tests
 just test --filter SeedTests  # one suite's tests
 just coverage      # the tests measured, held to the line-coverage floor (100%)
+just probes        # the coverage probes' tests, in a build with sanitizer coverage
 just pin-contract  # copy proptastic's contract at main (or a commit) and pin it
 ```
 

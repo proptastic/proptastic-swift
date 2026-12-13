@@ -3,7 +3,16 @@
 // Swift 6.2 is the oldest toolchain it builds with (Brian, 12 Dec 2026), and macOS 15 and iOS 18
 // the oldest systems, for `Int128` and the task executors steps on threads run on.
 import CompilerPluginSupport
+import Foundation
 import PackageDescription
+
+/// Whether this is the build with sanitizer coverage `just probes` makes, which has no macros:
+/// they run in the compiler, not under a test, and their plugin, an executable of its own, would
+/// call the probes' callbacks without linking them.
+let instrumented = ProcessInfo.processInfo.environment["PROPTASTIC_INSTRUMENTED"] != nil
+
+/// The targets of the macros, in every build but the instrumented one.
+let macros: Set<String> = ["ProptasticMacrosPlugin", "ProptasticMacros", "ProptasticMacrosTests"]
 
 let package = Package(
   name: "proptastic",
@@ -13,7 +22,7 @@ let package = Package(
     // The macros, `@Arbitrary`, in a product of their own: only a package that uses one builds
     // swift-syntax, so `Proptastic` itself builds without it (the Swift edition plan's Q9).
     .library(name: "ProptasticMacros", targets: ["ProptasticMacros"]),
-  ],
+  ].filter { product in !instrumented || !product.name.hasPrefix("ProptasticMacros") },
   dependencies: [
     // Pinned exactly, to the version Swift 6.2, the oldest toolchain, ships prebuilt.
     .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "602.0.0")
@@ -21,7 +30,14 @@ let package = Package(
   targets: [
     .target(
       name: "Proptastic",
+      dependencies: ["ProptasticProbes"],
       swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // The callbacks the compiler's sanitizer coverage calls, for the coverage-guided search: C,
+    // proptastic's only unsafe code, and never instrumented, as `-Xswiftc` doesn't reach it.
+    .target(
+      name: "ProptasticProbes",
+      cSettings: [.enableWarning("all"), .enableWarning("extra"), .treatAllWarnings(as: .error)]
     ),
     // What the macros expand to, run by the compiler.
     .macro(
@@ -54,6 +70,13 @@ let package = Package(
       dependencies: ["Proptastic"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
+    // The probes in a build with sanitizer coverage, as `just probes` builds it: its tests are
+    // there only then, checking its own code's counters and comparisons are told apart.
+    .testTarget(
+      name: "InstrumentedTests",
+      dependencies: ["Proptastic"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
     // The macros: what each expands to, and the types it's used on drawn.
     .testTarget(
       name: "ProptasticMacrosTests",
@@ -71,5 +94,5 @@ let package = Package(
       dependencies: ["Proptastic"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
-  ]
+  ].filter { target in !instrumented || !macros.contains(target.name) }
 )
