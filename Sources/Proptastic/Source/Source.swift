@@ -15,6 +15,14 @@ public final class Source {
 
   private var origin: Origin
   private var drawn: [Choice] = []
+  /// Each draw's span, kept only on a replay the shrinker asks for.
+  private var recorder: Recorder?
+  /// The draws that found an edge their domain's plain path also draws, and the plain choices.
+  private var plainly = Forms()
+  /// The draws whose plain path drew one of their domain's edges, and the edge's choices.
+  private var edgeForms = Forms()
+  /// Whether this draws only to check what other choices draw, so says no forms of its own.
+  private var checking = false
   /// Why a domain drawn from this source has no values, the first one said: what the property
   /// reports in place of running.
   private(set) var refusal: String?
@@ -34,8 +42,75 @@ public final class Source {
     Source(origin: .replay(choices.choices, next: 0))
   }
 
+  /// Choices read back from `choices`, as `replay` reads them, keeping each draw's span: what the
+  /// shrinker's candidates are drawn from, so it can work on whole elements.
+  static func spanned(_ choices: [Choice]) -> Source {
+    let source = Source(origin: .replay(choices, next: 0))
+    source.recorder = Recorder()
+    return source
+  }
+
   private init(origin: Origin) {
     self.origin = origin
+  }
+
+  /// How many choices have been drawn: where the next draw's first choice goes.
+  var mark: Int { drawn.count }
+
+  /// Opens a span labelled `label` at `from`, the next choice unless said, inside the span open
+  /// now: what `close` ends. A source that keeps no spans gives none, which closes as nothing.
+  func open(_ label: Label, from: Int? = nil) -> Int? {
+    recorder?.open(label, from: from ?? mark)
+  }
+
+  /// Ends `span`, which `open` gave, after the last choice drawn.
+  func close(_ span: Int?) {
+    if let span { recorder?.close(span, at: mark) }
+  }
+
+  /// A value of `domain` in a span labelled `label`, from `from`, the next choice unless said.
+  func draw<D: IntoDomain>(_ domain: D, in label: Label, from: Int? = nil) -> D.Value {
+    let span = open(label, from: from)
+    defer { close(span) }
+    return draw(domain)
+  }
+
+  /// Says that the edge drawn from `mark` on is what its domain's plain path draws from
+  /// `drawing`, which `checked` gave: so shrinking orders it by that value, and can go on from
+  /// there to a smaller one.
+  func plainly(from mark: Int, _ drawing: [Choice]?) {
+    if let drawing {
+      plainly.said(from: mark, to: self.mark, drawing)
+    }
+  }
+
+  /// Says that the value its domain's plain path drew from `mark` on is one of its edges, which
+  /// `drawing`, which `checked` gave, draws: so shrinking can go on among the edges.
+  func asEdge(from mark: Int, _ drawing: [Choice]?) {
+    if let drawing {
+      edgeForms.said(from: mark, to: self.mark, drawing)
+    }
+  }
+
+  /// The choices `domain` draws `value` from, each with its bound, if `from` draws it, as `same`
+  /// tells values apart: checked by drawing it, so choices that draw anything else, or none, say
+  /// nothing. Nil while this source is itself checking.
+  func checked<D: Domain>(
+    _ domain: D, draws value: D.Value, from: [UInt64]?, same: (D.Value, D.Value) -> Bool
+  ) -> [Choice]? {
+    guard let from, !checking else { return nil }
+    let choices = from.map { value in Choice(value: value, bound: .max) }
+    let check = Source(origin: .replay(choices, next: 0))
+    check.checking = true
+    return same(domain.draw(check), value) ? check.drawn : nil
+  }
+
+  /// The choices drawn so far, with their spans, and the other ways the draws said to draw the
+  /// same values.
+  var typed: Typed {
+    Typed(
+      choices: drawn, spans: recorder?.spans(end: mark) ?? Spans(),
+      plain: plainly.replaced(drawn), asEdges: edgeForms.replaced(drawn))
   }
 
   /// Discards this try, `by` saying what rejected it; the first said is kept.
