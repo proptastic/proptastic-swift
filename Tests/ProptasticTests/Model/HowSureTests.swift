@@ -5,7 +5,7 @@ import Testing
 @Suite struct HowSureTests {
   @Test(arguments: [
     (HowSure.bound(100), "3"), (HowSure.bound(30), "9.6"), (0.95, "95"), (0.03, "3"),
-    (0.0301, "3.1"), (0.995, "100"), (0.000_123_4, "0.013"), (1.0, "100"),
+    (0.0301, "3.1"), (0.995, "100"), (0.000_123_4, "0.013"), (1.0, "100"), (1e-12, "0.00000000011"),
   ])
   func aBoundIsRoundedUpToTwoFigures(share: Double, written: String) {
     #expect(HowSure.under(share) == written)

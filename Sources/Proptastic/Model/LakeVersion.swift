@@ -69,14 +69,20 @@ enum LakeVersion {
 
   /// `sha256:954f65bb`: each of `files`' path from `root` and its bytes, in path order.
   static func hash(_ root: URL, _ files: [URL]) -> String {
-    let named = files.map { file in (path: relative(file, to: root), file: file) }
+    let named = files.map { file in Source(path: relative(file, to: root), file: file) }
     var bytes: [UInt8] = []
-    for source in named.sorted(by: { one, other in one.path < other.path }) {
+    for source in named.sorted(using: KeyPathComparator(\.path)) {
       bytes += Array(source.path.utf8)
       if let data = try? Data(contentsOf: source.file) { bytes += data }
     }
     let digest = SHA256.digest(bytes).prefix(4)
     return "sha256:" + digest.map { byte in String(format: "%02x", byte) }.joined()
+  }
+
+  /// A source, by its path from the project.
+  private struct Source {
+    let path: String
+    let file: URL
   }
 
   /// Each source of the Lake project at `project`, outside `.lake`, in no order.

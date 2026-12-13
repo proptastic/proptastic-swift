@@ -23,6 +23,15 @@ private func doubling(_ name: String, in folder: URL, hello: String) throws -> U
   return file
 }
 
+/// An executable `sh` script in `folder` named `name`, its lines `body`.
+private func script(_ name: String, in folder: URL, _ body: String) throws -> URL {
+  let file = folder.appendingPathComponent(name)
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  try Data(("#!/bin/sh\n" + body + "\n").utf8).write(to: file)
+  try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+  return file
+}
+
 private let doublingHello = #"{"model":"Doubling","outcomes":[{"name":"even"},{"name":"odd"}]}"#
 
 /// A digit, one choice up to 9.
@@ -66,11 +75,21 @@ private final class Said: @unchecked Sendable {
   /// The public word, from a file in no package: what the property keeps goes to the temporary
   /// folder, and a pass records nothing.
   @Test func followsRunsTheModelOnEveryTry() async throws {
-    let script = try doubling("double.sh", in: scratch(), hello: doublingHello)
+    let folder = scratch()
+    let model = try doubling("double.sh", in: folder, hello: doublingHello)
+    let logged = folder.appendingPathComponent("lines")
+    let logging = try script(
+      "logged.sh", in: folder,
+      "tee \"\(logged.path)\" | sh \"\(model.path)\"; echo end >> \"\(logged.path)\"")
     let outside = "/proptastic-tests/outside-any-package/Tests.swift"
-    let doubling = command("sh", script.path)
     let digits = forAll(Digit(), filePath: outside).seed(0x5eed).tries(20)
-    await digits.follows(doubling) { digit in digit * 2 }
+    await digits.follows(command(logging.path)) { digit in digit * 2 }
+    let lines = (try String(contentsOf: logged, encoding: .utf8)).split(separator: "\n")
+    #expect(lines.count == 21)
+    #expect(lines.last == "end")
+    await withKnownIssue {
+      await digits.follows(command("./no-model")) { digit in digit * 2 }
+    }
   }
 
   @Test func aLeanModelIsTheProgramLakeBuiltVersionedByItsPackage() async throws {
@@ -114,8 +133,40 @@ private final class Said: @unchecked Sendable {
     #expect(process.receive() == #"{"outcome":"odd","answer":6}"#)
     try process.send("stop")
     #expect(process.receive() == nil)
-    process.close()
     #expect(throws: ModelFailure.self) { try process.send("[1]") }
+    process.close()
+  }
+
+  @Test func aModelThatKeepsRunningPastItsInputIsStopped() throws {
+    let folder = scratch()
+    let lingering = try script("lingering.sh", in: folder, "echo hello; cat > /dev/null; sleep 30")
+    let process = try ModelProcess(lingering, [], in: folder)
+    #expect(process.receive() == "hello")
+    process.close()
+    #expect(process.ended)
+  }
+
+  @Test func aModelThatCantRunOrSaysNothingSaysWhy() async throws {
+    let folder = scratch()
+    _ = try script("garbled.sh", in: folder, "echo hello")
+    let garbled = await followed(command("./garbled.sh"), in: folder) { digit in digit }
+    #expect(
+      garbled == [
+        "proptastic: the model's first line, naming the model and its outcomes, isn't a JSON "
+          + "object: hello"
+      ])
+    let unformatted = folder.appendingPathComponent("unformatted")
+    try Data([0, 1, 2, 3]).write(to: unformatted)
+    try FileManager.default.setAttributes(
+      [.posixPermissions: 0o755], ofItemAtPath: unformatted.path)
+    let unrun = await followed(command("./unformatted"), in: folder) { digit in digit }
+    #expect(unrun.count == 1)
+    #expect(
+      try #require(unrun.first).hasPrefix("proptastic: couldn't start the model ./unformatted ("))
+    let bin = folder.appendingPathComponent("models/lean/.lake/build/bin")
+    _ = try script("silent", in: bin, "exit 0")
+    let silent = await followed(lean("Silent"), in: folder) { digit in digit }
+    #expect(silent == ["proptastic: the model stopped without a word"])
   }
 
   @Test func aLineEndingInAReturnIsReadWithoutIt() throws {

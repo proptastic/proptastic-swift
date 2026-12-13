@@ -25,6 +25,7 @@ import Testing
     #expect(LakeVersion.fromLean("-- version\nversion := v!\"4\"") == "4")
     #expect(LakeVersion.fromLean("version := \"1\"") == nil)
     #expect(LakeVersion.fromLean("version = v!\"1\"") == nil)
+    #expect(LakeVersion.fromLean("version := xx\"1\"") == nil)
   }
 
   @Test func aLakeProjectWithoutAPackageVersionIsVersionedByItsSources() throws {

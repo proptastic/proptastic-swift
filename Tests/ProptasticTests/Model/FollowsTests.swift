@@ -111,6 +111,30 @@ private var years: Property<UInt64> { forAll(Digits()) }
     #expect(try #require(said.only).hasPrefix("proptastic: PROPTASTIC_TRIES is ten,"))
   }
 
+  @Test func anAnswerThatThrowsFailsTheTry() async throws {
+    struct Refusal: Error, CustomStringConvertible {
+      var description: String { "no answer" }
+    }
+    let (said, _) = await followed(years.seed(0x5eed)) { _ in throw Refusal() }
+    #expect(try #require(said.only).hasPrefix("no answer\n"))
+  }
+
+  @Test func aPassWritesTheModelAndItsOutcomesInItsEvent() async throws {
+    let package = try Package()
+    let issues = await reported { reporting in
+      await years.seed(0x5eed).tries(20).follows(
+        reporting: Reporting(say: reporting.say, tell: { _ in }), keeping: package.origin,
+        starting: startingLeapYear
+      ) { year in year % 4 == 0 }
+    }
+    #expect(issues.isEmpty)
+    let event = try package.event()
+    #expect(event["reason"] as? String == "property-passed")
+    #expect((event["model"] as? [String: Any])?["name"] as? String == "LeapYear")
+    #expect(
+      (event["outcomes"] as? [[String: Any]])?.map { $0["name"] as? String } == ["leap", "common"])
+  }
+
   @Test func aModelsErrorFailsTheTry() async throws {
     let broken = { (_: Settings) throws(ModelFailure) in
       try ModelSession(

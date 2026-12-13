@@ -31,6 +31,10 @@ final class ModelProcess: ModelLines {
     input = toModel.fileHandleForWriting
     output = fromModel.fileHandleForReading
     try process.run()
+    // The model's ends of the pipes are its own: held here too, its input would never be seen to
+    // close, nor its output to end.
+    try? toModel.fileHandleForReading.close()
+    try? fromModel.fileHandleForWriting.close()
   }
 
   func send(_ line: String) throws(ModelFailure) {
@@ -58,6 +62,9 @@ final class ModelProcess: ModelLines {
     let trimmed = line.last == UInt8(ascii: "\r") ? line.dropLast() : line
     return String(bytes: trimmed, encoding: .utf8) ?? ""
   }
+
+  /// Whether the model's process has ended.
+  var ended: Bool { !process.isRunning }
 
   /// Ends the model's input, so a model reading its lines to the end stops, then stops it.
   func close() {
