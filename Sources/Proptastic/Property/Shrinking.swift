@@ -22,7 +22,8 @@ struct Trial {
 
 extension Property {
   /// Reports `caught`, once replayed and, where the run shrinks, shrunk: after how many tries and
-  /// from which seed, or that it failed once and then passed.
+  /// from which seed, or that it failed once and then passed; and, where it shrank, the draws that
+  /// fail whatever their value.
   func failed(_ caught: Caught, _ run: Run, _ body: @escaping (repeat each Value) throws -> Void)
     async
   {
@@ -32,9 +33,14 @@ extension Property {
       found.flaky
       ? "\(run.name) failed on try \(grouped(found.tries)), then passed when that input ran again"
       : "\(run.name) failed after \(counted(found.tries, "try", "tries"))"
-    let failure = Failure(
+    var failure = Failure(
       message: shrunk.fault.message, header: "\(header) (seed \(found.seed))",
       input: input(shrunk.values, noting: found.choices), shrunk: found.shrunk, flaky: found.flaky)
+    if found.shrunk {
+      let explained = Explained(choices: found.choices, seed: found.seed, fault: shrunk.fault)
+      failure.failsForAny = await failsForAny(
+        explained, redraws: run.settings.redraws, run, body)
+    }
     run.failed(failure, found: found)
   }
 

@@ -13,8 +13,8 @@ public func forAll<each D: IntoDomain>(
   repeat refusals.append(refusal(of: each domain))
   repeat shapes.append(String(reflecting: type(of: each domain)))
   repeat names.append(name(of: each domain))
-  var property = Property(refusal: refusals.lazy.compactMap { $0 }.first) { source in
-    (repeat source.draw(each domain, in: .draw))
+  var property = Property(refusal: refusals.lazy.compactMap { $0 }.first) { apart in
+    (repeat apart.next().draw(each domain, in: .draw))
   }
   property.names = names
   property.origin = Origin(fileID: fileID, filePath: filePath, line: line)
@@ -28,7 +28,9 @@ public func forAll<each D: IntoDomain>(
 public func forAll<D: IntoDomain>(
   _ domain: D, fileID: String = #fileID, filePath: String = #filePath, line: Int = #line
 ) -> Property<D.Value> {
-  var property = Property(refusal: refusal(of: domain)) { source in source.draw(domain, in: .draw) }
+  var property = Property(refusal: refusal(of: domain)) { apart in
+    apart.next().draw(domain, in: .draw)
+  }
   property.names = [name(of: domain)]
   property.origin = Origin(fileID: fileID, filePath: filePath, line: line)
   property.shape = String(reflecting: D.self)
@@ -39,7 +41,8 @@ public func forAll<D: IntoDomain>(
 /// returns a new property, so a chain reads top to bottom: what's drawn, what's pinned, what's
 /// checked.
 public struct Property<each Value> {
-  let draw: (Source) -> (repeat each Value)
+  /// Its draws, each from the source `Apart` gives it.
+  let drawing: (Apart) -> (repeat each Value)
   /// Why a domain it draws from has no values, where the domain could say before drawing.
   let refusal: String?
   var tries: Int?
@@ -53,9 +56,14 @@ public struct Property<each Value> {
   /// which marks the corpus's entries stale.
   var shape = ""
 
-  init(refusal: String?, drawing draw: @escaping (Source) -> (repeat each Value)) {
+  init(refusal: String?, drawing: @escaping (Apart) -> (repeat each Value)) {
     self.refusal = refusal
-    self.draw = draw
+    self.drawing = drawing
+  }
+
+  /// Its draws, every one from `source`, as a try draws them.
+  func draw(_ source: Source) -> (repeat each Value) {
+    drawing(Apart([source]))
   }
 
   /// How many random tries to make: 100 unless said. `PROPTASTIC_TRIES` wins over it.

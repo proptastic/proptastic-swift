@@ -13,6 +13,7 @@ public enum Setting: String, CaseIterable, Sendable {
   case commands = "COMMANDS"
   case agent = "AGENT"
   case mutant = "MUTANT"
+  case redraws = "REDRAWS"
 
   /// The variable that sets it: `PROPTASTIC_SEED`.
   public var variable: String { "PROPTASTIC_" + rawValue }
@@ -50,6 +51,9 @@ public struct Settings: Equatable, Sendable {
   var agent = false
   /// `PROPTASTIC_MUTANT`: the mutant this run tests, when mutastic runs it.
   var mutant: String?
+  /// `PROPTASTIC_REDRAWS`: how many times each value of a shrunk counterexample is drawn afresh
+  /// to tell which mattered, 20 unless said; 0 for none (decisions 60 and 89).
+  var redraws = redrawsByDefault
 
   /// Settings as given: none set, unless named.
   public init(seed: Seed? = nil, tries: Int? = nil, shrink: Bool = true) {
@@ -85,6 +89,18 @@ public struct Settings: Equatable, Sendable {
     commands = given(.commands)
     agent = given(.agent).map { ["1", "true", "on"].contains($0.lowercased()) } ?? false
     mutant = given(.mutant)
+    redraws = try Self.redraws(given(.redraws))
+  }
+
+  /// `PROPTASTIC_REDRAWS`' count, 20 when it's not said; anything but a whole number is refused.
+  private static func redraws(_ said: String?) throws(SettingError) -> Int {
+    guard let said else { return redrawsByDefault }
+    guard said.allSatisfy({ ("0"..."9").contains($0) }), let count = UInt32(said) else {
+      throw SettingError(
+        "proptastic: \(Setting.redraws.variable) is \(said), and takes a whole number: how many "
+          + "times each value is drawn afresh, or 0 for none")
+    }
+    return Int(count)
   }
 
   /// `PROPTASTIC_COLOR`'s choice, `auto` when it's not said; any other word is refused.
@@ -104,6 +120,10 @@ public struct Settings: Equatable, Sendable {
     return said?.isEmpty == false ? said : nil
   }
 }
+
+/// How many times each value of a shrunk counterexample is drawn afresh unless
+/// `PROPTASTIC_REDRAWS` says (decision 89).
+let redrawsByDefault = 20
 
 /// A setting the environment gave that proptastic can't read, with the message to show.
 public struct SettingError: Error, Equatable, CustomStringConvertible {

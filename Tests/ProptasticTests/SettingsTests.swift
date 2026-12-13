@@ -74,7 +74,27 @@ import Testing
         "PROPTASTIC_SEED", "PROPTASTIC_TRIES", "PROPTASTIC_SHRINK", "PROPTASTIC_DIR",
         "PROPTASTIC_EVENTS", "PROPTASTIC_REPLAY", "PROPTASTIC_CORPUS", "PROPTASTIC_CORPUS_RECORD",
         "PROPTASTIC_COLOR", "PROPTASTIC_COMMANDS", "PROPTASTIC_AGENT", "PROPTASTIC_MUTANT",
+        "PROPTASTIC_REDRAWS",
       ])
+  }
+
+  @Test func redrawsAreTwentyUnlessSaidAndZeroTurnsThemOff() throws {
+    #expect(try Settings(environment: [:]).redraws == 20)
+    #expect(Settings().redraws == 20)
+    #expect(try Settings(environment: ["PROPTASTIC_REDRAWS": " 0 "]).redraws == 0)
+    #expect(
+      try Settings(environment: ["PROPTASTIC_REDRAWS": "4294967295"]).redraws == 4_294_967_295)
+  }
+
+  @Test(arguments: ["-1", "+5", "ten", "4294967296"])
+  func redrawsThatArentAWholeNumberAreRefused(said: String) {
+    #expect(
+      throws: SettingError(
+        "proptastic: PROPTASTIC_REDRAWS is \(said), and takes a whole number: how many times each "
+          + "value is drawn afresh, or 0 for none")
+    ) {
+      try Settings(environment: ["PROPTASTIC_REDRAWS": said])
+    }
   }
 
   @Test func theColourIsOneOfThreeAutoUnlessSaid() throws {
