@@ -15,17 +15,17 @@ let longestValue = 1_000
 /// sequence, so a domain that filters most of what it draws isn't small.
 func every(_ draw: (Source) -> Void, most: Int) -> [Choices]? {
   var found: [[Choice]] = []
-  var prefix: [Choice] = []
-  while true {
-    let source = Source.replay(prefix)
+  var prefix: [Choice]? = []
+  while let next = prefix {
+    let source = Source.replay(next)
     draw(source)
     let drawn = source.drawn
     guard drawn.count <= longestValue else { return nil }
     found.append(drawn)
-    guard let next = sequence(after: drawn) else { return found.map(Choices.init) }
-    guard found.count < most else { return nil }
-    prefix = next
+    prefix = sequence(after: drawn)
+    guard prefix == nil || found.count < most else { return nil }
   }
+  return found.map(Choices.init)
 }
 
 /// The sequence after `drawn`: its last choice below its bound raised by 1, those after it
