@@ -5,7 +5,8 @@ import Testing
 /// the one test that failed again, from the seed it failed on, as it's typed.
 ///
 /// Under SwiftPM, `swift test --filter '<Module>.<Suite>/<test>\('`: Swift Testing matches the
-/// filter, a regex, against the test's whole id, so it's anchored at the name's `(`. Under
+/// filter, a regex, against the test's whole id, so it's anchored at the name's `(`; an XCTest
+/// method's, `swift test --filter '<Module>.<Class>/<method>$'`, anchored at its end. Under
 /// `xcodebuild`, `xcodebuild test … -only-testing:'<Target>/<Suite>/<test>()'`, the scheme and
 /// destination left for the reader, as the test can't know them, and each setting written
 /// `TEST_RUNNER_PROPTASTIC_…`, as only those reach a test there (S12). Each comes after the
@@ -33,17 +34,21 @@ enum Rerun {
 
   /// The host `launch` says runs the test: the CLI when `commands`, `PROPTASTIC_COMMANDS`, says
   /// `proptastic`; SwiftPM, which hands Swift Testing `--testing-library`; `xcodebuild`, which
-  /// hands XCTest its configuration's file; else none.
+  /// hands XCTest its configuration's file; SwiftPM again for XCTest, run as the package's
+  /// `….xctest` on Linux and by Apple's `xctest` tool on a Mac; else none.
   static func host(of launch: Launch, commands: String?) -> Host? {
     if commands == "proptastic" { return .cli }
     if launch.arguments.contains("--testing-library") { return .swiftPM }
     if launch.environment["XCTestConfigurationFilePath"] != nil { return .xcodebuild }
-    return nil
+    let runner = launch.arguments.first?.split(separator: "/").last ?? ""
+    return runner == "xctest" || runner.hasSuffix(".xctest") ? .swiftPM : nil
   }
 
   /// The line that runs `test` again from `seed`, as `launch` and `commands` say the host; none
   /// where the host can't be told.
-  static func line(_ test: Test.ID, seed: Seed, launch: Launch, commands: String?) -> String? {
+  static func line(_ test: Tested.Identity, seed: Seed, launch: Launch, commands: String?)
+    -> String?
+  {
     guard let host = host(of: launch, commands: commands) else { return nil }
     let shaped = shaping.compactMap { $0.said(in: launch.environment) }
     switch host {
@@ -63,9 +68,10 @@ enum Rerun {
     }
   }
 
-  /// `test`'s id as a regex Swift Testing's `--filter` matches it by alone, `Module.Suite/sort\(`:
-  /// its name up to the `(`, any character a regex reads as syntax escaped, anchored at the `(`.
-  static func filter(_ test: Test.ID) -> String {
+  /// `test`'s id as a regex `--filter` matches it by alone, any character a regex reads as syntax
+  /// escaped: for Swift Testing, `Module.Suite/sort\(`, its name up to the `(`, anchored at the
+  /// `(`; for an XCTest method, `Module.Class/testSort$`, anchored at its end.
+  static func filter(_ test: Tested.Identity) -> String {
     let names =
       test.nameComponents.dropLast()
       + test.nameComponents.suffix(1).map { name in
@@ -74,7 +80,7 @@ enum Rerun {
     let id = test.moduleName + "." + names.joined(separator: "/")
     return id.map { character in
       "\\^$|?*+()[]{}".contains(character) ? "\\\(character)" : String(character)
-    }.joined() + "\\("
+    }.joined() + (test.isMethod ? "$" : "\\(")
   }
 
   /// `value` as the shell reads it: as typed when it's only ASCII letters, digits and `._+-`, else
