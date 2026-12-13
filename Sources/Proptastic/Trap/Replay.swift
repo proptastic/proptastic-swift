@@ -66,6 +66,7 @@ extension Property {
     _ path: String, at origin: Origin?, _ run: Run,
     _ body: @escaping (repeat each Value) throws -> Void
   ) async {
+    leaveNoCoreDump()
     let text = (try? Store.read(URL(fileURLWithPath: path))) ?? nil
     guard let origin, let running = text.flatMap(Running.init(parsing:)),
       running.at == origin.at

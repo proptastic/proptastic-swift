@@ -332,6 +332,17 @@ func trappingFrom5() -> Children {
     #expect(try await ranAsChild(property, Running(at: at, trying: .example(2))) == ["4"])
   }
 
+  @Test func aChildLeavesNoCoreDump() async throws {
+    _ = try await ranAsChild(forAll(Digits()), nil)
+    var limit = rlimit()
+    #if canImport(Glibc)
+      getrlimit(Int32(RLIMIT_CORE.rawValue), &limit)
+    #else
+      getrlimit(RLIMIT_CORE, &limit)
+    #endif
+    #expect(limit.rlim_cur == 0)
+  }
+
   @Test(arguments: [
     Running(at: "SumTests/SumTests.swift:13", trying: .example(1)),
     Running(at: "SumTests/SumTests.swift:12", trying: .example(3)),
