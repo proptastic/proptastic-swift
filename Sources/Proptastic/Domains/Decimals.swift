@@ -22,9 +22,9 @@ struct Scaled: Equatable, CustomStringConvertible {
 
   /// As a `Decimal`, which keeps its value but not its places: `1.00` is `1`.
   var decimal: Decimal {
+    // The significand's sign is the value's: a `Decimal`'s sign and its significand's combine.
     Decimal(
-      sign: unscaled < 0 ? .minus : .plus, exponent: -scale,
-      significand: Decimal(UInt64(unscaled.magnitude)))
+      sign: .plus, exponent: -scale, significand: Decimal(Int64(truncatingIfNeeded: unscaled)))
   }
 
   /// As Java's `BigDecimal` writes it, its places kept: `0.00`, `-1.25`.
@@ -48,10 +48,8 @@ struct End {
     let digits = Int128(value.significand.description) ?? .max
     let mantissa = value.sign == .minus ? -digits : digits
     let more = scale + value.exponent
-    let (whole, exact) =
-      more >= 0
-      ? (saturated(mantissa, times: power(more)), true)
-      : rounded(mantissa, power(-more) ?? .max, up: lower)
+    let digitsAt = saturated(mantissa, times: power(max(more, 0)))
+    let (whole, exact) = rounded(digitsAt, power(max(-more, 0)) ?? .max, up: lower)
     guard exact && !inclusive else { return whole }
     return lower ? whole &+ 1 : whole &- 1
   }
@@ -70,16 +68,15 @@ func power(_ exponent: Int) -> Int128? {
 
 /// `value` times `factor`, held at 128 bits' ends past them; a factor past 128 bits is past them.
 private func saturated(_ value: Int128, times factor: Int128?) -> Int128 {
-  guard value != 0 else { return 0 }
-  guard let factor else { return value < 0 ? .min : .max }
-  let (product, overflow) = value.multipliedReportingOverflow(by: factor)
-  return overflow ? (value < 0 ? .min : .max) : product
+  let (product, overflow) = value.multipliedReportingOverflow(by: factor ?? .max)
+  // The end on value's side: all ones shifted down from its sign flip the largest to the least.
+  return overflow ? .max ^ (value >> 127) : product
 }
 
 /// `value` over `divisor`, rounded down, or up where `up`, and whether it divides exactly.
 private func rounded(_ value: Int128, _ divisor: Int128, up: Bool) -> (Int128, Bool) {
   let floor = floorDivision(value, divisor)
-  let exact = floor * divisor == value
+  let exact = value.isMultiple(of: divisor)
   return (up && !exact ? floor + 1 : floor, exact)
 }
 

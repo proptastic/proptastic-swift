@@ -154,7 +154,7 @@ private let max = UInt64.max
     #expect(end("-1e-60", true).scaled(2, lower: false) == -1)
     #expect(end("-1e-60", true).scaled(2, lower: true) == 0)
     #expect(end("1e30", true).scaled(10, lower: true) == .max)
-    #expect(end("-1e30", true).scaled(10, lower: false) == .min)
+    #expect(end("-1e30", true).scaled(10, lower: false) == -.max)
     #expect(end("1e2", true).scaled(40, lower: true) == .max)
     #expect(end("123e30", true).scaled(8, lower: true) == .max)
     #expect(end("-123e30", true).scaled(8, lower: true) == .min)
@@ -167,5 +167,22 @@ private let max = UInt64.max
     #expect(Scaled(unscaled: 0, scale: 0).description == "0")
     #expect(Scaled(unscaled: 1200, scale: 0).description == "1200")
     #expect(power(38) == 100_000_000_000_000_000_000_000_000_000_000_000_000 && power(39) == nil)
+  }
+
+  @Test func aValueIsHeldWithinItsBoundsEachEndAsItsWordSays() throws {
+    let closed = decimals().atLeast(1).atMost(2).places(2).shape
+    let open = decimals().greaterThan(1).lessThan(2).places(2).shape
+    for (unscaled, inClosed, inOpen) in [
+      (100, true, false), (150, true, true), (200, true, false), (99, false, false),
+      (201, false, false),
+    ] {
+      let value = Scaled(unscaled: Int128(unscaled), scale: 2)
+      #expect(closed.held(value) == inClosed && open.held(value) == inOpen, "\(value)")
+    }
+    #expect(!closed.held(Scaled(unscaled: 1_000, scale: 3)))
+    #expect(try drawn(decimals().atLeast(1).atMost(1).places(0), "") == "1")
+    #expect(End(value: decimal("1.25"), inclusive: false).scaled(1, lower: true) == 13)
+    #expect(End(value: decimal("1.25"), inclusive: false).scaled(1, lower: false) == 12)
+    #expect(Scaled(unscaled: -5, scale: 1).decimal == decimal("-0.5"))
   }
 }
