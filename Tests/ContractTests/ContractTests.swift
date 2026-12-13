@@ -58,4 +58,75 @@ import Testing
       #expect(choices.description == (example["writes"] as? String ?? text), "\(text)")
     }
   }
+
+  /// The contract's golden entries under `path`, a key at each step.
+  func golden(_ path: String...) throws -> [[String: String]] {
+    var at: Any = contract
+    for key in path {
+      at = try #require((at as? [String: Any])?[key])
+    }
+    let golden = try #require(at as? [[String: String]])
+    #expect(!golden.isEmpty)
+    return golden
+  }
+
+  /// Every golden counterexample id is the one the store saves for its property and choices
+  /// (decision 52; the `goldenIds` binding, E23).
+  @Test func everyGoldenIDIsTheStoresID() throws {
+    for golden in try golden("counterexamples", "ids", "golden") {
+      let property = try #require(golden["property"])
+      let choices = try Choices(parsing: try #require(golden["choices"]))
+      let store = Counterexamples(dir: FileManager.default.temporaryDirectory, property: property)
+      #expect(Names.counterexampleID(of: property, choices.text) == golden["id"], "\(property)")
+      #expect(store.id(of: choices) == golden["id"], "\(property)")
+    }
+  }
+
+  /// Every golden name is the one the stores give each file and folder named after a property
+  /// (decision 90).
+  @Test func everyGoldenNameIsTheStoresName() throws {
+    let dir = URL(fileURLWithPath: "/build/proptastic")
+    let root = URL(fileURLWithPath: "/package/.proptastic/corpus")
+    for golden in try golden("names", "golden") {
+      let property = try #require(golden["property"])
+      let name = try #require(golden["name"])
+      #expect(Names.name(property) == name, "\(property)")
+      let counterexample = Counterexample.file(in: dir, of: property)
+      #expect(counterexample.path == "/build/proptastic/counterexamples/\(name).txt")
+      #expect(Event.file(in: dir, of: property).path == "/build/proptastic/events/\(name).json")
+      let corpus = Corpus(root: root, key: property, shape: "")
+      #expect(corpus.folder.path == "/package/.proptastic/corpus/\(name)")
+    }
+  }
+
+  /// Every golden corpus entry's name is the one the corpus gives its choices.
+  @Test func everyGoldenCorpusNameIsTheCorpussName() throws {
+    for golden in try golden("counterexamples", "corpusNames", "golden") {
+      let choices = try Choices(parsing: try #require(golden["choices"]))
+      #expect(Names.entry(choices) == golden["name"], "\(choices.text)")
+    }
+  }
+
+  /// The `.proptastic/.gitignore` is the `gitignore` store's text, byte for byte.
+  @Test func theGitignoreIsTheStoresText() throws {
+    let stores = try #require(contract["stores"] as? [[String: Any]])
+    let gitignore = try #require(stores.first { $0["store"] as? String == "gitignore" })
+    #expect(Folder.gitignore == gitignore["text"] as? String)
+  }
+
+  /// The files are where the contract's stores say, under the names it gives them.
+  @Test func theFilesAreWhereTheStoresSay() throws {
+    let stores = try #require(contract["stores"] as? [[String: Any]])
+    let path = { (store: String) in
+      stores.first { $0["store"] as? String == store }?["path"] as? String ?? ""
+    }
+    #expect(path("manifest").hasPrefix(Manifest.file + " in the build directory"))
+    #expect(path("events").hasPrefix(Event.folder + "/<name>.json in the build directory"))
+    #expect(path("counterexamples").hasPrefix(Counterexample.folder + "/<name>.txt"))
+    #expect(path("corpus").hasPrefix(Folder.name + "/corpus/<name>/"))
+    let manifest = try #require(contract["manifest"] as? [String: Any])
+    #expect(manifest["schema"] as? String == Manifest.schema)
+    let schemas = try #require(contract["schemas"] as? [String: [String: Any]])
+    #expect(schemas["events"]?["id"] as? String == Event.schema)
+  }
 }
