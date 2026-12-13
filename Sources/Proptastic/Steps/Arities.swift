@@ -17,7 +17,7 @@ extension Steps {
   /// `.step("pay", cents()) { purse, cents in … }`. A step that records an issue fails, `step 3
   /// failed: pay(1)`; one that throws, `step 3 threw: pay(1)`; one that rejects its argument with
   /// `try assume(…)` before it changes anything is skipped.
-  public func step<A: IntoDomain>(
+  public func step<A: Argument>(
     _ name: String, _ first: A, take: @escaping (inout S, A.Value) throws -> Void
   ) -> Self {
     adding(name, first, take: take)
@@ -25,7 +25,7 @@ extension Steps {
 
   /// A step of two arguments, as the step of one: `.step("deposit", people(), amounts()) {
   /// accounts, person, amount in … }`.
-  public func step<A: IntoDomain, B: IntoDomain>(
+  public func step<A: Argument, B: Argument>(
     _ name: String, _ first: A, _ second: B,
     take: @escaping (inout S, A.Value, B.Value) throws -> Void
   ) -> Self {
@@ -35,7 +35,7 @@ extension Steps {
   // One domain per argument, each its own type: the typed arities' exception (AGENTS.md, 16).
   /// A step of three arguments, as the step of one.
   public func step<  // swiftlint:disable:this function_parameter_count
-    A: IntoDomain, B: IntoDomain, C: IntoDomain
+    A: Argument, B: Argument, C: Argument
   >(
     _ name: String, _ first: A, _ second: B, _ third: C,
     take: @escaping (inout S, A.Value, B.Value, C.Value) throws -> Void
@@ -46,7 +46,7 @@ extension Steps {
   // One domain per argument, each its own type: the typed arities' exception (AGENTS.md, 16).
   /// A step of four arguments, as the step of one.
   public func step<  // swiftlint:disable:this function_parameter_count
-    A: IntoDomain, B: IntoDomain, C: IntoDomain, D: IntoDomain
+    A: Argument, B: Argument, C: Argument, D: Argument
   >(
     _ name: String, _ first: A, _ second: B, _ third: C, _ fourth: D,
     take: @escaping (inout S, A.Value, B.Value, C.Value, D.Value) throws -> Void
@@ -57,7 +57,7 @@ extension Steps {
   // One domain per argument, each its own type: the typed arities' exception (AGENTS.md, 16).
   /// A step of five arguments, as the step of one.
   public func step<  // swiftlint:disable:this function_parameter_count
-    A: IntoDomain, B: IntoDomain, C: IntoDomain, D: IntoDomain, E: IntoDomain
+    A: Argument, B: Argument, C: Argument, D: Argument, E: Argument
   >(
     _ name: String, _ first: A, _ second: B, _ third: C, _ fourth: D, _ fifth: E,
     take: @escaping (inout S, A.Value, B.Value, C.Value, D.Value, E.Value) throws -> Void
@@ -68,7 +68,7 @@ extension Steps {
   // One domain per argument, each its own type: the typed arities' exception (AGENTS.md, 16).
   /// A step of six arguments, as the step of one.
   public func step<  // swiftlint:disable:this function_parameter_count
-    A: IntoDomain, B: IntoDomain, C: IntoDomain, D: IntoDomain, E: IntoDomain, F: IntoDomain
+    A: Argument, B: Argument, C: Argument, D: Argument, E: Argument, F: Argument
   >(
     _ name: String, _ first: A, _ second: B, _ third: C, _ fourth: D, _ fifth: E, _ sixth: F,
     take: @escaping (inout S, A.Value, B.Value, C.Value, D.Value, E.Value, F.Value) throws -> Void

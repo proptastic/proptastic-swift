@@ -32,24 +32,32 @@ public struct Steps<S> {
   /// Why the steps can't run, the first mistake said: reported when the property runs.
   var refusal: String?
 
-  /// The step named `name`, its arguments drawn from `arguments`, a domain each, and taken by
+  /// The step named `name`, its arguments drawn from `arguments`, an `Argument` each, and taken by
   /// `take`: what each of `.step`'s arities adds, as Swift infers a closure's `inout` state only
   /// where the arguments' types are spelled out one by one.
-  func adding<each D: IntoDomain>(
-    _ name: String, _ arguments: repeat each D,
-    take: @escaping (inout S, repeat (each D).Value) throws -> Void
+  func adding<each A: Argument>(
+    _ name: String, _ arguments: repeat each A,
+    take: @escaping (inout S, repeat (each A).Value) throws -> Void
   ) -> Self {
     var steps = self
     if kinds.contains(where: { kind in kind.name == name }) {
       steps.refuse(
         "there's a step called \(Escaping.quoted(name)) already: a pin names a step by its name")
     }
-    steps.kinds.append(Kind(name, index: kinds.count, repeat each arguments, take: take))
+    let kind = Kind(name, index: kinds.count, repeat each arguments, take: take)
+    if let refusal = kind.refusal { steps.refuse(refusal) }
+    steps.kinds.append(kind)
     return steps
   }
 
+  /// Whether a step draws from what the run has done, handles or the state, so a try's steps are
+  /// drawn as the run takes them (decisions 105, 106 and 167).
+  var asItGoes: Bool { kinds.contains { kind in kind.asItGoes } }
+
   /// The step before this is taken only when `holds` says the state allows it; otherwise the run
-  /// skips it, its arguments still drawn, and goes on.
+  /// skips it, its arguments still drawn, and goes on. Where the steps draw as the run goes, as
+  /// they do when one draws handles or from the state, it's checked once the step is picked, and a
+  /// step it skips draws no arguments, so an argument's domain can rely on it.
   public func when(_ holds: @escaping (S) -> Bool) -> Self {
     var steps = self
     guard !kinds.isEmpty else {
@@ -86,39 +94,77 @@ struct Invariant<S> {
 }
 
 /// A step as `.step` gave it: its name, how it draws its arguments and how a pin gives them, the
-/// types it takes, and its precondition.
+/// types it takes, its precondition, and whether it draws from what the run has done.
 struct Kind<S> {
   let name: String
-  let draw: (Source) -> DrawnStep<S>
+  let draw: (Source, StepDrawing<S>?) -> DrawnStep<S>
   let pinned: ([Any]) -> DrawnStep<S>?
   /// The types of its arguments, as a pin that gives others is told: `(String, Int64)`.
   let takes: String
+  let asItGoes: Bool
+  /// Why it can't be taken: a mistake in an argument, the first said.
+  let refusal: String?
   var when: ((S) -> Bool)?
 
   /// The step at `index`, named `name`, that draws its arguments from `arguments`, each in a span
-  /// of its own, and takes them as `take` does.
-  init<each D: IntoDomain>(
-    _ name: String, index: Int, _ arguments: repeat each D,
-    take: @escaping (inout S, repeat (each D).Value) throws -> Void
+  /// of its own, and takes them as `take` does, each handle among them its value.
+  init<each A: Argument>(
+    _ name: String, index: Int, _ arguments: repeat each A,
+    take: @escaping (inout S, repeat (each A).Value) throws -> Void
   ) {
-    let made = { (values: (repeat (each D).Value)) in
-      var parts: [Any] = []
-      repeat parts.append(each values)
-      return DrawnStep<S>(kind: index, said: said(name, parts)) { state in
-        try take(&state, repeat each values)
+    let drawers = (repeat (each arguments).drawer(on: S.self))
+    let made = { (drawn: [Any]) in
+      DrawnStep<S>(kind: index, said: said(name, drawn)) { state in
+        let cursor = Cursor(drawn)
+        try take(&state, repeat try cursor.next(each drawers))
       }
     }
-    var types: [String] = []
-    repeat types.append(String(describing: (each D).Value.self))
+    var parts: [Parts] = []
+    repeat parts.append(Parts(each drawers))
     self.name = name
-    takes = "(" + types.joined(separator: ", ") + ")"
-    draw = { source in made((repeat source.draw(each arguments, in: .argument))) }
-    pinned = { given in values(given, repeat (each D).Value.self).map(made) }
+    // Closures, not key paths: a key path into a type nested in this generic one doesn't demangle
+    // at run time (Swift 6.2).
+    takes = "(" + parts.map { part in part.takes }.joined(separator: ", ") + ")"
+    asItGoes = parts.contains { part in part.asItGoes }
+    refusal = parts.lazy.compactMap { part in part.refusal }.first
+    draw = { source, drawing in made(parts.map { part in part.draw(source, drawing) }) }
+    pinned = { given in
+      guard given.count == parts.count,
+        zip(parts, given).allSatisfy({ part, argument in part.gives(argument) })
+      else {
+        return nil
+      }
+      return made(given)
+    }
   }
 
   /// Whether the step's precondition holds of `state`, as it does with none.
   func allows(_ state: S) -> Bool {
     when?(state) ?? true
+  }
+
+  /// What a step's arguments' drawers say of each one, whatever its type.
+  private struct Parts {
+    let takes: String
+    let asItGoes: Bool
+    let refusal: String?
+    let gives: (Any) -> Bool
+    let drawing: (Source, StepDrawing<S>?) -> Any
+
+    init<Value>(_ drawer: ArgumentDrawer<S, Value>) {
+      takes = drawer.takes
+      asItGoes = drawer.asItGoes
+      refusal = drawer.refusal
+      gives = drawer.gives
+      drawing = drawer.draw
+    }
+
+    /// One draw, in a span of its own.
+    func draw(_ source: Source, _ drawing: StepDrawing<S>?) -> Any {
+      let span = source.open(.argument)
+      defer { source.close(span) }
+      return self.drawing(source, drawing)
+    }
   }
 }
 
@@ -132,36 +178,17 @@ func said(_ name: String, _ arguments: [Any]) -> Said {
     shown: .items(open: name + "(", items: arguments.map(shown), close: ")"), source: source)
 }
 
-/// `given`, a pin's arguments, as values of `types`, one each; nil when there are more or fewer,
-/// or one is of another type.
-func values<each V>(_ given: [Any], _ types: repeat (each V).Type) -> (repeat each V)? {
-  let cursor = Cursor(given)
-  do {
-    let values = try (repeat cursor.next(each types))
-    return cursor.done ? values : nil
-  } catch {
-    return nil
-  }
-}
-
-/// A pin's arguments, read one at a time as the types a step takes.
+/// A step's drawn arguments, each taken in turn as the value its drawer resolves.
 private final class Cursor {
   private var rest: ArraySlice<Any>
 
-  init(_ given: [Any]) {
-    rest = ArraySlice(given)
+  init(_ drawn: [Any]) {
+    rest = ArraySlice(drawn)
   }
 
-  /// Whether every argument was read.
-  var done: Bool { rest.isEmpty }
-
-  /// The next argument, as a `T`; it throws when there's none, or it's of another type.
-  func next<T>(_: T.Type) throws -> T {
-    guard let first = rest.first, let value = first as? T else { throw Mismatched() }
-    rest = rest.dropFirst()
-    return value
+  /// The next argument, as `drawer` resolves it: it throws `NotLive` for a handle that isn't.
+  func next<S, Value>(_ drawer: ArgumentDrawer<S, Value>) throws -> Value {
+    defer { rest = rest.dropFirst() }
+    return try drawer.resolve(rest.first as Any)
   }
 }
-
-/// A pin's argument that isn't of the type its step takes.
-private struct Mismatched: Error {}
