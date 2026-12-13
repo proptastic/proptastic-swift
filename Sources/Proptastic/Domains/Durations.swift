@@ -43,7 +43,7 @@ public struct Durations: Domain, Refusing {
     self.high = high
     self.written = written
     let empty = low > high
-    seconds = signedWhole(
+    seconds = signed(
       floorDivision(low, second), max(floorDivision(high, second), floorDivision(low, second)))
     let either = durationEdges.flatMap { edge in edge == 0 ? [0] : [edge, -edge] }
     edges = either.filter { edge in low <= edge && edge <= high }
@@ -97,13 +97,6 @@ public struct Durations: Domain, Refusing {
       low: max(low, held.least), high: min(high, held.most),
       written: written.then("\(word)(\(sourceText(of: length)))"), refusal: refusal)
   }
-}
-
-/// The signed whole numbers from `least` to `most`, from 0 outwards.
-private func signedWhole(_ least: Int128, _ most: Int128) -> Whole {
-  Whole(
-    min: UInt128(bitPattern: least) ^ signBit, max: UInt128(bitPattern: most) ^ signBit,
-    zero: signBit)
 }
 
 /// The length of `nanos` nanoseconds.
