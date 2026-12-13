@@ -55,13 +55,15 @@ extension Domain where Value: Equatable {
 
 /// A domain with edge values of your own: made by `.edges(…)`. It draws as
 /// `oneOf(weighted(7, domain), elements(values))` draws, a part, then its value.
-public struct Edges<D: Domain>: Domain, Refusing {
+public struct Edges<D: Domain>: Domain, Refusing, Labelled {
   let domain: D
   let values: [D.Value]
   /// How two values are told apart, where they can be: what says an edge's plain form.
   let same: ((D.Value, D.Value) -> Bool)?
 
   var refusal: String? { Proptastic.refusal(of: domain) }
+
+  var name: String? { Proptastic.name(of: domain) }
 
   /// A part, then its value: the domain seven picks in eight, else one of the edges. Where values
   /// can be told apart, an edge says the choices the domain draws it from plainly, and a plain
@@ -96,11 +98,13 @@ extension Edges: PlainChoosing {
 
 /// A domain's values but those left out: made by `.excluding(…)` on a domain that doesn't draw by
 /// index. A value drawn that's left out is rejected, as a filter rejects one.
-public struct Excluding<D: Domain>: Domain, Refusing where D.Value: Equatable {
+public struct Excluding<D: Domain>: Domain, Refusing, Labelled where D.Value: Equatable {
   let domain: D
   let left: [D.Value]
 
   var refusal: String? { Proptastic.refusal(of: domain) }
+
+  var name: String? { Proptastic.name(of: domain) }
 
   /// As a filter draws, a value left out rejected.
   public func draw(_ source: Source) -> D.Value {

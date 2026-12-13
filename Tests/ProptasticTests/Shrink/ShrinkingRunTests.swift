@@ -19,12 +19,14 @@ func seeded(_ reporting: Reporting, _ environment: [String: String] = [:]) throw
 }
 
 /// A failure the third try found from seed 0x5eed: a 7, which threw `Broke`.
-let foundSeven = Caught(
-  found: Found(
-    choices: Choices(under(9, [7])), seed: Seed(0x5eed), tries: 3, discarded: 0,
-    fromCorpus: false),
-  fault: Fault(message: "Broke()", kind: .thrown(type: String(reflecting: Broke.self))),
-  values: [.text("7")])
+var foundSeven: Caught {
+  Caught(
+    found: Found(
+      choices: Choices(under(9, [7])), seed: Seed(0x5eed), tries: 3, discarded: 0,
+      fromCorpus: false),
+    fault: Fault(message: "Broke()", kind: .thrown(type: String(reflecting: Broke.self))),
+    values: [7 as UInt64])
+}
 
 /// How many times a check has run.
 final class Calls: @unchecked Sendable {
@@ -55,6 +57,7 @@ final class Calls: @unchecked Sendable {
         aFailureThatPassesWhenItRunsAgainIsFlakyAndNotShrunk() failed on try 3, then passed \
         when that input ran again (seed 0x5eed)
           counterexample: 7
+                  pin it: .example(7 as UInt64)
           ! flaky: the same input passed and failed, so the result depends on more than the input:
             time, shared state, threads or iteration order. A pinned example will be flaky too.
         """)
@@ -66,7 +69,7 @@ final class Calls: @unchecked Sendable {
       let property = forAll(Digits())
       await property.failed(foundSeven, run) { _ in throw Broke() }
     }
-    #expect(try #require(reports.only).hasSuffix("(seed 0x5eed)\n  counterexample: 7"))
+    #expect(try #require(reports.only).contains("(seed 0x5eed)\n  counterexample: 7\n"))
   }
 
   @Test func aFailureThatComesBackAnotherWayIsKeptAsFound() async throws {
@@ -93,7 +96,7 @@ final class Calls: @unchecked Sendable {
       }
     }
     let shrunk = try #require(caught)
-    #expect(shrunk.values == [.text("5")] && shrunk.found.shrunk && shrunk.found.steps > 0)
+    #expect(shrunk.values as? [UInt64] == [5] && shrunk.found.shrunk && shrunk.found.steps > 0)
   }
 
   @Test(arguments: ["rejected", "refused"])
@@ -119,7 +122,7 @@ final class Calls: @unchecked Sendable {
       seven.found.choices = Choices(by == "rejected" ? under(9, [7]) : under(9, [7, 0]))
       caught = await forAll(domain).shrunk(seven, run) { _ in throw Broke() }
     }
-    #expect(try #require(caught).values == [.text("3")])
+    #expect(try #require(caught).values as? [UInt64] == [3])
   }
 
   @Test func aTryThatRecordsTwoIssuesIsPlacedAtTheFirst() async throws {

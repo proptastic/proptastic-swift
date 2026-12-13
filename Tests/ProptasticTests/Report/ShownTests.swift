@@ -60,6 +60,23 @@ final class Account {}
     #expect(shown([Int]()).flat == "[]")
   }
 
+  @Test func aSetsItemsAndADictionarysEntriesAreInAStableOrder() {
+    #expect(shown(Set([10, 9, 1, 100])).flat == "Set([1, 9, 10, 100])")
+    #expect(shown(["b": [1], "a2": [2], "a10": [3]]).flat == #"["a2": [2], "a10": [3], "b": [1]]"#)
+  }
+
+  @Test func bytesAreShownInHex() {
+    #expect(shown([0xCA, 0xFE, 0x00] as [UInt8]).flat == "[0xCA, 0xFE, 0x00] as [UInt8]")
+    #expect(shown(Optional([0x01] as [UInt8]) as Any).flat == "Optional([0x01] as [UInt8])")
+  }
+
+  @Test func floatingPointsSpecialsAreShownAsEveryEditionShowsThem() {
+    #expect(shown(Double.nan).flat == "NaN")
+    #expect(shown(Float.infinity).flat == "Infinity")
+    #expect(shown(-Double.infinity).flat == "-Infinity")
+    #expect(shown(Float(0.25)).flat == "0.25")
+  }
+
   @Test func aTupleShowsItsLabelsWhereItHasThem() {
     #expect(shown((1, "a")).flat == #"(1, "a")"#)
     #expect(shown((1, "it's\u{0}")).flat == #"(1, "it's\u{0}")"#)

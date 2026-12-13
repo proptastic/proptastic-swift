@@ -30,14 +30,15 @@ func reportedUnderSwiftPM<each Value>(
       #expect(digit < 5)
     }
     let lines = try #require(issues.only).split(separator: "\n", omittingEmptySubsequences: false)
-    #expect(lines.count == 5)
+    #expect(lines.count == 6)
     #expect(lines[0] == "Expectation failed: (digit → 5) < 5")
     #expect(
       lines[2].hasPrefix("aFailureUnderSwiftPMEndsWithTheLineThatRunsItAgain() failed after "))
     #expect(lines[2].hasSuffix(" (seed 0x5eed)"))
     #expect(lines[3] == "  shrunk counterexample: 5")
+    #expect(lines[4] == "                 pin it: .example(5 as UInt64)")
     #expect(
-      lines[4] == "                  rerun: PROPTASTIC_SEED=0x5eed PROPTASTIC_TRIES=50 swift test "
+      lines[5] == "                  rerun: PROPTASTIC_SEED=0x5eed PROPTASTIC_TRIES=50 swift test "
         + "--filter 'ProptasticTests.ReportedTests/aFailureUnderSwiftPMEndsWithTheLineThatRunsItAgain\\('"
     )
   }
@@ -57,7 +58,9 @@ func reportedUnderSwiftPM<each Value>(
     let issues = await reportedUnderSwiftPM(forAll(Words()).seed(0x5eed), [:]) { word in
       #expect(!word.contains("\u{202e}"))
     }
-    #expect(try #require(issues.only).hasSuffix(#"  shrunk counterexample: "\u{202e}""#))
+    #expect(
+      try #require(issues.only).hasSuffix(
+        #"  shrunk counterexample: "\u{202e}"\#n                 pin it: .example("\u{202e}")"#))
   }
 
   @Test func withColourOnTheReportIsPaintedAndTheMessageLeft() async throws {
@@ -91,7 +94,8 @@ func reportedUnderSwiftPM<each Value>(
     }
     #expect(
       try #require(issues.only).hasSuffix(
-        "  shrunk counterexample:\n    \"xxxxxxxxxxxxxxxxxxxx9\"\n  rerun:\n    PROPTASTIC_SEED=0x5eed "
+        "  shrunk counterexample:\n    \"xxxxxxxxxxxxxxxxxxxx9\"\n  pin it:\n"
+          + "    .example(\"xxxxxxxxxxxxxxxxxxxx9\")\n  rerun:\n    PROPTASTIC_SEED=0x5eed "
           + #"swift test --filter 'ProptasticTests.ReportedTests/aNarrowTerminalStacksTheFacts\('"#)
     )
   }
@@ -107,6 +111,9 @@ func reportedUnderSwiftPM<each Value>(
     #expect(rerun.hasPrefix("PROPTASTIC_SEED=0x5eed swift test --filter "))
     let rendered = try #require(failed["rendered"] as? String)
     #expect(!rendered.contains("\u{1b}["))
-    #expect(rendered.hasSuffix("  shrunk counterexample: 5\n                  rerun: \(rerun)"))
+    #expect(
+      rendered.hasSuffix(
+        "  shrunk counterexample: 5\n                 pin it: .example(5 as UInt64)\n"
+          + "                  rerun: \(rerun)"))
   }
 }
