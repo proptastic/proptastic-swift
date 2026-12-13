@@ -2,14 +2,6 @@ import Testing
 
 @testable import Proptastic
 
-/// Choices from `values`, each under `bound`.
-func under(_ bound: UInt64, _ values: [UInt64]) -> [Choice] {
-  values.map { value in Choice(value: value, bound: bound) }
-}
-
-/// Choices with no spans and no other forms, as written by hand.
-func bare(_ choices: [Choice]) -> Typed { Typed(choices: choices) }
-
 /// A span of `length` choices from 0, labelled `label`, over `choices`.
 func spanned(_ label: Label, _ length: Int, _ choices: [Choice]) -> Typed {
   var recorder = Recorder()

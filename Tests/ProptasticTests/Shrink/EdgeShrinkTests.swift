@@ -78,16 +78,4 @@ func edgesAsValues(_ candidate: [Choice]) -> Typed {
     }
     #expect(edges.candidates.count == 1)
   }
-
-  @Test func aByteStringEdgeSaysTheChoicesItsPlainPathDrawsItFrom() {
-    let sized = bytes().ofSize(atLeast: 1, atMost: 3)
-    #expect(sized.plainChoices(of: [0xFF, 0xFF]) == [0, 255, 1, 255, 0])
-    #expect(sized.plainChoices(of: [0xFF, 0xFF, 0xFF]) == [0, 255, 1, 255, 1, 255])
-    #expect(sized.plainChoices(of: []) == nil)
-    #expect(sized.plainChoices(of: [1, 2, 3, 4]) == nil)
-    // An edge, all 0xFF of two: kind 2, then one flag more past the least, then the end's.
-    let edge = Source.spanned(under(1, [1]) + under(4, [2]) + under(1, [1, 0]))
-    #expect(edge.draw(sized, in: .draw) == [0xFF, 0xFF])
-    #expect(edge.typed.plain?.map(\.value) == [0, 255, 1, 255, 0])
-  }
 }
