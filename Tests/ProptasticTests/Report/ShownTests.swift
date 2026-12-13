@@ -1,0 +1,98 @@
+import Testing
+
+@testable import Proptastic
+
+/// A struct with no `description` of its own.
+struct Order {
+  var held: Int
+  var note: String
+}
+
+/// A type whose own `description` holds a character a reader can't see.
+struct Marked: CustomStringConvertible {
+  var description: String { "mark\u{202e}ed" }
+}
+
+/// A struct that describes itself for debugging alone.
+struct Traced: CustomDebugStringConvertible {
+  var step = 1
+  var debugDescription: String { "traced\u{2028}" }
+}
+
+/// A struct holding one that describes itself.
+struct Holder {
+  var inner: Marked
+}
+
+/// An enum with cases bare and with payloads.
+enum Payment {
+  case cash
+  case card(String)
+  case split(first: Int, second: String)
+}
+
+/// A class, shown as Swift describes it.
+final class Account {}
+
+@Suite struct ShownTests {
+  @Test func aStringIsQuotedWithWhatCantBeSeenEscaped() {
+    #expect(shown("right-to-left \u{202e} mark").flat == #""right-to-left \u{202e} mark""#)
+    #expect(shown("ab".dropFirst()).flat == #""b""#)
+    #expect(shown(Character("\u{2066}")).flat == #""\u{2066}""#)
+  }
+
+  @Test func numbersAndBooleansAreAsWritten() {
+    #expect(shown(50).flat == "50")
+    #expect(shown(-2.5).flat == "-2.5")
+    #expect(shown(true).flat == "true")
+  }
+
+  @Test func anOptionalIsShownAsSwiftWritesIt() {
+    #expect(shown(Optional("a") as Any).flat == #"Optional("a")"#)
+    #expect(shown(String?.none as Any).flat == "nil")
+  }
+
+  @Test func collectionsShowEachItemTheSameWay() {
+    #expect(shown(["a\n", "b"]).flat == #"["a\n", "b"]"#)
+    #expect(shown(Set(["\u{85}"])).flat == #"Set(["\u{85}"])"#)
+    #expect(shown(["k\u{0}": [1]]).flat == #"["k\u{0}": [1]]"#)
+    #expect(shown([String: Int]()).flat == "[:]")
+    #expect(shown([Int]()).flat == "[]")
+  }
+
+  @Test func aTupleShowsItsLabelsWhereItHasThem() {
+    #expect(shown((1, "a")).flat == #"(1, "a")"#)
+    #expect(shown((1, "it's\u{0}")).flat == #"(1, "it's\u{0}")"#)
+    #expect(shown((low: 1, high: "\u{ad}")).flat == #"(low: 1, high: "\u{ad}")"#)
+  }
+
+  @Test func aStructWithNoDescriptionShowsItsFields() {
+    #expect(shown(Order(held: 0, note: "a\u{2028}")).flat == #"Order(held: 0, note: "a\u{2028}")"#)
+    #expect(shown(Holder(inner: Marked())).flat == #"Holder(inner: mark\u{202e}ed)"#)
+    // Swift's own description writes these `\'` and `\0`: never what a failure shows.
+    #expect(shown(Order(held: 1, note: "it's\u{0}")).flat == #"Order(held: 1, note: "it's\u{0}")"#)
+  }
+
+  @Test func aTypesOwnDescriptionIsShownWithWhatCantBeSeenEscaped() {
+    #expect(shown(Marked()).flat == #"mark\u{202e}ed"#)
+    #expect(shown(Traced()).flat == #"traced\u{2028}"#)
+  }
+
+  @Test func anEnumShowsItsCaseAndPayload() {
+    #expect(shown(Payment.cash).flat == "cash")
+    #expect(shown(Payment.card("\u{200f}")).flat == #"card("\u{200f}")"#)
+    #expect(shown(Payment.split(first: 1, second: "b")).flat == #"split(first: 1, second: "b")"#)
+    #expect(shown(Payment.card("it's\u{0}")).flat == #"card("it's\u{0}")"#)
+  }
+
+  @Test func aClassIsShownAsSwiftDescribesIt() {
+    #expect(shown(Account()).flat == String(describing: Account()))
+  }
+
+  @Test func aWideValueBreaksAsSwiftFormatBreaksIt() {
+    let values = (0..<3).map { 1_000_000_000_000 + $0 }
+    #expect(
+      shown(values).rendered(from: 0, indent: 0, width: 20)
+        == "[\n    1000000000000,\n    1000000000001,\n    1000000000002,\n]")
+  }
+}

@@ -31,9 +31,18 @@ public struct Bytes: SizedDomain, Refusing {
 
   var refusal: String? { sizing.refusal }
 
-  /// Whether it's an edge, then the edge or each byte.
+  /// In a byte string's span: whether it's an edge, then the edge or each byte in its own span,
+  /// from its flag where it has one. An edge says the choices the plain path draws it from, so it
+  /// shrinks as the same bytes drawn plainly would.
   public func draw(_ source: Source) -> [UInt8] {
-    source.edge(bytesEdgeChance) ? edge(source) : plain(source)
+    let span = source.open(.bytes)
+    defer { source.close(span) }
+    let mark = source.mark
+    guard source.edge(bytesEdgeChance) else { return plain(source) }
+    let edge = edge(source)
+    source.plainly(
+      from: mark, source.checked(self, draws: edge, from: plainChoices(of: edge), same: ==))
+    return edge
   }
 
   /// These byte strings, sized as `sizing` says.
@@ -46,12 +55,21 @@ public struct Bytes: SizedDomain, Refusing {
   private func plain(_ source: Source) -> [UInt8] {
     var drawn: [UInt8] = []
     while drawn.count < sizing.least {
-      drawn.append(UInt8(source.choice(0xFF)))
+      drawn.append(byte(source, from: source.mark))
     }
-    while drawn.count < sizing.most && source.flag(sizing.more) {
-      drawn.append(UInt8(source.choice(0xFF)))
+    while drawn.count < sizing.most {
+      let flag = source.mark
+      guard source.flag(sizing.more) else { break }
+      drawn.append(byte(source, from: flag))
     }
     return drawn
+  }
+
+  /// One byte, in an element's span from `from`.
+  private func byte(_ source: Source, from: Int) -> UInt8 {
+    let element = source.open(.element, from: from)
+    defer { source.close(element) }
+    return UInt8(source.choice(0xFF))
   }
 
   /// An edge, by one even choice over those the size allows: the least size's zero bytes; a size
@@ -70,5 +88,20 @@ public struct Bytes: SizedDomain, Refusing {
       size += 1
     }
     return Array(repeating: kind == 1 ? 0 : 0xFF, count: size)
+  }
+}
+
+extension Bytes: PlainChoosing {
+  /// No edge, then each byte, past the least each after a flag, then the end's flag short of the
+  /// most; nil for a size outside the bounds.
+  func plainChoices(of bytes: [UInt8]) -> [UInt64]? {
+    guard (sizing.least...sizing.most).contains(bytes.count) else { return nil }
+    var choices: [UInt64] = [0]
+    for (index, byte) in bytes.enumerated() {
+      if index >= sizing.least { choices.append(1) }
+      choices.append(UInt64(byte))
+    }
+    if bytes.count < sizing.most { choices.append(0) }
+    return choices
   }
 }

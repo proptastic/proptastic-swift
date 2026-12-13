@@ -10,6 +10,8 @@ justfile-check
 lint
 merge
 pin-contract
+probes
+rerun
 setup
 start-here
 test
