@@ -6,11 +6,6 @@ import Testing
 /// Shrinks held to the contract's `shrinks.traces` (decision 176): each from the same start as the
 /// Java and Rust editions', through the same candidates in the same order, to the same choices.
 @Suite struct SharedShrinkTests {
-  /// The traces that draw strings, which come with the strings themselves (SL3).
-  static let awaitingStrings: Set<String> = [
-    "four characters", "words that differ", "draws that differ",
-  ]
-
   @Test func eachShrinkFollowsTheContractsTrace() async throws {
     let traces = try contractTraces()
     let shrinks = sharedShrinks()
@@ -19,18 +14,18 @@ import Testing
     }
     var ran: [String] = []
     var expected: [String] = []
-    for trace in traces where !Self.awaitingStrings.contains(trace.scenario) {
+    for trace in traces {
       let shrink = try #require(shrinks[trace.scenario], "\(trace.scenario)")
       ran.append("\(trace.scenario): \(try await shrink(trace.start).summary)")
       expected.append("\(trace.scenario): \(trace.summary)")
     }
-    #expect(ran.count == 73)
+    #expect(ran.count == 80)
     #expect(ran == expected)
   }
 
-  @Test func everyTraceButTheStringsHasAShrink() throws {
+  @Test func everyTraceHasAShrink() throws {
     let names = Set(try contractTraces().map(\.scenario))
-    #expect(names.subtracting(sharedShrinks().keys) == Self.awaitingStrings)
+    #expect(names.subtracting(sharedShrinks().keys).isEmpty)
   }
 }
 

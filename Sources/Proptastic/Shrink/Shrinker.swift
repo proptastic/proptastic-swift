@@ -82,6 +82,9 @@ final class Shrinker {
     progress = await lowerEach() || progress
     progress = await fillLater() || progress
     progress = await swapCloser() || progress
+    // Java's and Rust's rounds end swapping each character past printable ASCII for as many `a`s
+    // as its UTF-16 units or UTF-8 bytes. A Swift string's length counts scalars (E17), so that's
+    // one `a`, the character's choice made 0, which `lowerEach` has tried by then: no pass needed.
     return progress
   }
 
