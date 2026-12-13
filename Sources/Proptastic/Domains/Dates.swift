@@ -123,15 +123,19 @@ public struct Dates: Domain, Refusing {
     let day = Day(date: date)
     let written = written.then("\(word)(\(day.map(String.init(describing:)) ?? "\(date)"))")
     guard let day else {
-      let reason =
-        "proptastic: \(written.said) has no values, because \(date) is past the dates it draws, "
-        + "\(dayLimits.first) to \(dayLimits.last)."
-      return Dates(kept, written: written, refusal: refusal ?? reason)
+      return Dates(kept, written: written, refusal: refusal ?? pastTheDays(written, date))
     }
     var kept = kept
     set(&kept, day)
     return Dates(kept, written: written, refusal: refusal)
   }
+}
+
+/// Why a domain written as `written` has no values, as `date` is past the days a date domain
+/// draws.
+func pastTheDays(_ written: Written, _ date: Date) -> String {
+  "proptastic: \(written.said) has no values, because \(date) is past the dates it draws, "
+    + "\(dayLimits.first) to \(dayLimits.last)."
 }
 
 /// The weekdays as Swift writes them: `.saturday, .sunday`.
