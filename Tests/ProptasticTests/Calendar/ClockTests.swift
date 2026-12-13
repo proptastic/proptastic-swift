@@ -10,7 +10,7 @@ private func at(_ seconds: UInt64, _ nanos: UInt64 = 0) -> TimeOfDay {
 
 /// The times from `low` to `high` on `step`'s grid, as `times()` builds them.
 private func clock(
-  _ low: TimeOfDay = at(0), _ high: TimeOfDay = at(86_399, 999_999_999), _ step: Step? = nil
+  _ low: TimeOfDay = at(0), _ high: TimeOfDay = at(86_399, 999_999_999), _ step: GridStep? = nil
 )
   throws(Refused) -> Clock
 {
@@ -31,7 +31,7 @@ private func draws(_ clock: Clock, _ goldens: [(String, String)]) throws {
 }
 
 /// The reason the times from `low` to `high` on `step`'s grid are refused.
-private func refused(_ low: TimeOfDay, _ high: TimeOfDay, _ step: Step? = nil) -> String? {
+private func refused(_ low: TimeOfDay, _ high: TimeOfDay, _ step: GridStep? = nil) -> String? {
   do {
     _ = try clock(low, high, step)
     return nil
@@ -40,7 +40,7 @@ private func refused(_ low: TimeOfDay, _ high: TimeOfDay, _ step: Step? = nil) -
   }
 }
 
-private let quarterHours = Step(nanos: 900 * nanosPerSecond, said: "15m")
+private let quarterHours = GridStep(nanos: 900 * nanosPerSecond, said: "15m")
 
 @Suite struct ClockTests {
   /// What Java's `TimeDomain` draws from each text's choices, printed by Java's edition: the
@@ -90,16 +90,16 @@ private let quarterHours = Step(nanos: 900 * nanosPerSecond, said: "15m")
         Swap the bounds, or drop one.
         """)
     #expect(
-      refused(at(0), at(86_399), Step(nanos: 7 * nanosPerSecond, said: "7s"))
+      refused(at(0), at(86_399), GridStep(nanos: 7 * nanosPerSecond, said: "7s"))
         == "proptastic: times() takes a step that divides a day, so its grid is the same every "
         + "day: 7s doesn't")
-    #expect(refused(at(0), at(1), Step(nanos: 0, said: "0s"))?.hasSuffix("0s doesn't") == true)
+    #expect(refused(at(0), at(1), GridStep(nanos: 0, said: "0s"))?.hasSuffix("0s doesn't") == true)
     #expect(
       refused(at(1), at(899), quarterHours)
         == "proptastic: times() has no values: no time between its bounds is a whole 15m from "
         + "midnight")
     #expect(try replayed(drawing(clock(at(900), at(900), quarterHours)), "").value == at(900))
-    #expect(try Step(nanos: nanosPerDay, said: "1d").dividingADay("t") == nanosPerDay)
+    #expect(try GridStep(nanos: nanosPerDay, said: "1d").dividingADay("t") == nanosPerDay)
   }
 
   /// A time of one nanosecond's range draws no fraction choice.

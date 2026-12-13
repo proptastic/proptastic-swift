@@ -164,19 +164,24 @@ enum Outcome: Equatable {
 /// One try's check, and what it threw and recorded. Shared with the issue scope's handler, which
 /// Swift Testing calls on the try's own task, so a lock keeps it whole.
 final class Tried: @unchecked Sendable {
+  /// The try running on this task, so a stateful test's steps can tell which issues are their own;
+  /// one that checks nothing outside any try.
+  @TaskLocal static var current = Tried {}
+
   private let body: () throws -> Void
   private let lock = NSLock()
   private var thrown: (any Error)?
-  private var issues: [String] = []
-  /// Where the first issue was recorded, where Swift Testing knows.
-  private var place: String?
+  /// Each issue recorded: what it said, and where, where Swift Testing knows.
+  private var issues: [(said: String, at: String?)] = []
 
   init(_ body: @escaping () throws -> Void) {
     self.body = body
   }
 
   func run() {
-    do { try body() } catch { lock.withLock { thrown = error } }
+    Tried.$current.withValue(self) {
+      do { try body() } catch { lock.withLock { thrown = error } }
+    }
   }
 
   /// Records `issue`, what it says followed by `adding`, where that's said.
@@ -188,23 +193,36 @@ final class Tried: @unchecked Sendable {
 
   /// Records an issue that says `said`, recorded at `place`, where that's known.
   func record(_ said: String, at place: String?) {
-    lock.withLock {
-      self.place = issues.isEmpty ? place : self.place
-      issues.append(said)
-    }
+    lock.withLock { issues.append((said: said, at: place)) }
   }
 
-  /// Failed when it recorded an issue or threw anything but `assume`'s discard; an issue's own
-  /// words win over the error `#require` throws beside it.
+  /// How many issues it has recorded so far.
+  var recorded: Int { lock.withLock { issues.count } }
+
+  /// The failure the issues recorded after the first `count` say, if any were.
+  func fault(since count: Int) -> Fault? {
+    lock.withLock { issued(since: count) }
+  }
+
+  /// Failed when a stateful test's run failed, recorded an issue, or threw anything but `assume`'s
+  /// discard; a run's failure holds its steps, and an issue's own words win over the error
+  /// `#require` throws beside it.
   var outcome: Outcome {
     lock.withLock {
-      if !issues.isEmpty {
-        return .failed(Fault(message: issues.joined(separator: "\n"), kind: .issue(at: place)))
-      }
+      if let traced = thrown as? Traced { return .failed(traced.fault) }
+      if let fault = issued(since: 0) { return .failed(fault) }
       guard let thrown else { return .passed }
       if thrown is Discarded { return .discarded }
       let type = String(reflecting: Swift.type(of: thrown))
       return .failed(Fault(message: String(describing: thrown), kind: .thrown(type: type)))
     }
+  }
+
+  /// The failure the issues after the first `count` say, at the place of the first; the lock held.
+  private func issued(since count: Int) -> Fault? {
+    guard issues.count > count else { return nil }
+    let since = issues[count...]
+    return Fault(
+      message: since.map(\.said).joined(separator: "\n"), kind: .issue(at: issues[count].at))
   }
 }
