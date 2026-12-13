@@ -91,4 +91,6 @@ spec, not taste. SwiftLint (`.swiftlint.yml`) holds the limits the formatter can
 - **The changelog is files until a release.** An entry is `changes/<section>/<slug>.md`, the entry
   exactly as `CHANGELOG.md` will show it ([changes/README.md](changes/README.md)).
 - **Brian's alone:** making this repository public, tags and releases, rulesets and required
-  checks, secrets, and accepting mutant ignores.
+  checks, secrets, and accepting mutant ignores. Main's required checks are written down in
+  `scripts/protect-main.sh`; `--check` says whether main still matches it. Rename a required job
+  there too, or no pull request can merge.
