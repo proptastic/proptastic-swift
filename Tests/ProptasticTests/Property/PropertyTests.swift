@@ -51,6 +51,7 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
 
         aFailingTryIsReportedOnceWithItsMessageThenTheHeader() failed after 4 tries (seed 0x5eed)
           shrunk counterexample: 5
+                         pin it: .example(5 as UInt64)
         """)
   }
 
