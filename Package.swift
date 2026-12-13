@@ -29,6 +29,8 @@ let package = Package(
     .library(name: "ProptasticSerials", targets: ["ProptasticSerials"]),
     // Path text with the names that broke real tools (decision 120, E32).
     .library(name: "ProptasticPaths", targets: ["ProptasticPaths"]),
+    // IP addresses, host names, emails and URLs (decision 94, the plan's PD11).
+    .library(name: "ProptasticInternet", targets: ["ProptasticInternet"]),
   ].filter { product in !instrumented || !product.name.hasPrefix("ProptasticMacros") },
   dependencies: [
     // Pinned exactly, to the version Swift 6.2, the oldest toolchain, ships prebuilt.
@@ -55,6 +57,12 @@ let package = Package(
     // Path text, drawn on the core's source, with no dependency of its own.
     .target(
       name: "ProptasticPaths",
+      dependencies: ["Proptastic"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // IP addresses, host names, emails and URLs, drawn on the core's domains.
+    .target(
+      name: "ProptasticInternet",
       dependencies: ["Proptastic"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
@@ -94,6 +102,7 @@ let package = Package(
       name: "ProptasticTests",
       dependencies: [
         "Proptastic", "ProptasticIdentifiers", "ProptasticSerials", "ProptasticPaths",
+        "ProptasticInternet",
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
@@ -127,6 +136,7 @@ let package = Package(
       name: "ContractTests",
       dependencies: [
         "Proptastic", "ProptasticIdentifiers", "ProptasticSerials", "ProptasticPaths",
+        "ProptasticInternet",
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),

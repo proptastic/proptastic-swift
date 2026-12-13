@@ -29,6 +29,8 @@ public struct Integers<T: FixedWidthInteger>: Domain, Refusing {
     var min: T = .min
     var max: T = .max
     var excluded: [T] = []
+    /// Whether it leans to the widths where narrowing and overflow break.
+    var widths = true
   }
 
   init(written: Written) {
@@ -40,7 +42,8 @@ public struct Integers<T: FixedWidthInteger>: Domain, Refusing {
   private init(_ range: Kept, written: Written, refusal: String?) {
     self.range = range
     self.written = written
-    let all = Whole(min: range.min.key, max: range.max.key, zero: T.zero.key).withWidths(true)
+    let all = Whole(min: range.min.key, max: range.max.key, zero: T.zero.key)
+      .withWidths(range.widths)
     let left = all.without(range.excluded.map(\.key))
     whole = left ?? all
     let none = left == nil ? "proptastic: \(written.said) leaves no value to draw." : nil
@@ -50,6 +53,14 @@ public struct Integers<T: FixedWidthInteger>: Domain, Refusing {
   /// The integer at the index the choices give.
   public func draw(_ source: Source) -> T {
     T(key: whole.draw(source))
+  }
+
+  /// These integers without the lean to widths: a part of another domain, an address's byte or
+  /// a port, whose own edges are its domain's (decision 149).
+  package func withoutWidths() -> Self {
+    var range = range
+    range.widths = false
+    return Integers(range, written: written, refusal: refusal)
   }
 
   /// `bound` or more.
