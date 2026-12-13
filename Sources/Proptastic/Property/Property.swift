@@ -7,7 +7,7 @@ public func forAll<each D: IntoDomain>(_ domain: repeat each D) -> Property<repe
   var refusals: [String?] = []
   repeat refusals.append(refusal(of: each domain))
   return Property(refusal: refusals.lazy.compactMap { $0 }.first) { source in
-    (repeat source.draw(each domain))
+    (repeat source.draw(each domain, in: .draw))
   }
 }
 
@@ -15,7 +15,7 @@ public func forAll<each D: IntoDomain>(_ domain: repeat each D) -> Property<repe
 /// pinned in the same chain, `forAll(digits).example(70)`, takes the domain's type. Through the
 /// parameter pack alone, Swift 6.2 types the `70` as `Int` and refuses the chain.
 public func forAll<D: IntoDomain>(_ domain: D) -> Property<D.Value> {
-  Property(refusal: refusal(of: domain)) { source in source.draw(domain) }
+  Property(refusal: refusal(of: domain)) { source in source.draw(domain, in: .draw) }
 }
 
 /// A property: what it draws, and what it's set to do before `check` runs it. Each setting
@@ -87,9 +87,11 @@ public struct Property<each Value> {
   ) async -> Bool {
     for index in examples.indices {
       let example = examples[index]
-      if case .failed(let message) = await run.attempt({ try body(repeat each example) }) {
+      if case .failed(let failed) = await run.attempt({ try body(repeat each example) }) {
         let header = "\(run.name) failed on example \(index + 1) of \(examples.count)"
-        run.report(message, header: header, counterexample: shown(repeat each example))
+        run.report(
+          failed.message, header: header, key: "counterexample",
+          counterexample: shown(repeat each example))
         return false
       }
     }
@@ -102,10 +104,7 @@ public struct Property<each Value> {
     while count.tried < run.tries {
       let source = Source.random(stream.next())
       let input = draw(source)
-      if let refusal = source.refusal {
-        run.reporting.say(refusal)
-        return
-      }
+      guard refusedNothing(source, run) else { return }
       let tried = await triedOnce(run, source) { try body(repeat each input) }
       switch tried {
       case .passed: count.tried += 1
@@ -115,13 +114,19 @@ public struct Property<each Value> {
           run.giveUp(count)
           return
         }
-      case .failed(let message):
-        let header = "\(run.name) failed after \(counted(count.tried + 1, "try", "tries"))"
-        run.report(
-          message, header: "\(header) (seed \(run.seed))", counterexample: shown(repeat each input))
+      case .failed(let failed):
+        let found = Found(failed, of: source, shown: shown(repeat each input), on: count.tried + 1)
+        report(run, await shrunk(found, run, body))
         return
       }
     }
+  }
+
+  /// Whether `source`'s draws were refused nothing; else it says why through `run`.
+  private func refusedNothing(_ source: Source, _ run: Run) -> Bool {
+    guard let refusal = source.refusal else { return true }
+    run.reporting.say(refusal)
+    return false
   }
 
   /// How one random try went: discarded by what rejected its input, if anything did, else run.
@@ -134,12 +139,12 @@ public struct Property<each Value> {
     switch await run.attempt(body) {
     case .passed: return .passed
     case .discarded: return .discarded(by: "assume")
-    case .failed(let message): return .failed(message)
+    case .failed(let failed): return .failed(failed)
     }
   }
 
   /// The drawn values as the failure shows them, one draw after another.
-  private func shown(_ input: repeat each Value) -> String {
+  func shown(_ input: repeat each Value) -> String {
     var parts: [String] = []
     repeat parts.append(String(describing: each input))
     return parts.joined(separator: ", ")
@@ -153,7 +158,7 @@ let discardsPerTry = 10
 enum Ending {
   case passed
   case discarded(by: String)
-  case failed(String)
+  case failed(Failure)
 }
 
 /// How far the random tries have come.

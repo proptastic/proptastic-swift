@@ -42,17 +42,17 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
     }
     #expect(
       try #require(issues.only) == """
-        Expectation failed: (digit → 7) < 5
+        Expectation failed: (digit → 5) < 5
 
         aFailingTryIsReportedOnceWithItsMessageThenTheHeader() failed after 4 tries (seed 0x5eed)
-          counterexample: 7
+          shrunk counterexample: 5
         """)
   }
 
   @Test func aThrownErrorFailsTheTryWithItsWords() async throws {
     struct Broken: Error {}
     let issues = await reported { reporting in
-      await forAll(Digits()).check(reporting: reporting) { _ in throw Broken() }
+      await forAll(Digits()).seed(0x5eed).check(reporting: reporting) { _ in throw Broken() }
     }
     #expect(try #require(issues.only).hasPrefix("Broken()\n\n"))
   }
@@ -67,7 +67,9 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
 
   @Test func requireIsReportedByItsIssueNotTwice() async throws {
     let issues = await reported { reporting in
-      await forAll(Digits()).check(reporting: reporting) { digit in try #require(digit > 100) }
+      await forAll(Digits()).seed(0x5eed).check(reporting: reporting) { digit in
+        try #require(digit > 100)
+      }
     }
     #expect(try #require(issues.only).hasPrefix("Expectation failed: (digit → "))
   }

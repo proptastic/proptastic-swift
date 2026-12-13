@@ -1,0 +1,53 @@
+import Testing
+
+@testable import Proptastic
+
+@Suite struct FailureTests {
+  @Test(arguments: [
+    ("left: 3\nright: -4.25", "left: #\nright: #"),
+    (#"name "al\"ice" and "bob""#, #"name "…" and "…""#),
+    ("expected: <Some<7>> but was: <None>", "expected: <#> but was: <#>"),
+    ("a < b and c > d", "a <#> d"),
+    ("a < b", "a < b"),
+    ("x <a<b<c>>> y", "x <a<#>> y"),
+    ("an \"open quote", "an \"open quote"),
+    ("u64 - 1.x 2. -", "u# - #.x #. -"),
+    ("é1", "é#"),
+    ("-", "-"),
+    ("7-", "#-"),
+    ("1,2", "#,#"),
+  ])
+  func aShapeTakesOutStringsAngledValuesAndNumbers(message: String, shaped: String) {
+    #expect(shape(message) == shaped)
+  }
+
+  /// An issue recorded saying `message`, at `place`.
+  func issue(_ message: String, at place: String?) -> Failure {
+    Failure(message: message, kind: .issue(at: place))
+  }
+
+  /// An error of the type `type` thrown, saying `message`.
+  func thrown(_ message: String, _ type: String) -> Failure {
+    Failure(message: message, kind: .thrown(type: type))
+  }
+
+  @Test func oneIssuePlaceOrOneShapeIsOneFailure() {
+    let here = issue("left: 3", at: "A.swift:1:1")
+    #expect(here.same(issue("other words", at: "A.swift:1:1")))
+    #expect(here.same(issue("left: 9", at: "B.swift:2:1")))
+    #expect(!here.same(issue("other words", at: "B.swift:2:1")))
+    #expect(!issue("words", at: nil).same(issue("other words", at: nil)))
+    #expect(issue("left: 3", at: nil).same(issue("left: 9", at: nil)))
+  }
+
+  @Test func thrownErrorsAreOneFailureOfOneTypeAndShape() {
+    #expect(thrown("left: 3", "E").same(thrown("left: 9", "E")))
+    #expect(!thrown("left: 3", "E").same(thrown("left: 3", "F")))
+    #expect(!thrown("left: 3", "E").same(thrown("other words", "E")))
+  }
+
+  @Test func aThrownErrorIsNeverTheIssueItSays() {
+    #expect(!thrown("left: 3", "E").same(issue("left: 3", at: nil)))
+    #expect(!issue("left: 3", at: nil).same(thrown("left: 3", "E")))
+  }
+}
