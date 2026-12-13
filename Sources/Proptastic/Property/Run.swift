@@ -9,6 +9,15 @@ struct Run {
   let seed: Seed
   let tries: Int
   let reporting: Reporting
+  /// The settings it started with.
+  var settings = Settings()
+  /// Where its seed came from, as the manifest says it: `chain`, `setting` or `random`.
+  var seeded = "random"
+  /// When it started.
+  var started = Date()
+  /// What it leaves for the CLI and the next run; nil in proptastic's own tests, which leave
+  /// nothing.
+  var kept: Kept?
 
   /// What the property itself asked for, before the environment has its say.
   struct Asked {
@@ -33,9 +42,12 @@ struct Run {
       return nil
     }
     let seed = asked.seed ?? settings.seed ?? Seed(.random(in: .min ... .max))
-    return Run(
+    var run = Run(
       test: test, name: test.name, seed: seed, tries: settings.tries ?? asked.tries ?? 100,
       reporting: reporting)
+    run.settings = settings
+    run.seeded = asked.seed != nil ? "chain" : settings.seed != nil ? "setting" : "random"
+    return run
   }
 
   /// Runs one try, in a scope that keeps every issue the try records from the test (S7), and

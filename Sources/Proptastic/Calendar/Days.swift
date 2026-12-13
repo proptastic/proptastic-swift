@@ -1,0 +1,96 @@
+/// The most days a refined domain's range spans: as many as `.exhaustively()` runs at most.
+let mostListedDays: Int64 = 100_000
+
+/// The first and last days a date domain draws, any bound taken between them: `java.time`'s
+/// `LocalDate`'s, years -999,999,999 to 999,999,999, each day's midnight a `Date` holds exactly.
+let dayLimits = (
+  first: Day(year: -999_999_999, month: 1, day: 1),
+  last: Day(year: 999_999_999, month: 12, day: 31)
+)
+
+/// Why a domain has no values, found as it's built: what its property says in place of running.
+struct Refused: Error {
+  let reason: String
+}
+
+/// Days a refinement leaves out: true for each day it leaves out.
+typealias Leave = (Day) -> Bool
+
+/// What every date domain draws by: the days in its range that its refinements allow, each by
+/// its index from the anchor's, and about one try in five a calendar edge (decisions 79 and 80).
+struct Days {
+  let days: AllowedDays
+  /// Each edge class's members, nearest the anchor first.
+  let edges: [[Day]]
+  /// Each draw's offset from the anchor's index, from 0 outwards.
+  let offsets: Whole
+  /// The index of the allowed day nearest the anchor.
+  let anchor: Int64
+
+  /// Every day of the window: what a refused domain keeps, as it never draws.
+  static let window = Days(.every(first: earliestDay, last: latestDay))
+
+  /// What a draw needs, worked out from the allowed days.
+  init(_ days: AllowedDays) {
+    self.days = days
+    anchor = days.nearest(anchorDay)
+    offsets = Whole(min: offsetKey(-anchor), max: offsetKey(days.count - 1 - anchor), zero: signBit)
+    edges = CalendarEdges.of(days, anchor: anchorDay)
+  }
+
+  /// The days from `low` to `high` that none of `leaving` leaves out, a domain written as
+  /// `said`. A bound not said is the window's end, or a window's length past the other bound
+  /// where it has left the window, within `dayLimits`: so `dates().atLeast(2200-01-01)` still
+  /// draws. Refused with no day, or listing more than `.exhaustively()` runs.
+  init(said: String, low: Day?, high: Day?, leaving: [Leave]) throws(Refused) {
+    let width = latestDay.number - earliestDay.number
+    let past = { (bound: Day, direction: Int64) in
+      min(max(bound.plus(direction * width), dayLimits.first), dayLimits.last)
+    }
+    let first = low ?? (high.map { high in high < earliestDay ? past(high, -1) : earliestDay })
+    let last = high ?? (low.map { low in low > latestDay ? past(low, 1) : latestDay })
+    self.init(try allowed(said, first ?? earliestDay, last ?? latestDay, leaving))
+  }
+
+  /// Whether it's an edge; an edge's class and its member; else its offset from the anchor, each
+  /// as likely as another, as the calendar's edges are its own.
+  func draw(_ source: Source) -> Day {
+    if source.edge(calendarEdgeShare) {
+      let members = edges[Int(source.even(UInt64(edges.count - 1)))]
+      return members[Int(source.even(UInt64(members.count - 1)))]
+    }
+    return days.at(anchor + Int64(Int128(bitPattern: offsets.evenly(source) ^ signBit)))
+  }
+}
+
+/// A signed offset's key, as `Whole` orders them.
+private func offsetKey(_ offset: Int64) -> UInt128 {
+  UInt128(bitPattern: Int128(offset)) ^ signBit
+}
+
+/// The allowed days from `first` to `last`, refused when there are none, or a refined range is
+/// wider than `.exhaustively()` runs.
+private func allowed(_ said: String, _ first: Day, _ last: Day, _ leaving: [Leave]) throws(Refused)
+  -> AllowedDays
+{
+  guard first <= last else {
+    throw Refused(
+      reason: """
+        proptastic: \(said) has no values, because \(first) is after \(last).
+        Swap the bounds, or drop one.
+        """)
+  }
+  if leaving.isEmpty {
+    return .every(first: first, last: last)
+  }
+  guard last.number - first.number < mostListedDays else {
+    throw Refused(
+      reason: "proptastic: \(said) lists the days it draws from, but its range has more than "
+        + "100,000: bound it within 100,000 days")
+  }
+  let days = AllowedDays.listing(first, last) { day in !leaving.contains { leave in leave(day) } }
+  guard days.count >= 1 else {
+    throw Refused(reason: "proptastic: \(said) leaves no day to draw between \(first) and \(last)")
+  }
+  return days
+}
