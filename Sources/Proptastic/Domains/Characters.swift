@@ -47,10 +47,15 @@ enum StringOrder {
   /// The place of `scalar` in strings' order: the choice that draws it, the inverse of
   /// `scalar(at:)`.
   static func place(of scalar: Unicode.Scalar) -> UInt64 {
-    if let place = ascii.firstIndex(of: scalar) {
+    place(ofPoint: scalar.value)
+  }
+
+  /// The place in strings' order of the scalar whose code point is `point`, which isn't a
+  /// surrogate.
+  static func place(ofPoint point: UInt32) -> UInt64 {
+    if let place = ascii.firstIndex(where: { scalar in scalar.value == point }) {
       return UInt64(place)
     }
-    let point = scalar.value
     // U+0000 to U+001F follow printable ASCII; U+007F, the last control, follows them, where the
     // rest's own reckoning below puts it too.
     if point <= 0x1F {
