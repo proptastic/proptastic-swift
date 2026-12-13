@@ -142,6 +142,7 @@ private final class Said: @unchecked Sendable {
     let lingering = try script("lingering.sh", in: folder, "echo hello; cat > /dev/null; sleep 30")
     let process = try ModelProcess(lingering, [], in: folder)
     #expect(process.receive() == "hello")
+    #expect(!process.ended)
     process.close()
     #expect(process.ended)
   }

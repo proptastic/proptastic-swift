@@ -31,9 +31,8 @@ final class ModelProcess: ModelLines {
     input = toModel.fileHandleForWriting
     output = fromModel.fileHandleForReading
     try process.run()
-    // The model's ends of the pipes are its own: held here too, its input would never be seen to
-    // close, nor its output to end.
-    try? toModel.fileHandleForReading.close()
+    // The model's end of its output is its own: held here too, its output would never be seen to
+    // end. Foundation closes the model's end of its input itself.
     try? fromModel.fileHandleForWriting.close()
   }
 
