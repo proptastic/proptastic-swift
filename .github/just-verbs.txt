@@ -1,0 +1,15 @@
+build
+changelog-check
+changelog-preview
+check
+ci
+contract
+coverage
+fmt
+justfile-check
+lint
+merge
+pin-contract
+setup
+start-here
+test

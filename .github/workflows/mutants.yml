@@ -1,0 +1,117 @@
+# mutastic on proptastic-swift's own code, from its first pull request (the board's "Dogfood"
+# card: no Swift code merges without it). The package keeps a baseline of the mutants its tests
+# missed when it was taken, in .mutastic/baseline.yaml, and the gate is that no miss is new:
+#
+# - A pull request, or a merge queue entry, mutates only the lines it changed and fails on a miss
+#   that isn't in the baseline (`--since` with `--fail-on-new`). A change with no mutant on its
+#   lines builds nothing and passes.
+# - Every night, and by hand, main runs every mutant: no new miss, and the score at or above the
+#   floor below, the score the code had when the floor was set. A floor is never lowered; raise it
+#   as tests catch more. Its report is kept as an artifact.
+#
+# A new miss is fixed with a test, or for a case that can't happen, `mutastic ignore` with a
+# reason, which is Brian's to accept. The baseline is never rewritten to take a miss in.
+#
+# mutastic is installed by its installer, at the version below: move it forward on purpose, as a
+# newer mutastic may find what an older one didn't. It fetches its Swift edition the first time it
+# runs in a package. The jobs run in the Swift image CI pins, the oldest toolchain the library
+# builds with. Actions and the image are pinned to a digest: a tag can be moved.
+name: Mutants
+
+on:
+  pull_request:
+  # The merge queue: each pull request merged with main and those ahead of it, before it lands.
+  merge_group:
+    types: [checks_requested]
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MUTASTIC_NATIVE_VERSION: 1.5.3
+
+# A pull request's new push cancels the run for its last one, which no one will read. A merge
+# queue entry has a group of its own, so it is never cancelled nor kept waiting. The whole runs of
+# a branch share one group: one runs, and only the newest waits behind it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'merge_group' && format('queue-{0}', github.run_id) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The lines a pull request or a merge queue entry changed.
+  mutants:
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: swift:6.2-noble@sha256:27e5cc21c07d96c69772d5ac5051c96fbb5c0ea4732ffcc598f173d8a29e4670
+    steps:
+      # Git first, so the checkout is a repository with history for --since to diff against.
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl git jq > /dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: |
+          curl -fsSL https://mutastic.io/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # main's newest build, which the whole runs save; a pull request may read main's cache, and
+      # only the whole runs save one.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/mutastic/
+          key: mutastic-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ github.run_id }}
+          restore-keys: |
+            mutastic-${{ hashFiles('Package.swift', 'Package.resolved') }}-
+            mutastic-
+      - run: mutastic run . --since="$BASE" --fail-on-new
+        env:
+          BASE: ${{ github.event.merge_group.base_sha || format('origin/{0}', github.base_ref) }}
+
+  # Every mutant, every night and by hand.
+  whole:
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: swift:6.2-noble@sha256:27e5cc21c07d96c69772d5ac5051c96fbb5c0ea4732ffcc598f173d8a29e4670
+    env:
+      # The score the code had when the floor was set, rounded down: raise it, never lower it.
+      # Set on 12 Dec 2026 from the first pull request's whole run: 40 mutants, 40 caught.
+      FLOOR: 100
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl git jq > /dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: |
+          curl -fsSL https://mutastic.io/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # A cache entry can't be replaced, so each run saves its own and the next restores the newest.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build/mutastic/
+          key: mutastic-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ github.run_id }}
+          restore-keys: |
+            mutastic-${{ hashFiles('Package.swift', 'Package.resolved') }}-
+            mutastic-
+      # No new miss. --fail-on-new sets the threshold aside, so the run's events, with its score,
+      # go to a file for the floor below.
+      - run: mutastic run . --fail-on-new --format=jsonl > events.jsonl
+      - name: Score floor
+        if: success() || failure()
+        run: sh scripts/score-floor.sh events.jsonl "$FLOOR"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success() || failure()
+        with:
+          name: mutation-report-${{ github.run_attempt }}
+          path: |
+            events.jsonl
+            .build/mutastic/mutation.*
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: success() || failure()
+        with:
+          path: .build/mutastic/
+          key: mutastic-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ github.run_id }}

@@ -1,0 +1,21 @@
+proptastic-swift: proptastic for Swift
+
+The Swift library: properties inside Swift Testing's @Test and XCTest's test
+methods, a failure shrunk to the smallest input that fails, and a seed to
+replay it, to proptastic's contract. Not released yet: so far it reads its
+settings and seeds, and the rest arrives a slice at a time.
+
+Try it:
+  just setup          turn on the commit hook
+  just check          the format, every lint, the contract's pin and the tests
+
+Where things are:
+  Sources/Proptastic/      the library
+  Tests/ProptasticTests/   its unit tests
+  Tests/ContractTests/     the contract this edition keeps
+  contract/                the copy of proptastic's contract, and its pin
+  changes/                 the next release's changelog, one file an entry
+  scripts/                 what the recipes run
+
+Read next: README.md, AGENTS.md
+All verbs: just
