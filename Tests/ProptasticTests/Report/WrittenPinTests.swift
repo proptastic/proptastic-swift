@@ -34,7 +34,7 @@ func written(_ value: Any) -> String? {
   Writer().source(value)?.flat
 }
 
-@Suite struct WrittenTests {
+@Suite struct WrittenPinTests {
   @Test func integersAreWrittenWithTheirTypeButIntsAndTheLeastByName() {
     #expect(written(50) == "50")
     #expect(written(Int.min) == "Int.min")
