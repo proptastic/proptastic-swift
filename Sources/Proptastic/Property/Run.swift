@@ -18,6 +18,9 @@ struct Run {
   /// What it leaves for the CLI and the next run; nil in proptastic's own tests, which leave
   /// nothing.
   var kept: Kept?
+  /// Its running file, written before each try so a try that traps is named and replayed (S10);
+  /// nil when it keeps none.
+  var watch: Watch?
   /// How the test process was started, which says how its failures are printed.
   var launch: Launch = [:]
 
@@ -56,13 +59,15 @@ struct Run {
     return run
   }
 
-  /// Runs one try, in a scope that keeps every issue the try records from the test (S7), and
-  /// says how it went. Under XCTest, where there's no such scope, a `PropertyTestCase` keeps them
-  /// (S9).
-  func attempt(_ body: @escaping () throws -> Void) async -> Outcome {
+  /// Runs one try, `trying` where it's said, in a scope that keeps every issue the try records
+  /// from the test (S7), and says how it went. Under XCTest, where there's no such scope, a
+  /// `PropertyTestCase` keeps them (S9). A try said is written to the running file first, so
+  /// should it trap, the next run replays it.
+  func attempt(_ trying: Trying? = nil, _ body: @escaping () throws -> Void) async -> Outcome {
     let tried = Tried(body)
+    let watch = self.watch
     guard let test = tested.test else {
-      tried.runUnderXCTest()
+      Self.watched(trying, by: watch, tried.runUnderXCTest)
       return tried.outcome
     }
     let scope = IssueHandlingTrait.compactMapIssues { issue in
@@ -70,8 +75,16 @@ struct Run {
       return nil
     }
     // The scope rethrows only what the try threw, which `tried` has kept already.
-    try? await scope.provideScope(for: test, testCase: Test.Case.current) { tried.run() }
+    try? await scope.provideScope(for: test, testCase: Test.Case.current) {
+      Self.watched(trying, by: watch, tried.run)
+    }
     return tried.outcome
+  }
+
+  /// Runs `body`, written to `watch`'s running file as `trying` first where both are said.
+  private static func watched(_ trying: Trying?, by watch: Watch?, _ body: () -> Void) {
+    guard let watch, let trying else { return body() }
+    watch.around(trying, body)
   }
 
   /// Records `failure`, once, at the property's line: the check's message, then proptastic's

@@ -7,6 +7,9 @@ struct Origin: Equatable {
   var fileID: String
   var filePath: String
   var line: Int
+
+  /// `fileID:line`, as a running file says where its property is.
+  var at: String { "\(fileID):\(line)" }
 }
 
 /// What one property leaves for the CLI and the next run (the `files` binding, E4): its line in
@@ -26,6 +29,8 @@ struct Kept {
   let settings: Settings
   /// What every event it writes carries.
   let stamp: Event.Stamp
+  /// Where its `forAll(…)` is, `fileID:line`.
+  let at: String
 
   /// The files of `run`'s property, whose `forAll(…)` is at `origin` and whose domains are of
   /// `shape`.
@@ -39,6 +44,7 @@ struct Kept {
     corpus = place.corpus.map { Corpus(root: $0, key: id, shape: shape) }
     settings = run.settings
     stamp = Event.Stamp(property: run.name, started: run.started)
+    at = origin.at
   }
 
   /// The test's own id as Swift Testing writes it, `Module.Outer/Inner/sortKeepsSize()`, with no
