@@ -129,11 +129,12 @@ import Testing
 /// the property's line.
 @Suite struct ThreadsReportedAsAnIssueTests {
   @Test func aFailureIsAnIssueOfTheRunningTestAtThePropertysLine() async {
-    let here: SourceLocation = #_sourceLocation
+    let failing = forAll(tallies(), filePath: outsideAnyPackage).threads(2)
+      .example(first([step("add", 60 as Int64)]), thread([]), thread([]))
+    let here = SourceLocation(
+      fileID: #fileID, filePath: outsideAnyPackage, line: #line - 3, column: 1)
     await withKnownIssue {
-      let failing = forAll(tallies(), filePath: outsideAnyPackage).threads(2)
-        .example(first([step("add", 60 as Int64)]), thread([]), thread([]))
-      await failing.check(sourceLocation: here)
+      await failing.check()
     } matching: { issue in
       issue.sourceLocation == here
         && issue.comments.first?.rawValue.contains("failed on example 1 of 1") == true
