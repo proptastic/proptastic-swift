@@ -123,6 +123,13 @@ func flagged(_ values: [UInt64]) -> [Choice] {
     #expect(candidates == [[1, 3, 1, 4, 1, 5, 0], [1, 3, 1, 5, 1, 4, 0]])
   }
 
+  @Test func aPropertysDrawsSwapSideBySideWhereSortingThemAllPasses() async throws {
+    let source = Source.spanned(under(9, [5, 3, 4]))
+    for _ in 0..<3 { _ = source.draw(Digits(), in: .draw) }
+    let candidates = await ran(source.typed) { await $0.sortItems() }
+    #expect(candidates == [[3, 4, 5], [3, 5, 4]])
+  }
+
   @Test func onlyARunOfTwoOrMoreFullChoicesLowersAsOneNumber() async {
     #expect(await ran(bare(under(.max, [3]) + under(9, [5]))) { await $0.lowerWideEach() }.isEmpty)
     // The digit before the run is no part of it: every candidate keeps it.
