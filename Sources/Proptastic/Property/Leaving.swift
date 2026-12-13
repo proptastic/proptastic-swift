@@ -15,16 +15,31 @@ struct Failure {
   var seed: Seed?
   /// The rerun line, where the host's command is known and the chain doesn't fix the seed.
   var rerun: String?
+  /// A stateful test's steps, which it shows and pins in place of the input.
+  var trace: Trace?
 
-  /// The drawn values, one after another, on one line, each after its name where it has one.
-  var shown: String { input.shown.map(\.flat).joined(separator: ", ") }
+  /// The drawn values, one after another, on one line, each after its name where it has one; or
+  /// a stateful test's steps, numbered.
+  var shown: String { trace?.text ?? input.shown.map(\.flat).joined(separator: ", ") }
+
+  /// The pin line's source: the input's, or a stateful test's steps'; nil without a source form.
+  var pin: Spelled? {
+    guard let trace else { return input.pin }
+    return trace.source
+  }
+
+  /// What the event's `assertion` says: for a step's own failure the line that names the step, as
+  /// Java's says it; else the message.
+  var assertion: String { trace?.line ?? message }
 
   /// The facts under the header, in order (decision 14): the counterexample, under `shrunk
-  /// counterexample` where it was shrunk; the pin line; then the rerun line. Each value is broken
-  /// to fit four spaces in from `width`, as it is when the facts stack.
+  /// counterexample` where it was shrunk, or a stateful test's `steps`; the pin line; then the
+  /// rerun line. Each value is broken to fit four spaces in from `width`, as it is when the facts
+  /// stack.
   func facts(width: Int) -> [Fact] {
-    let key = shrunk ? "shrunk counterexample" : "counterexample"
-    var facts = [Fact(key: key, value: counterexampleText(input.shown, width: width - 4))]
+    let what = trace == nil ? "counterexample" : "steps"
+    let value = trace?.text ?? counterexampleText(input.shown, width: width - 4)
+    var facts = [Fact(key: shrunk ? "shrunk " + what : what, value: value)]
     if let seed { facts.append(pinned(seed, width: width - 4)) }
     if let rerun { facts.append(Fact(key: "rerun", value: rerun)) }
     return facts
@@ -33,10 +48,11 @@ struct Failure {
   /// The pin line's fact, broken to fit `width`; or, where a value has no source form, the seed
   /// (decision 20).
   private func pinned(_ seed: Seed, width: Int) -> Fact {
-    guard let pin = input.pin else {
+    guard let pin else {
       return Fact(key: "pin it", value: ".seed(\(seed))", note: "no source form for this input")
     }
-    return Fact(key: "pin it", value: pin.rendered(from: 0, indent: 0, width: width))
+    let rendered = pin.rendered(from: 0, indent: 0, width: width)
+    return Fact(key: "pin it", value: rendered, note: trace?.note ?? "")
   }
 
   /// proptastic's report, as the failure prints it after the check's message, plain: the header,
@@ -50,8 +66,23 @@ struct Failure {
   var said: [(String, JSON)] {
     [
       ("shrunk", .bool(shrunk)), ("flaky", .bool(flaky)),
-      ("counterexample", .object([("text", .string(shown)), ("values", .array(input.said))])),
+      ("counterexample", .object([("text", .string(shown)), ("values", .array(values))])),
     ]
+  }
+
+  /// Each draw as an event lists it; a stateful test's steps as one, with no name.
+  private var values: [JSON] {
+    guard let trace else { return input.said }
+    return [.object([("name", .null), ("text", .string(trace.text))])]
+  }
+}
+
+extension Failure {
+  /// A failure of `fault`, under `header`, on `input`: led by the fault's lead, and showing and
+  /// pinning a stateful test's steps in place of the input.
+  init(_ fault: Fault, header: String, input: Input) {
+    self.init(message: fault.lead, header: header, input: input)
+    trace = fault.trace
   }
 }
 
@@ -119,7 +150,7 @@ extension Run {
     kept?.write(
       "property-failed",
       fields + [
-        ("assertion", .string(failure.message)),
+        ("assertion", .string(failure.assertion)),
         ("rendered", .string(failure.rendered(width: width))),
       ])
   }
@@ -140,10 +171,10 @@ extension Run {
       ("seed", .string(found.seed.description)),
     ]
     let after: [(String, JSON)] = [
-      ("failsForAny", .array([])), ("assertion", .string(failure.message)),
+      ("failsForAny", .array([])), ("assertion", .string(failure.assertion)),
       ("statistics", .object([])), ("durationMs", .number(milliseconds)),
       ("rendered", .string(failure.rendered(width: width))),
-      ("pin", .optional(failure.input.pin?.flat)),
+      ("pin", .optional(failure.pin?.flat)),
       ("rerun", .optional(failure.rerun)),
       ("location", .null),
     ]
@@ -182,7 +213,7 @@ extension Property {
     let found = Found(
       choices: source.choices, seed: seed, tries: 0, discarded: 0, fromCorpus: false)
     let written = self.input(drawn(repeat each input), noting: source.choices)
-    run.failed(Failure(message: bug.message, header: header, input: written), found: found)
+    run.failed(Failure(bug, header: header, input: written), found: found)
     return false
   }
 }
