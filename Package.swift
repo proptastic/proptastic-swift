@@ -27,6 +27,8 @@ let package = Package(
     .library(name: "ProptasticIdentifiers", targets: ["ProptasticIdentifiers"]),
     // Spreadsheet serial dates (decision 85).
     .library(name: "ProptasticSerials", targets: ["ProptasticSerials"]),
+    // Path text with the names that broke real tools (decision 120, E32).
+    .library(name: "ProptasticPaths", targets: ["ProptasticPaths"]),
   ].filter { product in !instrumented || !product.name.hasPrefix("ProptasticMacros") },
   dependencies: [
     // Pinned exactly, to the version Swift 6.2, the oldest toolchain, ships prebuilt.
@@ -47,6 +49,12 @@ let package = Package(
     // Spreadsheet serial dates, drawn on the core's dates.
     .target(
       name: "ProptasticSerials",
+      dependencies: ["Proptastic"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // Path text, drawn on the core's source, with no dependency of its own.
+    .target(
+      name: "ProptasticPaths",
       dependencies: ["Proptastic"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
@@ -77,7 +85,9 @@ let package = Package(
     // directory (the test tiers card).
     .testTarget(
       name: "ProptasticTests",
-      dependencies: ["Proptastic", "ProptasticIdentifiers", "ProptasticSerials"],
+      dependencies: [
+        "Proptastic", "ProptasticIdentifiers", "ProptasticSerials", "ProptasticPaths",
+      ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // The probes in a build with sanitizer coverage, as `just probes` builds it: its tests are
@@ -101,7 +111,9 @@ let package = Package(
     // The contract this edition keeps, read from the pinned copy in contract/.
     .testTarget(
       name: "ContractTests",
-      dependencies: ["Proptastic", "ProptasticIdentifiers", "ProptasticSerials"],
+      dependencies: [
+        "Proptastic", "ProptasticIdentifiers", "ProptasticSerials", "ProptasticPaths",
+      ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
   ].filter { target in !instrumented || !macros.contains(target.name) }
