@@ -7,3 +7,10 @@ public protocol Domain<Value> {
   /// A value, drawn from `source`'s choices and nothing else.
   func draw(_ source: Source) -> Value
 }
+
+/// A domain that can be built with no values, `integers().atLeast(10).atMost(1)`: it says so when
+/// its property runs, in place of trapping where it's built, so the test fails with the reason.
+protocol Refusing {
+  /// Why the domain has no values; nil when it has some.
+  var refusal: String? { get }
+}

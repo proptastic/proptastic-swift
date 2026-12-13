@@ -63,12 +63,24 @@ public struct Property<each Value> {
 
   /// `check`, its reports going through `reporting`.
   func check(reporting: Reporting, _ body: @escaping (repeat each Value) throws -> Void) async {
+    if let refusal = refusal() {
+      reporting.say(refusal)
+      return
+    }
     let asked = Run.Asked(tries: tries, seed: seed)
     let environment = ProcessInfo.processInfo.environment
     let run = Run.starting(asked, in: .current, environment: environment, reporting: reporting)
     if let run, await examplesPass(run, body) {
       await triesPass(run, body)
     }
+  }
+
+  /// Why a domain this property draws from has no values, found by drawing once; nil when each
+  /// has some.
+  private func refusal() -> String? {
+    let source = Source.replay(Choices([]))
+    _ = draw(source)
+    return source.refusal
   }
 
   private func examplesPass(
