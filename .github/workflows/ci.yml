@@ -1,6 +1,7 @@
 # The checks every pull request passes, on Linux in the Swift image the library's oldest
-# toolchain is (6.2), and on the newest (6.3): the format and lints, the contract's pin, and the
-# tests measured against the coverage floor. macOS runs come later, only where macOS code
+# toolchain is (6.2), and on the newest (6.3): the format and lints, the contract's pin, the
+# tests measured against the coverage floor, and the coverage probes' tests in a build with
+# sanitizer coverage (`just probes`). macOS runs come later, only where macOS code
 # changes (the Swift edition plan): nothing here is macOS's own yet. Actions and images are
 # pinned to a digest: a tag can be moved.
 name: CI

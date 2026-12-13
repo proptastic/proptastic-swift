@@ -15,6 +15,8 @@ public final class Source {
 
   private var origin: Origin
   private var drawn: [Choice] = []
+  /// The choices a lean wrote ahead, the next last: the flags and choices drawn next are these.
+  private var written: [UInt64] = []
   /// Each draw's span, kept only on a replay the shrinker asks for.
   private var recorder: Recorder?
   /// The draws that found an edge their domain's plain path also draws, and the plain choices.
@@ -136,6 +138,9 @@ public final class Source {
   /// A choice in `0...bound`. Drawn at random it is the bound one time in 16; else up to 3, up to
   /// 255, or any, each a third of the rest.
   func choice(_ bound: UInt64) -> UInt64 {
+    if let value = writtenAhead(bound) {
+      return record(value, bound)
+    }
     let value: UInt64
     switch origin {
     case .random(var random):
@@ -180,6 +185,9 @@ public final class Source {
 
   /// A choice of 0 or 1, kept as `1/1` or `0/1`: drawn at random, true with chance `chance`.
   func flag(_ chance: Double) -> Bool {
+    if let value = writtenAhead(1) {
+      return record(value, 1) == 1
+    }
     let value: UInt64
     switch origin {
     case .random(var random):
@@ -247,6 +255,45 @@ public final class Source {
       value = replayed(choices, next, 1)
     }
     return record(value, value) == 1
+  }
+
+  /// A choice in `0...bound` drawn as `choice` draws one, but at random one of `likely`, each at
+  /// most `bound` and at least one, with chance `chance`: a character's edges.
+  func choiceOr(_ bound: UInt64, likely: [UInt64], chance: Double) -> UInt64 {
+    let value: UInt64
+    switch origin {
+    case .random(var random):
+      value =
+        random.unit() < chance
+        ? likely[Int(random.upTo(UInt64(likely.count - 1)))] : leaning(&random, bound)
+      origin = .random(random)
+    case .replay(let choices, let next):
+      value = replayed(choices, next, bound)
+    }
+    return record(value, bound)
+  }
+
+  /// Writes `choices` ahead: the flags and choices drawn next are these, each clamped to its
+  /// bound, in place of fresh ones, until they run out. So a lean that picks several plain
+  /// choices at once, a cluster's characters, draws exactly what the plain path would have drawn
+  /// from them, and a replay reads them as it reads any (decision 136).
+  func write(_ choices: [UInt64]) {
+    written = choices.reversed()
+  }
+
+  /// At random, with chance `chance`, which of `count` leans the draw takes, each as likely; nil
+  /// on a replay. It records no choice, as a lean is only where the random draw lands: what it
+  /// picks it writes as plain choices (decision 136).
+  func lean(_ chance: Double, _ count: Int) -> Int? {
+    guard case .random(var random) = origin else { return nil }
+    let picked = random.unit() < chance ? Int(random.upTo(UInt64(count - 1))) : nil
+    origin = .random(random)
+    return picked
+  }
+
+  /// The next choice written ahead, clamped to `bound`, if any is.
+  private func writtenAhead(_ bound: UInt64) -> UInt64? {
+    written.popLast().map { value in min(value, bound) }
   }
 
   /// The next replayed value, clamped to `bound`; 0 once the choices run out. Moves past it.

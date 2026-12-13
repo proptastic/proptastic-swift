@@ -4,10 +4,15 @@
 # raise it as tests cover more, never lower it to make a build pass.
 #
 #   sh scripts/coverage.sh 95
+#
+# SwiftPM measures Swift alone, so the C of the coverage probes (Sources/ProptasticProbes) is
+# measured by clang's own flags, given to each C compile with -Xcc, and held to the same floor.
 set -eu
 floor=$1
-swift test --enable-code-coverage --quiet > /dev/null
-json=$(swift test --show-codecov-path)
+# Split, unquoted, into its four arguments.
+clang="-Xcc -fprofile-instr-generate -Xcc -fcoverage-mapping"
+swift test --enable-code-coverage $clang --quiet > /dev/null
+json=$(swift test --show-codecov-path $clang)
 summary=$(jq -r --arg root "$(pwd)/Sources/" '
   [.data[0].files[] | select(.filename | startswith($root)) | .summary.lines]
   | { covered: (map(.covered) | add), count: (map(.count) | add) }
