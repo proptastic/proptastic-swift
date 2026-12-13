@@ -64,7 +64,8 @@ public struct Strings: Domain, Refusing, Equatable {
   }
 
   /// Its least length, then one more character for each flag that comes up, to its most; then,
-  /// where it's blank and mustn't be, one place drawn again.
+  /// where it's blank and mustn't be, one place drawn again; then, where a law's near draw hints,
+  /// one letter's case swapped.
   public func draw(_ source: Source) -> String {
     var text: [Unicode.Scalar] = []
     var blank = true
@@ -76,9 +77,27 @@ public struct Strings: Domain, Refusing, Equatable {
     if spec.nonBlank && blank {
       text[Int(source.choice(UInt64(text.count - 1)))] = solid.draw(source)
     }
+    if let hint = source.hint, let swapped = caseSwapped(text, hint) {
+      source.tookHint()
+      text = swapped
+    }
     var drawn = String.UnicodeScalarView()
     drawn.append(contentsOf: text)
     return String(drawn)
+  }
+
+  /// `text` with one letter's case swapped, where a law's near draw hints (decision 171): of its
+  /// letters in the contract's table whose other case this domain draws, counted from the start,
+  /// the one at `hint` mod their count. Nil where there's no such letter.
+  func caseSwapped(_ text: [Unicode.Scalar], _ hint: UInt64) -> [Unicode.Scalar]? {
+    let swaps = text.indices.compactMap { at in
+      otherCase(text[at]).flatMap { other in letters.holds(other) ? (at, other) : nil }
+    }
+    guard !swaps.isEmpty else { return nil }
+    let (at, other) = swaps[Int(hint % UInt64(swaps.count))]
+    var swapped = text
+    swapped[at] = other
+    return swapped
   }
 
   /// The character at `at` in a string: from every character, after its lean to the edges, the

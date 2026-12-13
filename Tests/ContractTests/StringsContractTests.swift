@@ -39,4 +39,19 @@ import Testing
     #expect(try listed("whitespace") == whitespaceScalars)
     #expect(try listed("lineBreaks") == lineBreaks)
   }
+
+  /// The case pairs a law's near draw swaps (decision 171) are the contract's table, line for
+  /// line: its count, its Unicode version and the SHA-256 of its lines (E34).
+  @Test func theCasePairsAreTheContracts() throws {
+    let pairs = try #require(strings["casePairs"] as? [String: Any])
+    #expect(pairs["unicode"] as? String == casePairsUnicode)
+    let words = casePairsText.split(whereSeparator: \.isWhitespace)
+    #expect(words.count == 2 * (try #require(pairs["count"] as? Int)))
+    let lines = stride(from: 0, to: words.count, by: 2).map { at in
+      "\(words[at]) \(words[at + 1])\n"
+    }
+    let digest = SHA256.hex(lines.joined(), digits: 64)
+    #expect(digest == pairs["sha256"] as? String)
+    #expect(otherCases.count * 2 == words.count)
+  }
 }
