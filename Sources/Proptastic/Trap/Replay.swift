@@ -129,9 +129,8 @@ extension Property {
     let header =
       "\(run.name) crashed on example \(number) of \(examples.count), replayed in "
       + counted(children.started, "child process", "child processes")
-    run.failed(
-      Failure(message: fault.message, header: header, values: drawn(repeat each example)),
-      example: number)
+    let input = Input(values: drawn(repeat each example), names: names)
+    run.failed(Failure(message: fault.message, header: header, input: input), example: number)
     return true
   }
 
@@ -151,8 +150,8 @@ extension Property {
       "\(run.name) \(saying), \(how) in "
       + counted(children.started, "child process", "child processes")
     let failure = Failure(
-      message: caught.fault.message, header: header, values: caught.values,
-      shrunk: caught.found.shrunk)
+      message: caught.fault.message, header: header,
+      input: input(caught.values, noting: caught.found.choices), shrunk: caught.found.shrunk)
     run.failed(failure, found: caught.found)
     run.kept?.keep(crashed: .choices(caught.found.choices))
     return true
@@ -192,8 +191,8 @@ extension Property {
     return source.choices
   }
 
-  /// Each value `choices` draw, as the failure shows it.
-  private func shown(_ choices: Choices) -> [Spelled] {
+  /// Each value `choices` draw.
+  private func shown(_ choices: Choices) -> [Any] {
     let input = draw(.replay(choices))
     return drawn(repeat each input)
   }

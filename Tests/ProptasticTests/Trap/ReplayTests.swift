@@ -64,6 +64,7 @@ func trappingFrom5() -> Children {
         aRandomTryThatCrashedIsReplayedFromItsSeedAndShrunkInChildren() crashed on try \
         \(index + 1) (seed 0x5eed), shrunk in \(children.started) child processes
           shrunk counterexample: 5
+                         pin it: .example(5 as UInt64)
         """)
     try savedAndKeptAsACrash(in: package)
     #expect(try package.event()["tries"] as? Int == index + 1)
@@ -114,6 +115,7 @@ func trappingFrom5() -> Children {
         anInputThatCrashedIsReplayedAsItsLastRunTriedIt() crashed on the input its last run \
         tried, replayed in 1 child process
           counterexample: 7
+                  pin it: .example(7 as UInt64)
         """)
   }
 
@@ -172,7 +174,9 @@ func trappingFrom5() -> Children {
     let report = try #require(reports.only)
     #expect(report.hasPrefix("A.swift:1: Fatal error: 8\n"))
     #expect(
-      report.hasSuffix(", replayed in \(children.started) child processes\n  counterexample: 8"))
+      report.hasSuffix(
+        ", replayed in \(children.started) child processes\n  counterexample: 8\n"
+          + "          pin it: .example(8 as UInt64)"))
   }
 
   @Test(arguments: ["rejected", "refused"])
