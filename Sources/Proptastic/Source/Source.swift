@@ -45,6 +45,13 @@ public final class Source {
     rejected = rejected ?? by
   }
 
+  /// Stops the run, `reason` saying why, as a domain's refusal would: what a domain says when
+  /// it finds a bug in itself, rather than hand the property a value it never asked for. The first
+  /// said is kept.
+  func stop(because reason: String) {
+    refusal = refusal ?? reason
+  }
+
   /// A value of `domain`, drawn from this try's choices.
   public func draw<D: IntoDomain>(_ domain: D) -> D.Value {
     let domain = domain.asDomain
