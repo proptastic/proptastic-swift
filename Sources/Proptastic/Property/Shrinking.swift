@@ -32,9 +32,11 @@ extension Property {
       found.flaky
       ? "\(run.name) failed on try \(grouped(found.tries)), then passed when that input ran again"
       : "\(run.name) failed after \(counted(found.tries, "try", "tries"))"
-    let failure = Failure(
-      message: shrunk.fault.message, header: "\(header) (seed \(found.seed))",
-      input: input(shrunk.values, noting: found.choices), shrunk: found.shrunk, flaky: found.flaky)
+    var failure = Failure(
+      shrunk.fault, header: "\(header) (seed \(found.seed))",
+      input: input(shrunk.values, noting: found.choices))
+    failure.shrunk = found.shrunk
+    failure.flaky = found.flaky
     run.failed(failure, found: found)
   }
 

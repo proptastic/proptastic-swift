@@ -9,15 +9,21 @@ func spans<D: IntoDomain>(_ domain: D, _ text: String) throws -> String {
   return source.typed.spans.text
 }
 
+/// The contract's steps: one that adds a number, and one that clears.
+func addsAndClears() -> Steps<Int32> {
+  steps { Int32(0) }
+    .step("add", integers(Int32.self)) { sum, number in sum &+= number }
+    .step("clear") { sum in sum = 0 }
+}
+
 /// What a check holds of a value: that it's even.
 func isEven(_ number: Int32) -> Bool { number % 2 == 0 }
 
 @Suite struct SpanTests {
-  /// The contract's examples that draw strings or steps, which come with them (SL3, SL13).
+  /// The contract's examples that draw strings, which come with them (SL3).
   static let awaiting = [
     "maps(integers(), strings())", "strings()", "domain(integers(), strings(), constructor)",
     "oneOf(integers(), strings())",
-    "steps(start).step(\"add\", integers(), add).step(\"clear\", clear)",
   ]
 
   /// Each of the contract's domains as Swift writes it, `integers()` the 32-bit ones Java's are.
@@ -30,6 +36,9 @@ func isEven(_ number: Int32) -> Bool { number % 2 == 0 }
     "sets(integers())": { try spans(sets(integers(Int32.self)), $0) },
     "optionals(integers())": { try spans(optionals(integers(Int32.self)), $0) },
     "integers().filter(even)": { try spans(integers(Int32.self).filter(isEven), $0) },
+    "steps(start).step(\"add\", integers(), add).step(\"clear\", clear)": {
+      try spans(StepsDomain(steps: addsAndClears()), $0)
+    },
   ]
 
   @Test func eachDrawsTheContractsSpans() throws {
@@ -43,7 +52,7 @@ func isEven(_ number: Int32) -> Bool { number % 2 == 0 }
       #expect(try draw(choices) == example["spans"] as? String, "\(domain) from \(choices)")
       checked += 1
     }
-    #expect(checked == 8)
+    #expect(checked == 9)
   }
 
   @Test func theLabelsAreTheContracts() throws {
