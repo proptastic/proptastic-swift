@@ -203,6 +203,14 @@ extension Array {
           + "filter rejected 100% of them (21), so only 0 were checked."))
   }
 
+  /// A set that can't reach its least size gives up naming itself.
+  @Test func aSetShortOfItsSizeGivesUpNamingItself() async throws {
+    let issues = await reported { reporting in
+      await forAll(sets(booleans()).ofSize(3)).tries(1).check(reporting: reporting) { _ in }
+    }
+    #expect(try #require(issues.only).contains("gave up after 11 tries: sets(…) rejected 100%"))
+  }
+
   /// A domain refused only once drawn, inside your own, is said when a try draws it.
   @Test func aDomainRefusedInsideYourOwnIsSaidWhenDrawn() async throws {
     let refused = domain { source in source.draw(integers().atLeast(1).atMost(0)) }
