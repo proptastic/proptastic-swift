@@ -138,6 +138,16 @@ private func on(_ year: Int64, _ month: Int64, _ day: Int64) -> Day {
       ])
   }
 
+  /// Januaries only: a month's last allowed day is followed by the next year's first, in a month
+  /// of the same number.
+  @Test func aMonthEndsWhereTheNextAllowedDayIsAnotherYears() {
+    let januaries = [2001, 2002].flatMap { year in
+      (1...31).map { day in on(Int64(year), 1, Int64(day)) }
+    }
+    let monthEnds = CalendarEdges.business(januaries)[0]
+    #expect(monthEnds == [on(2001, 1, 1), on(2001, 1, 31), on(2002, 1, 1), on(2002, 1, 31)])
+  }
+
   /// A day whose next day is the last allowed, in the next month, settles across the month's end.
   @Test func aDaySettlingIntoTheNextMonthOnTheLastDayIsAnEdge() {
     let january = AllowedDays.listing(on(2026, 1, 1), on(2026, 2, 1)) { _ in true }

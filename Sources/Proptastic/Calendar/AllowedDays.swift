@@ -35,12 +35,10 @@ enum AllowedDays: Equatable {
       return min(max(day, first), last).number - first.number
     case .listed(let days):
       let after = firstIndex(in: days, notBefore: day)
-      if after < days.count && days[after] == day || after == 0 {
-        return Int64(after)
+      if after == 0 || after == days.count {
+        return Int64(after == 0 ? 0 : days.count - 1)
       }
-      if after == days.count {
-        return Int64(days.count - 1)
-      }
+      // Zero when it's `day` itself, which is then nearest.
       let laterBy = days[after].number - day.number
       let soonerBy = day.number - days[after - 1].number
       return Int64(laterBy < soonerBy ? after : after - 1)

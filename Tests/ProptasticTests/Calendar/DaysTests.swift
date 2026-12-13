@@ -149,6 +149,11 @@ private let far = "0 \(UInt64.max)"
         == "proptastic: dates() leaves no day to draw between 2026-12-05 and 2026-12-06")
   }
 
+  @Test func aRangeLeavingOneDayDrawsIt() throws {
+    let monday = try days(on(2026, 12, 5), on(2026, 12, 7), [weekdays])
+    #expect(range(monday) == [on(2026, 12, 7), on(2026, 12, 7)])
+  }
+
   /// Only Mondays, as `.on(.monday)` will leave them: a draw is always one.
   @Test func aRefinedDomainDrawsOnlyItsAllowedDays() throws {
     let mondays = try days(on(2020, 1, 1), on(2021, 12, 31), [mondaysOnly])

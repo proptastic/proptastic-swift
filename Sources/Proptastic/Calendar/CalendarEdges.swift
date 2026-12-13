@@ -92,12 +92,15 @@ enum CalendarEdges {
     return long.isEmpty ? kept(days, years.flatMap(around)) : long
   }
 
-  /// `members` nearest `anchor` first, the earlier of two as near.
+  /// `members` nearest `anchor` first, the earlier of two as near: each by its place in that
+  /// order, the anchor 0, the day before it 1, the day after it 2, and on out.
   static func nearestFirst(_ members: Set<Day>, _ anchor: Day) -> [Day] {
-    members.sorted { one, other in
-      let oneOff = (one.number - anchor.number).magnitude
-      let otherOff = (other.number - anchor.number).magnitude
-      return oneOff != otherOff ? oneOff < otherOff : one < other
+    let places = members.map { day in
+      let off = day.number - anchor.number
+      return off < 0 ? -2 * off - 1 : 2 * off
+    }
+    return places.sorted().map { place in
+      anchor.plus(place % 2 == 1 ? -(place + 1) / 2 : place / 2)
     }
   }
 
