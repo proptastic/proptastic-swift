@@ -55,15 +55,19 @@ struct Run {
   }
 
   /// Runs one try, in a scope that keeps every issue the try records from the test (S7), and
-  /// says how it went.
-  func attempt(_ body: @escaping () throws -> Void) async -> Outcome {
+  /// says how it went; what it said to `target` goes to `scores`, where the run counts it.
+  func attempt(_ body: @escaping () throws -> Void, scoring scores: Scores? = nil) async
+    -> Outcome
+  {
     let tried = Tried(body)
     let scope = IssueHandlingTrait.compactMapIssues { issue in
       tried.record(issue)
       return nil
     }
     // The scope rethrows only what the try threw, which `tried` has kept already.
-    try? await scope.provideScope(for: test, testCase: Test.Case.current) { tried.run() }
+    await Scores.$current.withValue(scores) {
+      try? await scope.provideScope(for: test, testCase: Test.Case.current) { tried.run() }
+    }
     return tried.outcome
   }
 

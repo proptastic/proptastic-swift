@@ -151,7 +151,7 @@ public struct Property<each Value> {
     }
     var sources = Sources(run, every: every)
     guard let count = await tried(&sources, run, body) else { return }
-    run.passed(count, corpus: sources.fromCorpus(after: count))
+    run.passed(count, corpus: sources.fromCorpus(after: count), targets: sources.targeting.bests)
     if let line = passLine(run, count, every: every) { run.tell(line) }
   }
 
@@ -167,7 +167,7 @@ public struct Property<each Value> {
         run.reporting.say(refusal)
         return nil
       }
-      switch await triedOnce(run, source, { try body(repeat each input) }) {
+      switch await climbing(&sources.targeting, run, source, { try body(repeat each input) }) {
       case .passed: count.tried += 1
       case .discarded(let by):
         count.discards[by, default: 0] += 1
@@ -185,14 +185,24 @@ public struct Property<each Value> {
     return count
   }
 
+  /// How one try went, as `triedOnce` says, its scores kept for `targeting`'s climbs.
+  private func climbing(
+    _ targeting: inout Targeting, _ run: Run, _ source: Source, _ body: @escaping () throws -> Void
+  ) async -> Ending {
+    let scores = Scores()
+    let ending = await triedOnce(run, source, body, scoring: scores)
+    targeting.scored(scores.all) { source.choices.choices }
+    return ending
+  }
+
   /// How one random try went: discarded by what rejected its input, if anything did, else run.
-  func triedOnce(_ run: Run, _ source: Source, _ body: @escaping () throws -> Void) async
-    -> Ending
-  {
+  func triedOnce(
+    _ run: Run, _ source: Source, _ body: @escaping () throws -> Void, scoring scores: Scores? = nil
+  ) async -> Ending {
     if let by = source.rejected {
       return .discarded(by: by)
     }
-    switch await run.attempt(body) {
+    switch await run.attempt(body, scoring: scores) {
     case .passed: return .passed
     case .discarded: return .discarded(by: "assume")
     case .failed(let fault): return .failed(fault)

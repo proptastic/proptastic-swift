@@ -87,6 +87,8 @@ struct Sources {
   /// there are none; with every value, every entry and then every value.
   let limit: Int
   let seed: Seed
+  /// The climbs toward each `target` label's highest score.
+  var targeting: Targeting
 
   init(_ run: Run, every: [Choices]? = nil) {
     stream = SplitMix64(seed: streamSeed(run.seed, name: run.name))
@@ -96,13 +98,19 @@ struct Sources {
     let random = run.tries > 0 ? run.tries : entries.count
     limit = every.map { all in entries.count + all.count } ?? random
     seed = run.seed
+    targeting = Targeting(seed: run.seed)
   }
 
-  /// The next try's source, after the tries `count` says were made; nil once every value ran.
+  /// The next try's source, after the tries `count` says were made: from a quarter of the way in,
+  /// once a try has scored, a step of a `target` label's climb (decision 177); nil once every
+  /// value ran.
   mutating func next(after count: Count) -> Source? {
     let made = count.tried + count.discarded
     if made < entries.count { return .replay(entries[made].choices) }
-    guard let every else { return .random(stream.next()) }
+    guard let every else {
+      let climbing = targeting.started && count.tried >= limit / 4
+      return climbing ? .replay(targeting.next()) : .random(stream.next())
+    }
     let value = made - entries.count
     return value < every.count ? .replay(every[value]) : nil
   }
@@ -163,16 +171,17 @@ extension Run {
     kept.write("property-failed", counted + failure.said + after)
   }
 
-  /// Writes the event of a property that passed: its tries, corpus entries among them.
-  func passed(_ count: Count, corpus: Int) {
-    kept?.write(
-      "property-passed",
-      [
-        ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
-        ("seed", .string(seed.description)), ("corpus", .number(corpus)),
-        ("profile", .string("local")), ("statistics", .object([])),
-        ("durationMs", .number(milliseconds)),
-      ])
+  /// Writes the event of a property that passed: its tries, corpus entries among them, and each
+  /// `target` label's best score, where any try scored.
+  func passed(_ count: Count, corpus: Int, targets: [(label: String, score: Double)] = []) {
+    let scored = targets.map { best in (best.label, JSON.decimal(best.score)) }
+    let fields: [(String, JSON)] = [
+      ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
+      ("seed", .string(seed.description)), ("corpus", .number(corpus)),
+      ("profile", .string("local")), ("statistics", .object([])),
+    ]
+    let targeted: [(String, JSON)] = scored.isEmpty ? [] : [("targets", .object(scored))]
+    kept?.write("property-passed", fields + targeted + [("durationMs", .number(milliseconds))])
   }
 }
 
