@@ -25,6 +25,8 @@ let package = Package(
     // The modules, each a product of its own that a test file imports, as Rust puts each behind
     // a feature and Java in a package: identifiers with a check (decision 98).
     .library(name: "ProptasticIdentifiers", targets: ["ProptasticIdentifiers"]),
+    // Spreadsheet serial dates (decision 85).
+    .library(name: "ProptasticSerials", targets: ["ProptasticSerials"]),
   ].filter { product in !instrumented || !product.name.hasPrefix("ProptasticMacros") },
   dependencies: [
     // Pinned exactly, to the version Swift 6.2, the oldest toolchain, ships prebuilt.
@@ -39,6 +41,12 @@ let package = Package(
     // Identifiers with a check, drawn on the core's source.
     .target(
       name: "ProptasticIdentifiers",
+      dependencies: ["Proptastic"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // Spreadsheet serial dates, drawn on the core's dates.
+    .target(
+      name: "ProptasticSerials",
       dependencies: ["Proptastic"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
@@ -76,7 +84,7 @@ let package = Package(
     // directory (the test tiers card).
     .testTarget(
       name: "ProptasticTests",
-      dependencies: ["Proptastic", "ProptasticIdentifiers"],
+      dependencies: ["Proptastic", "ProptasticIdentifiers", "ProptasticSerials"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // The integration tier: tests that start the test binary again, as a crash's replay does
@@ -107,7 +115,7 @@ let package = Package(
     // The contract this edition keeps, read from the pinned copy in contract/.
     .testTarget(
       name: "ContractTests",
-      dependencies: ["Proptastic", "ProptasticIdentifiers"],
+      dependencies: ["Proptastic", "ProptasticIdentifiers", "ProptasticSerials"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
   ].filter { target in !instrumented || !macros.contains(target.name) }
