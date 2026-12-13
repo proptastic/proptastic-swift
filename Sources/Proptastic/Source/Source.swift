@@ -44,7 +44,8 @@ public final class Source {
   }
 
   /// A value of `domain`, drawn from this try's choices.
-  public func draw<D: Domain>(_ domain: D) -> D.Value {
+  public func draw<D: IntoDomain>(_ domain: D) -> D.Value {
+    let domain = domain.asDomain
     refusal = refusal ?? (domain as? any Refusing)?.refusal
     return domain.draw(self)
   }

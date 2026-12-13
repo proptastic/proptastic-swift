@@ -17,8 +17,9 @@ extension Domain {
   /// A value from the domain that this one's value picks, for when one value decides another's
   /// domain (decision 7): `integers().atLeast(0).atMost(9).flatMap { n in lists(booleans())
   /// .ofSize(n) }`.
-  public func flatMap<Picked: Domain>(_ pick: @escaping (Value) -> Picked) -> FlatMap<Self, Picked>
-  {
+  public func flatMap<Picked: IntoDomain>(_ pick: @escaping (Value) -> Picked) -> FlatMap<
+    Self, Picked
+  > {
     FlatMap(domain: self, pick: pick)
   }
 }
@@ -118,7 +119,7 @@ func filtered<D: Domain>(
 }
 
 /// A value from the domain another value picks: made by `flatMap`.
-public struct FlatMap<D: Domain, Picked: Domain>: Domain, Refusing {
+public struct FlatMap<D: Domain, Picked: IntoDomain>: Domain, Refusing {
   let domain: D
   let pick: (D.Value) -> Picked
 
@@ -149,7 +150,7 @@ public func domain<Value>(_ body: @escaping (Source) -> Value) -> Made<Value> {
 /// `make`: `domain(symbols, quantities, into: Trade.init)`, or with a trailing closure,
 /// `domain(integers(), integers()) { a, b in (min(a, b), max(a, b)) }`. Swift needs the label
 /// after a parameter pack (S1).
-public func domain<Value, each D: Domain>(
+public func domain<Value, each D: IntoDomain>(
   _ domains: repeat each D, into make: @escaping (repeat (each D).Value) -> Value
 ) -> Made<Value> {
   var refusals: [String?] = []

@@ -88,6 +88,11 @@ public struct Integers<T: FixedWidthInteger>: Domain, Refusing {
     return Integers(range, written: written, refusal: refusal)
   }
 
+  /// This domain, refused for `refusal`: a range written with no values in it, `3..<3`.
+  func refusing(_ refusal: String) -> Self {
+    Integers(range, written: written, refusal: refusal)
+  }
+
   /// This domain from `min` to `max`, said with `word` after it: an empty range refused.
   private func bounded(_ word: String, _ min: T, _ max: T) -> Self {
     let written = written.then(word)

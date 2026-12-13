@@ -3,7 +3,7 @@ import Testing
 
 /// Starts a property over one draw from each domain: `forAll(lists(integers()))`, or several,
 /// `forAll(names, amounts)`, as many as Swift's parameter packs take.
-public func forAll<each D: Domain>(_ domain: repeat each D) -> Property<repeat (each D).Value> {
+public func forAll<each D: IntoDomain>(_ domain: repeat each D) -> Property<repeat (each D).Value> {
   var refusals: [String?] = []
   repeat refusals.append(refusal(of: each domain))
   return Property(refusal: refusals.lazy.compactMap { $0 }.first) { source in
@@ -14,7 +14,7 @@ public func forAll<each D: Domain>(_ domain: repeat each D) -> Property<repeat (
 /// One draw: the property the form above makes, spelled out for one domain so that a literal
 /// pinned in the same chain, `forAll(digits).example(70)`, takes the domain's type. Through the
 /// parameter pack alone, Swift 6.2 types the `70` as `Int` and refuses the chain.
-public func forAll<D: Domain>(_ domain: D) -> Property<D.Value> {
+public func forAll<D: IntoDomain>(_ domain: D) -> Property<D.Value> {
   Property(refusal: refusal(of: domain)) { source in source.draw(domain) }
 }
 

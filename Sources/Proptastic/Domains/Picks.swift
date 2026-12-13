@@ -36,7 +36,7 @@ extension Elements where T: Equatable {
 
 /// A value from one of `domains`, each as likely unless `weighted`; the first the simplest:
 /// `oneOf(deposits, withdrawals)`.
-public func oneOf<Value>(_ domains: any Domain<Value>...) -> OneOf<Value> {
+public func oneOf<Value>(_ domains: any IntoDomain<Value>...) -> OneOf<Value> {
   OneOf(parts: domains.map(OneOf.Part.init))
 }
 
@@ -48,7 +48,8 @@ public struct OneOf<Value>: Domain, Refusing {
     let draw: (Source) -> Value
     let refusal: String?
 
-    init(_ domain: any Domain<Value>) {
+    init(_ part: any IntoDomain<Value>) {
+      let domain = part.asDomain
       weight = (domain as? any Weighing)?.weight ?? 1
       draw = { source in source.draw(domain) }
       refusal = Proptastic.refusal(of: domain)
@@ -76,10 +77,10 @@ public struct OneOf<Value>: Domain, Refusing {
 /// `domain`, weighing `weight` in a `oneOf`: `oneOf(weighted(3, elements(Side.buy)),
 /// elements(Side.sell))` draws `.buy` three times in four. A domain without a weight weighs 1. The
 /// first part is still the simplest, what a counterexample shrinks to.
-public func weighted<D: Domain>(_ weight: Int, _ domain: D) -> Weighted<D> {
+public func weighted<D: IntoDomain>(_ weight: Int, _ domain: D) -> Weighted<D.AsDomain> {
   let refusal =
     weight < 1 ? "proptastic: weighted(…) needs a weight of 1 or more, not \(weight)" : nil
-  return Weighted(weight: UInt64(Swift.max(weight, 1)), domain: domain, refused: refusal)
+  return Weighted(weight: UInt64(Swift.max(weight, 1)), domain: domain.asDomain, refused: refusal)
 }
 
 /// A domain with a weight in a `oneOf`: made by `weighted(…)`.
