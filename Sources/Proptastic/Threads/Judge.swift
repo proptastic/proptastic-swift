@@ -11,13 +11,14 @@ extension Steps where S: AnyObject & Sendable {
   @discardableResult
   func play(_ run: Threaded<S>) throws -> Int {
     var schedules = 0
+    var checked: Set<String> = []
     for bound in 0...mostPreemptions {
       var explorer = Explorer(bound: bound)
       repeat {
         guard schedules < mostSchedules else { return schedules }
         schedules += 1
         let (result, back) = scheduled(run, explorer)
-        try judged(result, of: run)
+        try judged(result, of: run, checked: &checked)
         explorer = back
       } while explorer.next()
     }
@@ -25,8 +26,9 @@ extension Steps where S: AnyObject & Sendable {
   }
 
   /// Fails, with the interleaving, when the schedule `result` of `run` ended before every thread
-  /// was done, or left the state breaking an invariant.
-  func judged(_ result: Scheduled<S>, of run: Threaded<S>) throws {
+  /// was done, left the state breaking an invariant, or gave answers no order of its steps, one
+  /// at a time, gives; a history already `checked` isn't searched again.
+  func judged(_ result: Scheduled<S>, of run: Threaded<S>, checked: inout Set<String>) throws {
     if let ended = result.ended {
       throw failed(ended, of: run, first: result.first).traced(run, result)
     }
@@ -34,6 +36,20 @@ extension Steps where S: AnyObject & Sendable {
       let message = "invariant \(Escaping.quoted(broken.name)) broke after the threads' steps"
       throw Failing(message, key: "invariant " + broken.name).traced(run, result)
     }
+    let linearizer = Linearizer(self, run, result)
+    if checked.insert(linearizer.history).inserted, let failing = try noOrder(linearizer) {
+      throw failing.traced(run, result)
+    }
+  }
+
+  /// When no order of the steps, one at a time, gives what the threads saw, why, keyed on the
+  /// invariant when a step that ended as on its thread broke it one at a time, so shrinking may
+  /// take away the steps after it that hid it from the end state.
+  func noOrder(_ linearizer: Linearizer<S>) throws(Unsearchable) -> Failing? {
+    guard let closest = try linearizer.check() else { return nil }
+    let key = closest.invariant.map { index in "invariant " + invariants[index].name }
+    let said = try Proptastic.noOrder(linearizer, focus: closest.call, width: widthByDefault)
+    return Failing(said, key: key ?? "no order")
   }
 
   /// What a schedule of `run` that ended early, having taken the steps `first` says first, fails

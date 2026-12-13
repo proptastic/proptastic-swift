@@ -1,3 +1,13 @@
+/// One step as a thread took it: which thread, which of its steps, from 1, when it started and
+/// returned on the schedule's clock, and how it went.
+struct Call: Equatable, Sendable {
+  let thread: Int
+  let number: Int
+  let start: Int
+  let end: Int
+  let took: Took
+}
+
 /// How a schedule ended before every thread was done.
 enum Ended: Equatable, Sendable {
   /// A thread didn't come back to a point: what the failure says of it.
@@ -20,6 +30,9 @@ struct Control: Sendable {
   var running: Int?
   var done: [Bool]
   var events: [Move] = []
+  var calls: [Call] = []
+  /// When each step started and returned, in the order things happened.
+  var clock = 0
   /// Every pick made, so a thread that reaches no point for long is seen to be stuck.
   var moves = 0
   /// What the running thread does next, which a preemption at its point names: none before a
@@ -62,6 +75,12 @@ struct Control: Sendable {
     if let from, from != next, !paused.isEmpty {
       events.append(.detail(thread: from, text: "paused before it " + paused))
     }
+  }
+
+  /// The clock's time now, which then moves on.
+  mutating func tick() -> Int {
+    defer { clock += 1 }
+    return clock
   }
 
   /// The thread left stuck, when the schedule ended with one.

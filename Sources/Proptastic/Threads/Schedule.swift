@@ -81,10 +81,13 @@ struct Worker: Sendable {
     }
   }
 
-  /// Its `number`th step: whether the schedule goes on, as it doesn't after the step's own
-  /// failure.
+  /// Its `number`th step, timed on the schedule's clock: whether the schedule goes on, as it
+  /// doesn't after the step's own failure.
   private func take(_ number: Int, _ job: Job) -> Bool {
-    shared.locked { control in control.events.append(.started(thread: thread, number: number)) }
+    let start = shared.locked { control in
+      control.events.append(.started(thread: thread, number: number))
+      return control.tick()
+    }
     let took = job.take()
     return shared.locked { control in
       if case .failed(let fault) = took {
@@ -92,6 +95,8 @@ struct Worker: Sendable {
         return false
       }
       if let text = took.shown { control.events.append(.ended(thread: thread, text: text)) }
+      let call = Call(thread: thread, number: number, start: start, end: control.tick(), took: took)
+      control.calls.append(call)
       return true
     }
   }

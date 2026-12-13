@@ -174,6 +174,12 @@ final class Tried: @unchecked Sendable {
   /// How many issues it has recorded so far.
   var recorded: Int { lock.withLock { issues.count } }
 
+  /// Forgets the issues recorded after the first `count`: those of a step on threads taken again
+  /// one at a time, as proptastic does alone.
+  func forget(since count: Int) {
+    lock.withLock { issues.removeSubrange(count...) }
+  }
+
   /// The failure the issues recorded after the first `count` say, if any were.
   func fault(since count: Int) -> Fault? {
     lock.withLock { issued(since: count) }
