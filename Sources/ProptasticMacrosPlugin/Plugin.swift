@@ -5,5 +5,5 @@ import SwiftSyntaxMacros
 @main
 struct Plugin: CompilerPlugin {
   /// Each macro's implementation.
-  let providingMacros: [Macro.Type] = [ArbitraryMacro.self]
+  let providingMacros: [Macro.Type] = [ArbitraryMacro.self, StepBuilderMacro.self]
 }
