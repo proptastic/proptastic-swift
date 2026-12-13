@@ -74,8 +74,8 @@ import Testing
 @Suite struct RecordsByTypeTests {
   @Test func aRecordDrawsEachFieldByItsTypeInOrder() throws {
     #expect(try replayed(any(Line.self), "7 1") == (Line(quantity: 7, gift: true), "7/255 1/1"))
-    let order = try replayed(any(Order.self), "1 7 1 0")
-    #expect(order.value == Order(lines: [Line(quantity: 7, gift: true)]))
+    let order = try replayed(any(Ticket.self), "1 7 1 0")
+    #expect(order.value == Ticket(lines: [Line(quantity: 7, gift: true)]))
     #expect(order.choices == "1/1 7/255 1/1 0/1")
   }
 
@@ -83,7 +83,7 @@ import Testing
     let few = integers(UInt8.self).atLeast(1).atMost(9)
     let lines = any(Line.self).with(\Line.quantity, few)
     #expect(try replayed(lines, "0 1") == (Line(quantity: 1, gift: true), "0/8 1/1"))
-    let orders = any(Order.self).with(\Line.quantity, few)
+    let orders = any(Ticket.self).with(\Line.quantity, few)
     for order in sampled(orders, seed: 3, count: 200) {
       #expect(order.lines.allSatisfy { line in (1...9).contains(line.quantity) })
     }
@@ -97,15 +97,15 @@ import Testing
 
   @Test func aFieldOfATypeNeverDrawnIsRefused() {
     #expect(
-      refusal(any(Line.self).with(\Order.lines, lists(any(Line.self))))
-        == "proptastic: any(Line.self).with(…) names a field of Order that's never drawn, because "
-        + "Line holds no Order.")
+      refusal(any(Line.self).with(\Ticket.lines, lists(any(Line.self))))
+        == "proptastic: any(Line.self).with(…) names a field of Ticket that's never drawn, because "
+        + "Line holds no Ticket.")
   }
 
   @Test func aKeyPathThatIsntAFieldDrawnIsRefused() {
     #expect(
-      refusal(any(Order.self).with(\Line.double, elements(4)))
-        == "proptastic: any(Order.self).with(…) names a field of Line, of type Int, that Line "
+      refusal(any(Ticket.self).with(\Line.double, elements(4)))
+        == "proptastic: any(Ticket.self).with(…) names a field of Line, of type Int, that Line "
         + "doesn't draw by type.")
   }
 
