@@ -2,7 +2,7 @@
 let numeralEdgeChance = 1.0 / 8
 
 /// How often a plain numeral has a point and digits after it.
-let fractionChance = 1.0 / 4
+let numeralFractionChance = 1.0 / 4
 
 /// The most digits after a point.
 let mostFractionDigits: UInt64 = 3
@@ -41,7 +41,7 @@ public struct Numerals: Domain {
       return numeralEdges[Int(source.even(UInt64(numeralEdges.count - 1)))]
     }
     var text = String(whole.draw(source))
-    if source.flag(fractionChance) {
+    if source.flag(numeralFractionChance) {
       text += "."
       let digits = 1 + source.choice(mostFractionDigits - 1)
       for _ in 0..<digits {
