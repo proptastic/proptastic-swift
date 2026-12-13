@@ -93,10 +93,9 @@ extension Search {
 
     /// The `top` most compared values, the most first, then the lowest.
     var ranked: [Compared] {
-      let byCount = Swift.Dictionary(grouping: counts.keys) { counts[$0, default: 0] }
-      let ordered = byCount.keys.sorted().reversed().flatMap { count in
-        byCount[count, default: []].sorted()
-      }
+      let byCount = Dictionary(grouping: counts, by: \.value)
+      let groups = byCount.keys.sorted().reversed().compactMap { byCount[$0] }
+      let ordered = groups.flatMap { group in group.map(\.key).sorted() }
       return ordered.prefix(Self.top).map(Compared.init(order:))
     }
 

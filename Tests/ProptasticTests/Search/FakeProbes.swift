@@ -3,7 +3,7 @@
 /// Coverage a test makes by hand, for searches run without an instrumented build: a check calls
 /// `hit` where instrumented code would bump a counter, and `compared` where it would compare with
 /// a constant. Each test has its own, as Swift Testing runs tests at once.
-final class FakeProbes: Probes {
+final class FakeProbes: Probes, @unchecked Sendable {
   /// How many counters it has: 0 is a build without coverage.
   let counters: Int
   /// How many of them are loaded, the denominator of the branches reached.

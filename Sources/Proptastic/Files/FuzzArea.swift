@@ -44,7 +44,7 @@ struct FuzzArea {
   /// isn't an input is left out, as the corpus leaves one out.
   func inputs() -> [Choices] {
     Store.texts(in: folder).compactMap { file in
-      let text = (try? Store.read(file)) ?? nil
+      let text = (try? Store.read(file)).flatMap { $0 }
       let line = text?.lines.first { $0.hasPrefix(Self.prefix) }
       return line.flatMap { try? Choices(parsing: String($0.dropFirst(Self.prefix.count))) }
     }

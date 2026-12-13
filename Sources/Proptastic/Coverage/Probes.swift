@@ -20,8 +20,8 @@ protocol Probes {
   /// Sets every counter to 0, before an input runs.
   func reset()
 
-  /// The counts since the last reset into `counts`, one for each counter, those that don't count
-  /// at 0, so the features an input reaches are only ever of the code covered (decision 170).
+  /// The counts since the last reset into `counts`, one for each counter that counts, in order,
+  /// so the features an input reaches are only ever of the code covered (decision 170).
   func snapshot(into counts: inout [UInt8])
 
   /// Starts keeping the comparisons the code makes, `true`, or stops; either forgets those kept.
