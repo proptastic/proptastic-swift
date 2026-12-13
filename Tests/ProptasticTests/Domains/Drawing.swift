@@ -13,9 +13,7 @@ func sampled<D: Domain>(_ domain: D, seed: UInt64, count: Int) -> [D.Value] {
   return (0..<count).map { _ in source.draw(domain) }
 }
 
-/// Why `domain` has no values, as its property would say; nil when it has some.
+/// Why `domain` has no values, as its property would say before drawing; nil when it has some.
 func refusal<D: Domain>(_ domain: D) -> String? {
-  let source = Source.replay(Choices([]))
-  _ = source.draw(domain)
-  return source.refusal
+  Proptastic.refusal(of: domain)
 }

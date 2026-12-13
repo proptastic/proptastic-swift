@@ -190,3 +190,41 @@ extension Array {
     #expect(tries.all.isEmpty)
   }
 }
+
+@Suite struct DiscardedByADomainTests {
+  @Test func aFilterThatKeepsNothingGivesUpNamingTheFilter() async throws {
+    let issues = await reported { reporting in
+      await forAll(booleans().filter { _ in false }).tries(2).check(reporting: reporting) { _ in }
+    }
+    #expect(
+      try #require(issues.only).hasPrefix(
+        "proptastic: aFilterThatKeepsNothingGivesUpNamingTheFilter() gave up after 21 tries: a "
+          + "filter rejected 100% of them (21), so only 0 were checked."))
+  }
+
+  /// A domain refused only once drawn, inside your own, is said when a try draws it.
+  @Test func aDomainRefusedInsideYourOwnIsSaidWhenDrawn() async throws {
+    let refused = domain { source in source.draw(integers().atLeast(1).atMost(0)) }
+    let issues = await reported { reporting in
+      await forAll(refused).check(reporting: reporting) { _ in }
+    }
+    #expect(try #require(issues.only).hasPrefix("proptastic: integers().atLeast(1).atMost(0)"))
+  }
+
+  @Test func aRefusalAmongSeveralDrawsIsSaid() async throws {
+    let property = forAll(booleans(), integers().atLeast(1).atMost(0))
+    let issues = await reported { reporting in
+      await property.check(reporting: reporting) { flag, number in _ = (flag, number) }
+    }
+    #expect(try #require(issues.only).hasPrefix("proptastic: integers().atLeast(1).atMost(0)"))
+  }
+
+  /// A domain that can't draw at all, as `elements` of nothing, is said before any try draws it.
+  @Test func aDomainThatCantDrawIsSaidBeforeAnyTry() async throws {
+    let issues = await reported { reporting in
+      await forAll(elements([Int]())).check(reporting: reporting) { _ in }
+    }
+    #expect(try #require(issues.only) == "proptastic: elements(…) needs at least one value")
+  }
+
+}
