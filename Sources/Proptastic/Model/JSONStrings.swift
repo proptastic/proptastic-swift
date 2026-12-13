@@ -25,7 +25,9 @@ extension JSONReader {
     }
     guard let unit = hex(at) else { throw wrong("four hex digits") }
     at += 4
-    guard UTF16.isLeadSurrogate(unit), bytes[at...].starts(with: Array("\\u".utf8)),
+    // A trail surrogate after another code unit makes a character with it, or, after one that
+    // leads none, the replacement character it would make alone.
+    guard bytes[at...].starts(with: Array("\\u".utf8)),
       let trail = hex(at + 2), UTF16.isTrailSurrogate(trail)
     else { return String(decoding: [unit], as: UTF16.self) }
     at += 6
