@@ -5,20 +5,19 @@ let flakyWarning = """
   time, shared state, threads or iteration order. A pinned example will be flaky too.
   """
 
-/// A failure a random try found, as shrinking takes it: the input, the fault, and its drawn values
-/// as the failure shows them.
+/// A failure a random try found, as shrinking takes it: the input, the fault, and its drawn values.
 struct Caught {
   var found: Found
   var fault: Fault
-  var values: [Spelled]
+  var values: [Any]
 }
 
-/// A try that failed, replayed keeping its spans: how it failed, what it drew, and its drawn values
-/// as the failure shows them.
+/// A try that failed, replayed keeping its spans: how it failed, what it drew, and its drawn
+/// values.
 struct Trial {
   let fault: Fault
   let drawn: Typed
-  let values: [Spelled]
+  let values: [Any]
 }
 
 extension Property {
@@ -35,8 +34,7 @@ extension Property {
       : "\(run.name) failed after \(counted(found.tries, "try", "tries"))"
     let failure = Failure(
       message: shrunk.fault.message, header: "\(header) (seed \(found.seed))",
-      values: shrunk.values,
-      shrunk: found.shrunk, flaky: found.flaky)
+      input: input(shrunk.values, noting: found.choices), shrunk: found.shrunk, flaky: found.flaky)
     run.failed(failure, found: found)
   }
 

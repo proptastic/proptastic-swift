@@ -52,7 +52,7 @@ struct Package {
 
 /// The counterexample a report shows.
 func shownIn(_ report: String?) -> String {
-  String(report?.split(separator: "counterexample: ").last ?? "")
+  String(report?.split(separator: "counterexample: ").last?.prefix { $0 != "\n" } ?? "")
 }
 
 @Suite struct KeptTests {
@@ -107,7 +107,8 @@ func shownIn(_ report: String?) -> String {
     #expect(
       try #require(again.only).hasSuffix(
         "aFailureSavesItsCounterexampleWhichTheNextRunReplaysFirst() failed on its saved "
-          + "counterexample (seed 0x5eed)\n  counterexample: \(digit)"))
+          + "counterexample (seed 0x5eed)\n  counterexample: \(digit)\n"
+          + "          pin it: .example(\(digit) as UInt64)"))
     let replayed = try package.event()
     #expect(replayed["id"] as? String == failed["id"] as? String)
     #expect(replayed["tries"] as? Int == 0)
@@ -130,8 +131,9 @@ func shownIn(_ report: String?) -> String {
         aFailuresEventSaysWhatItsReportSays() failed after \
         \(counted(tries, "try", "tries")) (seed 0x5eed)
           shrunk counterexample: \(digit)
+                         pin it: .example(\(digit) as UInt64)
         """)
-    #expect(failed.keys.contains("pin") && failed["pin"] is NSNull)
+    #expect(failed["pin"] as? String == ".example(\(digit) as UInt64)")
   }
 
   @Test func aSavedCounterexampleThatPassesGoes() async throws {
