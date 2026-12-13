@@ -141,7 +141,8 @@ func told<each Value>(
       ])
     let many = await told(forAll(Digits()).seed(0x5eed).tries(9)) { _ in }
     #expect(many.lines.isEmpty)
-    let none = await told(forAll(Digits()).tries(0)) { _ in }
+    let one = integers(UInt8.self).atMost(0)
+    let none = await told(forAll(one).tries(0)) { _ in }
     #expect(none.lines.isEmpty && none.issues.isEmpty)
   }
 
@@ -159,7 +160,7 @@ func told<each Value>(
 
   @Test func aLineOfAnotherShapeIsntPaintedAsTheHint() {
     for line in [
-      "x passed 1 try · this draws 1 value: .exhaustively() checks them",
+      "x passed 1 try · this draws 1 value: .exhaustively() checks them ALL",
       "x passes 1 try · this draws 1 value: .exhaustively() checks them all",
       "x passed 1 try, this draws 1 value: .exhaustively() checks them all",
       "x passed 1 try · it draws 1 value: .exhaustively() checks them all",
@@ -177,5 +178,20 @@ func told<each Value>(
       seen.add("\(flag)")
     }
     #expect(seen.all == ["false", "true"])
+  }
+
+  @Test func theCorpusRunsBeforeEveryValue() async throws {
+    let package = try Package()
+    let kept = Corpus(
+      root: package.root.appendingPathComponent(".proptastic/corpus"),
+      key: "ProptasticTests.ExhaustiveTests/theCorpusRunsBeforeEveryValue()",
+      shape: "ProptasticTests.Digits")
+    for text in ["7/9", "8/9"] { try kept.add(try Choices(parsing: text), input: text) }
+    let tried = Seen()
+    let property = forAll(Digits()).exhaustively()
+    await property.check(reporting: Reporting { _ in }, keeping: package.origin) { digit in
+      tried.add("\(digit)")
+    }
+    #expect(tried.all == ["7", "8", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"])
   }
 }
