@@ -128,8 +128,8 @@ private enum Both: Encodable {
 
   func encode(to encoder: any Encoder) throws {
     var object = encoder.container(keyedBy: Keys.self)
-    try object.encodeNil(forKey: .one)
-    try object.encodeNil(forKey: .other)
+    _ = object.nestedContainer(keyedBy: Keys.self, forKey: .one)
+    _ = object.nestedContainer(keyedBy: Keys.self, forKey: .other)
   }
 }
 
@@ -241,7 +241,7 @@ private struct Nesting: Encodable {
 
   @Test func aCaseIsItsNameOrTaggedWithIt() throws {
     #expect(try line(Instruction.close) == #""close""#)
-    #expect(try line(Both.both) == #"{"one":null,"other":null}"#)
+    #expect(try line(Both.both) == #"{"one":{},"other":{}}"#)
     #expect(try line(Silent()) == "{}")
     #expect(try line(Instruction.deposit(amount: 5)) == #"{"deposit":{"amount":5}}"#)
     #expect(try line(Instruction.withdraw(3)) == #"{"withdraw":3}"#)

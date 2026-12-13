@@ -40,11 +40,14 @@ private func allows(_ model: String, _ code: ModelJSON) throws -> Bool {
 
   @Test func aLineReadsEscapesAndAnyCharacter() throws {
     #expect(try read(#""a\"b\\c\/d\ne\tf\rg\bh\fi""#) == .text("a\"b\\c/d\ne\tf\rg\u{8}h\u{c}i"))
-    #expect(try read(#""été""#) == .text("été"))
-    #expect(try read(#""😀!""#) == .text("😀!"))
+    #expect(try read(#""\u00e9t\u00E9""#) == .text("été"))
+    #expect(try read(#""\ud83d\ude00!""#) == .text("😀!"))
     #expect(try read(#""\ud83d""#) == .text("\u{fffd}"))
     #expect(try read(#""\ud83dx""#) == .text("\u{fffd}x"))
     #expect(try read(#""\ud83d\n""#) == .text("\u{fffd}\n"))
+    #expect(try read(#""\ud83d\u0041""#) == .text("\u{fffd}A"))
+    #expect(try read(#""\ude00\ud83d""#) == .text("\u{fffd}\u{fffd}"))
+    #expect(try read(#""\ud83d\u00e9""#) == .text("\u{fffd}é"))
     #expect(try read("\"日本\"") == .text("日本"))
   }
 
