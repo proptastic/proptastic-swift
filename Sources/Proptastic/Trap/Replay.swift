@@ -38,7 +38,7 @@ extension Run {
   /// What the signal handler says should one of its tries trap (S10): which property crashed, on
   /// which seed, and the line to run it again, before Swift's own crash report.
   var crashLine: String {
-    let rerun = Rerun.line(test.id, seed: seed, launch: launch, commands: settings.commands)
+    let rerun = Rerun.line(tested.id, seed: seed, launch: launch, commands: settings.commands)
     return "proptastic: \(name) crashed (seed \(seed)); \(nextRun)\n"
       + (rerun.map { line in "  rerun: \(line)\n" } ?? "")
   }
@@ -89,7 +89,7 @@ extension Property {
   func crashPasses(_ run: inout Run, _ environment: [String: String]) async -> Bool {
     guard let kept = run.kept else { return true }
     if let crashed = kept.crashed(),
-      let children = Children.replaying(run.test, kept, environment),
+      let test = run.tested.test, let children = Children.replaying(test, kept, environment),
       await reportedCrash(crashed.trying, run, children)
     {
       return false
