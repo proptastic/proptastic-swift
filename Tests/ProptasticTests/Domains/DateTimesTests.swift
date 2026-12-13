@@ -77,4 +77,14 @@ private func drawn(_ domain: DateTimes, _ choices: String...) throws -> [String]
       refusal(dateTimes().every(.seconds(7)).atLeast(moment(2026, 1, 1)))
         == refusal(dateTimes().every(.seconds(7))))
   }
+
+  /// Near 2001 a `Date` holds less than a nanosecond, so the nanosecond nearest a bound can be
+  /// past it: the bound moves in until its `Date` holds to it.
+  @Test func aBoundBetweenNanosecondsMovesIn() throws {
+    let low = Date(timeIntervalSinceReferenceDate: 0.123_456_789_123_4)
+    #expect(try replayed(dateTimes().atLeast(low), "").value >= low)
+    let high = Date(timeIntervalSinceReferenceDate: 0.123_456_788_6)
+    let last = "0 0 \(UInt64.max) 1 \(UInt64.max)"
+    #expect(try replayed(dateTimes().atMost(high), last).value <= high)
+  }
 }

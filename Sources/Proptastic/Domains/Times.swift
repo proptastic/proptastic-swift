@@ -112,9 +112,10 @@ public struct Times: Domain, Refusing {
 
 /// Why `kept` has no time of day, where a bound moved it past the day's ends; nil when it hasn't.
 private func past(_ written: Written, _ kept: Times.Kept) -> String? {
-  guard kept.low.nanos >= nanosPerDay || kept.high.nanos >= nanosPerDay else { return nil }
+  // Past the last nanosecond by one, or before midnight, wrapped to the largest.
+  guard kept.low.nanos == nanosPerDay || kept.high.nanos == .max else { return nil }
   let relation =
-    kept.low.nanos >= nanosPerDay ? "later than 23:59:59.999999999" : "sooner than 00:00"
+    kept.low.nanos == nanosPerDay ? "later than 23:59:59.999999999" : "sooner than 00:00"
   return "proptastic: \(written.said) has no values, because no time of day is \(relation)."
 }
 

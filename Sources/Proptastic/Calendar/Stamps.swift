@@ -64,9 +64,8 @@ struct Stamps {
   /// as `said`; an unsaid bound as `Days` takes one. A low bound off the grid moves to its next
   /// point. Refused with none, or a step that doesn't divide a day.
   init(said: String, low: DateTime?, high: DateTime?, step: Step?) throws(Refused) {
-    let low =
-      try step.map { step throws(Refused) in try onGrid(from: low, step.dividingADay(said)) }
-      ?? low
+    let grid = try step?.dividingADay(said)
+    let low = grid.map { grid in onGrid(from: low, grid) } ?? low
     if let low, let high, low > high {
       throw Refused(
         reason: """
@@ -75,17 +74,19 @@ struct Stamps {
           """)
     }
     days = try Days(said: said, low: low?.day, high: high?.day, leaving: [])
-    let times = { (day: Day?) throws(Refused) in
+    // Each day with a bound on it has a point of the grid: the low bound is one, and a high
+    // bound's day starts with one unless the low bound is on it too.
+    let times = { (day: Day?) in
       let from = low.flatMap { low in low.day == day ? low.time : nil }
       let to = high.flatMap { high in high.day == day ? high.time : nil }
-      return try Clock(
-        said: said, low: from ?? TimeOfDay(nanos: 0),
-        high: to ?? TimeOfDay(nanos: nanosPerDay - 1), step: step)
+      return Clock(
+        low: from ?? TimeOfDay(nanos: 0), high: to ?? TimeOfDay(nanos: nanosPerDay - 1),
+        grid: grid)
     }
-    anyDay = try times(nil)
+    anyDay = times(nil)
     var boundDays: [Day: Clock] = [:]
     for day in [low?.day, high?.day].compactMap({ $0 }) {
-      boundDays[day] = try times(day)
+      boundDays[day] = times(day)
     }
     self.boundDays = boundDays
   }

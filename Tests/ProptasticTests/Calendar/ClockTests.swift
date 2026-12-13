@@ -107,4 +107,11 @@ private let quarterHours = Step(nanos: 900 * nanosPerSecond, said: "15m")
     let one = try replayed(drawing(clock(at(3, 9), at(3, 9))), "")
     #expect(one.value == at(3, 9) && one.choices == "0/0")
   }
+
+  /// A second before the high bound's takes any fraction; the high bound's own, up to its.
+  @Test func aFractionIsHeldOnlyOnTheHighBoundsSecond() throws {
+    try draws(
+      clock(at(0), at(5, 100)),
+      [("0 1 max", "00:00:00.999999999"), ("5 1 max", "00:00:05.000000100")])
+  }
 }

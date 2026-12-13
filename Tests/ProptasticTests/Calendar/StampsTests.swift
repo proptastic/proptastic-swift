@@ -95,4 +95,8 @@ private let march = Day(year: 2026, month: 3, day: 1)
     #expect(at(march, 59) < at(march, 60) && at(march, 86_399) < at(march.plus(1), 0))
     #expect(at(march, 0, 250_000).description == "2026-03-01T00:00:00.000250")
   }
+
+  @Test func aLowBoundPastTheLastDayIsRefused() {
+    #expect(refused(at(dayLimits.last.plus(1), 0), nil)?.contains("is after") == true)
+  }
 }

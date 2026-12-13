@@ -88,4 +88,15 @@ private let max = UInt64.max
     #expect(refusal(refused.atMost(.seconds(9))) == refusal(refused))
     #expect(refusal(durations().atLeast(.seconds(2)).atMost(.seconds(2))) == nil)
   }
+
+  @Test func aFractionIsHeldToTheBoundsOnTheirSeconds() throws {
+    let toFiveAndAHalf = durations().atLeast(.zero).atMost(.milliseconds(5_500))
+    #expect(try drawn(toFiveAndAHalf, "0 10 1 \(max)") == [.milliseconds(5_500)])
+    #expect(
+      try drawn(durations().greaterThan(.seconds(5)), "0 0 1 \(max)") == [
+        .seconds(5) + .nanoseconds(999_999_999)
+      ])
+    #expect(try replayed(durations().atLeast(.seconds(5)).atMost(.seconds(5)), "").choices == "0/0")
+    #expect(try replayed(durations(), "1 99") == (.seconds(-90_000), "1/1 10/10"))
+  }
 }

@@ -75,20 +75,25 @@ enum Clock {
           Swap the bounds, or drop one.
           """)
     }
-    guard let step else {
-      let seconds = (low.nanos / nanosPerSecond, high.nanos / nanosPerSecond)
-      self = .free(low: low, high: high, seconds: everyOf(seconds.0, seconds.1))
-      return
-    }
-    let nanos = try step.dividingADay(said)
-    let first = (low.nanos + nanos - 1) / nanos
-    let last = high.nanos / nanos
-    guard first <= last else {
+    let grid = try step?.dividingADay(said)
+    if let step, let grid, (low.nanos + grid - 1) / grid > high.nanos / grid {
       throw Refused(
         reason: "proptastic: \(said) has no values: no time between its bounds is a whole "
           + "\(step.said) from midnight")
     }
-    self = .onGrid(step: nanos, first: first, points: everyOf(0, last - first))
+    self.init(low: low, high: high, grid: grid)
+  }
+
+  /// The times from `low` to `high`, on a grid of `grid` nanoseconds where there is one: a grid
+  /// that divides a day, with a point between them.
+  init(low: TimeOfDay, high: TimeOfDay, grid: UInt64?) {
+    guard let grid else {
+      let seconds = (low.nanos / nanosPerSecond, high.nanos / nanosPerSecond)
+      self = .free(low: low, high: high, seconds: everyOf(seconds.0, seconds.1))
+      return
+    }
+    let first = (low.nanos + grid - 1) / grid
+    self = .onGrid(step: grid, first: first, points: everyOf(0, high.nanos / grid - first))
   }
 
   /// A time: a grid's point, or a second and, one try in 8, its fraction.

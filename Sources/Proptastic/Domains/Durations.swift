@@ -136,7 +136,7 @@ extension Step {
   init(_ length: Duration) {
     let nanos = nanoseconds(length, up: false)
     let whole = nanoseconds(length, up: true) == nanos
-    let held = whole && nanos > 0 && nanos <= Int128(nanosPerDay)
+    let held = whole && nanos >= 1 && nanos <= Int128(nanosPerDay)
     self.init(nanos: held ? UInt64(nanos) : 0, said: sourceText(of: length))
   }
 }

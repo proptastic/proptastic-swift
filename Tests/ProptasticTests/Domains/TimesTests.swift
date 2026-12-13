@@ -73,4 +73,9 @@ private func drawn(_ domain: some Domain<Date>, _ choices: String...) throws -> 
     #expect(refusal(times().atLeast(Date(timeIntervalSince1970: 1e18))) != nil)
     #expect(refusal(times().every(.milliseconds(250))) == nil)
   }
+
+  @Test func aRangeWithNoEdgeDrawsNoEdgeFlag() throws {
+    #expect(try replayed(times().atLeast(time(1)).atMost(time(2)), "").choices == "0/1 0/1")
+    #expect(try replayed(times(), "1 99") == (time(86_399, 999_999_999), "1/1 11/11"))
+  }
 }

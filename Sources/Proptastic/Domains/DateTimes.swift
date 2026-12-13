@@ -91,7 +91,7 @@ public struct DateTimes: Domain, Refusing {
       at = at.moved(bound.direction)
     }
     var kept = kept
-    if bound.direction > 0 {
+    if bound.raises {
       kept.low = at
     } else {
       kept.high = at
@@ -107,7 +107,12 @@ enum BoundWord {
   /// Which way a bound moves, a nanosecond at a time, until a date holds to it: later for a low
   /// bound, sooner for a high one.
   var direction: Int64 {
-    self == .atLeast || self == .greaterThan ? 1 : -1
+    raises ? 1 : -1
+  }
+
+  /// Whether it's a low bound, raising the range's least.
+  var raises: Bool {
+    self == .atLeast || self == .greaterThan
   }
 
   /// Whether `at` is within this bound of `date`.
