@@ -66,6 +66,7 @@ func trappingFrom5() -> Children {
           shrunk counterexample: 5
         """)
     try savedAndKeptAsACrash(in: package)
+    #expect(try package.event()["tries"] as? Int == index + 1)
   }
 
   /// That the counterexample `package` holds is a 5, its event written, kept as the next run's
@@ -157,11 +158,12 @@ func trappingFrom5() -> Children {
     #expect(shownIn(reports.only) == "7")
   }
 
-  @Test func aShrunkInputThatDoesntTrapAgainIsDroppedForTheOneFound() async throws {
+  @Test(arguments: [nil, Fault(message: "B", kind: .trapped(at: "B.swift:2"))])
+  func aShrunkInputThatDoesntTrapSoAgainIsDroppedForTheOneFound(again: Fault?) async throws {
     let fives = Calls()
     let children = Children(at: "SumTests/SumTests.swift:12") { running in
       guard let digit = digit(of: running), digit >= 5 else { return nil }
-      return digit == 5 && fives.next() > 0 ? nil : trapAtA(digit)
+      return digit == 5 && fives.next() > 0 ? again : trapAtA(digit)
     }
     let reports = await reported { reporting in
       guard let run = try? keptRun(reporting, in: Package()) else { return }
@@ -171,6 +173,23 @@ func trappingFrom5() -> Children {
     #expect(report.hasPrefix("A.swift:1: Fatal error: 8\n"))
     #expect(
       report.hasSuffix(", replayed in \(children.started) child processes\n  counterexample: 8"))
+  }
+
+  @Test(arguments: ["rejected", "refused"])
+  func aCandidateWhoseDrawIsRejectedOrRefusedIsntRunInAChild(by: String) async throws {
+    let refused = integers(UInt64.self).atLeast(1).atMost(0)
+    let domain: Made<UInt64> = domain { source in
+      let digit = source.draw(Digits())
+      guard digit < 3 else { return digit }
+      if by == "rejected" { source.reject(by: "a test") }
+      return by == "rejected" ? digit : source.draw(refused)
+    }
+    let children = Children(at: "SumTests/SumTests.swift:12") { _ in trapAtA(0) }
+    let reports = await reported { reporting in
+      guard let run = try? keptRun(reporting, in: Package()) else { return }
+      _ = await forAll(domain).reportedCrash(.choices(Choices(under(9, [7]))), run, children)
+    }
+    #expect(shownIn(reports.only) == "3")
   }
 
   @Test func theLineAHandlerSaysNamesThePropertyItsSeedAndItsRerunLine() throws {
@@ -245,16 +264,19 @@ func trappingFrom5() -> Children {
     let package = try Package()
     let kept = try #require(try keptRun(Reporting { _ in }, in: package).kept)
     let seen = Seen()
+    let calls = Calls()
     _ = await reported { reporting in
       await forAll(Digits()).example(4).seed(0x5eed).tries(2).check(
         reporting: reporting, keeping: package.origin
-      ) { _ in seen.add(contents(kept.running) ?? "none") }
+      ) { _ in
+        seen.add(contents(kept.running) ?? "none")
+        try assume(calls.next() != 1)
+      }
     }
+    // The first random try is discarded, and counts among the tries the index says.
     let at = "at=SumTests/SumTests.swift:12\n"
-    #expect(
-      seen.all == [
-        at + "example=1\n", at + "seed=0x5eed\ntry=0\n", at + "seed=0x5eed\ntry=1\n",
-      ])
+    let random = (0...2).map { index in at + "seed=0x5eed\ntry=\(index)\n" }
+    #expect(seen.all == [at + "example=1\n"] + random)
   }
 }
 
@@ -271,7 +293,7 @@ func trappingFrom5() -> Children {
         environment: [Children.variable: file.path]
       ) { digit in
         seen.add("\(digit)")
-        #expect(digit > 100)
+        throw Broke()
       }
     }
     #expect(reports.isEmpty)

@@ -96,7 +96,8 @@ private func onTrap(
   Signals.handOn(signal, info)
 }
 
-/// The `crashed` line as bytes, made before any handler reads them.
+/// The `crashed` line as bytes, made, with their count, before any handler reads them: a global
+/// is made the first time it's read, which a signal handler mustn't be the one to do.
 nonisolated(unsafe) private let crashedBytes: UnsafeMutablePointer<UInt8> = {
   let bytes = Array(Running.crashedLine.utf8)
   let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: bytes.count)
@@ -109,42 +110,43 @@ private let crashedCount = Running.crashedLine.utf8.count
 
 /// One run's running file, kept open, and what the handler says should one of its tries trap.
 /// Before each try it writes which try runs and arms the thread; after it, disarms; and when the
-/// run ends, deletes the file, as no try of it trapped.
+/// run ends, deletes the file, as no try of it trapped. The file is closed, and what the handler
+/// reads freed, when the watch goes.
 final class Watch: @unchecked Sendable {
   private let file: URL
   private let at: String
-  private let descriptor: Int32
+  private let handle: FileHandle
+  /// What the handler reads, `Armed` and the message's bytes after it, in one block of memory
+  /// that lives as long as the watch.
+  private let storage: ManagedBuffer<Armed, UInt8>
   private let armed: UnsafeMutablePointer<Armed>
 
   /// Watches the property at `at`, `fileID:line`, its file `file`, saying `message` should a try
   /// trap; nil when the file can't be opened, as files never fail a test.
   init?(file: URL, at: String, message: String) {
     _ = Signals.installed
-    _ = crashedBytes
+    _ = (crashedBytes, crashedCount)
     try? Folder.make(file.deletingLastPathComponent())
     let descriptor = open(file.path, O_CREAT | O_TRUNC | O_WRONLY, 0o644)
-    guard descriptor >= 0 else { return nil }
+    guard descriptor != -1 else { return nil }
+    handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
     let bytes = Array(message.utf8)
-    let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: bytes.count)
-    buffer.initialize(from: bytes, count: bytes.count)
-    armed = .allocate(capacity: 1)
-    armed.initialize(to: Armed(message: buffer, count: bytes.count, file: descriptor, end: 0))
+    storage = ManagedBuffer.create(minimumCapacity: bytes.count) { storage in
+      storage.withUnsafeMutablePointerToElements { message in
+        message.initialize(from: bytes, count: bytes.count)
+        return Armed(message: message, count: bytes.count, file: descriptor, end: 0)
+      }
+    }
+    armed = storage.withUnsafeMutablePointerToHeader { armed in armed }
     self.file = file
     self.at = at
-    self.descriptor = descriptor
-  }
-
-  deinit {
-    close(descriptor)
-    armed.pointee.message.deallocate()
-    armed.deallocate()
   }
 
   /// Runs `body` as `trying`, written first, the thread armed while it runs.
   func around(_ trying: Trying, _ body: () -> Void) {
     let text = Array(Running(at: at, trying: trying).text.utf8)
-    _ = ftruncate(descriptor, 0)
-    _ = pwrite(descriptor, text, text.count, 0)
+    _ = ftruncate(handle.fileDescriptor, 0)
+    _ = pwrite(handle.fileDescriptor, text, text.count, 0)
     armed.pointee.end = off_t(text.count)
     Signals.around(armed, body)
   }

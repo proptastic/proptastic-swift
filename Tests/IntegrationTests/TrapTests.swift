@@ -94,6 +94,8 @@ func endingWith70Or71() {
     let fatal = try #require(crash.said.range(of: "Fatal error: Index out of range"))
     #expect(crash.said[fatal.upperBound...].contains(named))
     let next = try runAgain(files.merging([part: "next"]) { _, given in given })
+    // Reported as any failure, and the run ends there: the test fails, the process doesn't crash.
+    #expect(next.status == 1 && !next.signalled)
     #expect(next.said.contains("Fatal error: Index out of range"))
     #expect(
       next.said.contains(
@@ -105,7 +107,8 @@ func endingWith70Or71() {
   @Test func aSignalRaisedInATryReachesTheHandlerThatWasThereBefore() async throws {
     if ProcessInfo.processInfo.environment[part] == "raised" {
       endingWith70Or71()
-      return await forAll(0...1).check { _ in _ = raise(SIGTRAP) }
+      // One try: a second would reach the handler that was there before by itself.
+      return await forAll(0...1).tries(1).check { _ in _ = raise(SIGTRAP) }
     }
     let raised = try runAgain([
       part: "raised", "PROPTASTIC_DIR": scratch().path, "PROPTASTIC_CORPUS": "off",
