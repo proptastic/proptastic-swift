@@ -20,11 +20,8 @@ func addsAndClears() -> Steps<Int32> {
 func isEven(_ number: Int32) -> Bool { number % 2 == 0 }
 
 @Suite struct SpanTests {
-  /// The contract's examples that draw strings, which come with them (SL3).
-  static let awaiting = [
-    "maps(integers(), strings())", "strings()", "domain(integers(), strings(), constructor)",
-    "oneOf(integers(), strings())",
-  ]
+  /// The contract's examples a Swift test can't draw yet: none, every one is held.
+  static let awaiting: [String] = []
 
   /// Each of the contract's domains as Swift writes it, `integers()` the 32-bit ones Java's are.
   static let domains: [String: @Sendable (String) throws -> String] = [
@@ -39,6 +36,15 @@ func isEven(_ number: Int32) -> Bool { number % 2 == 0 }
     "steps(start).step(\"add\", integers(), add).step(\"clear\", clear)": {
       try spans(StepsDomain(steps: addsAndClears()), $0)
     },
+    "maps(integers(), strings())": { try spans(maps(integers(Int32.self), strings()), $0) },
+    "strings()": { try spans(strings(), $0) },
+    "domain(integers(), strings(), constructor)": {
+      try spans(domain(integers(Int32.self), strings()) { number, text in "\(number) \(text)" }, $0)
+    },
+    // `map` adds no span, so a number written as text draws as the number does.
+    "oneOf(integers(), strings())": {
+      try spans(oneOf(integers(Int32.self).map { number in "\(number)" }, strings()), $0)
+    },
   ]
 
   @Test func eachDrawsTheContractsSpans() throws {
@@ -52,7 +58,7 @@ func isEven(_ number: Int32) -> Bool { number % 2 == 0 }
       #expect(try draw(choices) == example["spans"] as? String, "\(domain) from \(choices)")
       checked += 1
     }
-    #expect(checked == 9)
+    #expect(checked == 13)
   }
 
   @Test func theLabelsAreTheContracts() throws {

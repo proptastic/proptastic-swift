@@ -63,13 +63,20 @@ public struct Strings: Domain, Refusing, Equatable {
     self.refusal = refusal ?? spec.sizing.refusal
   }
 
-  /// Its least length, then one more character for each flag that comes up, to its most; then,
-  /// where it's blank and mustn't be, one place drawn again.
+  /// In a string's span, its least length, then one more character for each flag that comes up,
+  /// to its most, each in an element's span from its flag where it has one; then, where it's
+  /// blank and mustn't be, one place drawn again.
   public func draw(_ source: Source) -> String {
+    let string = source.open(.string)
+    defer { source.close(string) }
     var text: [Unicode.Scalar] = []
     var blank = true
-    while text.count < least || (text.count < spec.sizing.most && source.flag(more)) {
-      let scalar = character(source, at: text.count)
+    while true {
+      let flag = source.mark
+      guard text.count < least || (text.count < spec.sizing.most && source.flag(more)) else {
+        break
+      }
+      let scalar = character(source, from: flag, at: text.count)
       blank = blank && whitespaceScalars.contains(scalar)
       text.append(scalar)
     }
@@ -81,13 +88,19 @@ public struct Strings: Domain, Refusing, Equatable {
     return String(drawn)
   }
 
-  /// The character at `at` in a string: from every character, after its lean to the edges, the
-  /// triggers and the clusters; from an alphabet, as it draws.
-  private func character(_ source: Source, at: Int) -> Unicode.Scalar {
-    guard case .all(let all) = letters else { return letters.draw(source) }
+  /// The character at `at` in a string, in an element's span from `flag`: from every character,
+  /// after its lean to the edges, the triggers and the clusters; from an alphabet, as it draws.
+  private func character(_ source: Source, from flag: Int, at: Int) -> Unicode.Scalar {
+    guard case .all(let all) = letters else {
+      let element = source.open(.element, from: flag)
+      defer { source.close(element) }
+      return letters.draw(source)
+    }
     all.lean(source, first: at == 0, room: spec.sizing.most - at) { after in
       at + after >= least
     }
+    let element = source.open(.element, from: flag)
+    defer { source.close(element) }
     return all.plain(source)
   }
 
