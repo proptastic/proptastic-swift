@@ -67,13 +67,13 @@ spec, not taste. SwiftLint (`.swiftlint.yml`) holds the limits the formatter can
     exception will be the fluent vocabulary's draws, written beside the rule when it comes.
 17. No force unwraps, force `try` or implicitly unwrapped optionals: say what's optional, and
     what happens when it's missing.
-18. Commits follow Conventional Commits and 50/72: `type(scope): subject` in at most 50
+18. Commits follow Conventional Commits and 42/72: `type(scope): subject` in at most 42
     characters, imperative and lower case; a blank line; then a body wrapped at 72 that says why.
     The types are `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore` and
     `revert`. `.githooks/commit-msg` checks each message (`just setup` turns it on), and CI checks
     every new commit. A pull request's title becomes its squash merge's subject with " (#N)"
-    added, so keep it to 50 less that suffix. Merge with `just merge <number> [body-file]`, never
-    `gh pr merge` by hand.
+    added, so it keeps to 42 too, and the squash subject to 50 up to #9999 (Brian, 13 Dec 2026).
+    Merge with `just merge <number> [body-file]`, never `gh pr merge` by hand.
 
 ## proptastic's own rules
 
