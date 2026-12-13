@@ -128,7 +128,7 @@ func shownIn(_ report: String?) -> String {
       failed["rendered"] as? String == """
         aFailuresEventSaysWhatItsReportSays() failed after \
         \(counted(tries, "try", "tries")) (seed 0x5eed)
-          counterexample: \(digit)
+          shrunk counterexample: \(digit)
         """)
     #expect(failed.keys.contains("pin") && failed["pin"] is NSNull)
   }
@@ -205,7 +205,8 @@ func shownIn(_ report: String?) -> String {
       tried.add("\(digit)")
       #expect(digit < 5)
     }
-    #expect(tried.all == [digit])
+    // The entry is the first try, and fails: what runs after it is its shrinking.
+    #expect(tried.all.first == digit)
     #expect(try #require(issues.only).contains("failed after 1 try (seed 0x1)"))
     #expect(try package.event()["fromCorpus"] as? Bool == true)
   }

@@ -12,7 +12,7 @@ public func forAll<each D: IntoDomain>(
   repeat refusals.append(refusal(of: each domain))
   repeat shapes.append(String(reflecting: type(of: each domain)))
   var property = Property(refusal: refusals.lazy.compactMap { $0 }.first) { source in
-    (repeat source.draw(each domain))
+    (repeat source.draw(each domain, in: .draw))
   }
   property.origin = Origin(fileID: fileID, filePath: filePath, line: line)
   property.shape = shapes.joined(separator: ", ")
@@ -25,7 +25,7 @@ public func forAll<each D: IntoDomain>(
 public func forAll<D: IntoDomain>(
   _ domain: D, fileID: String = #fileID, filePath: String = #filePath, line: Int = #line
 ) -> Property<D.Value> {
-  var property = Property(refusal: refusal(of: domain)) { source in source.draw(domain) }
+  var property = Property(refusal: refusal(of: domain)) { source in source.draw(domain, in: .draw) }
   property.origin = Origin(fileID: fileID, filePath: filePath, line: line)
   property.shape = String(reflecting: D.self)
   return property
@@ -113,10 +113,10 @@ public struct Property<each Value> {
   ) async -> Bool {
     for index in examples.indices {
       let example = examples[index]
-      if case .failed(let message) = await run.attempt({ try body(repeat each example) }) {
+      if case .failed(let fault) = await run.attempt({ try body(repeat each example) }) {
         let header = "\(run.name) failed on example \(index + 1) of \(examples.count)"
         run.failed(
-          Failure(message: message, header: header, values: drawn(repeat each example)),
+          Failure(message: fault.message, header: header, values: drawn(repeat each example)),
           example: index + 1)
         return false
       }
@@ -142,9 +142,10 @@ public struct Property<each Value> {
           run.giveUp(count)
           return
         }
-      case .failed(let message):
+      case .failed(let fault):
         let found = sources.found(after: count, on: source)
-        run.failed(message, values: drawn(repeat each input), found: found)
+        await failed(
+          Caught(found: found, fault: fault, values: drawn(repeat each input)), run, body)
         return
       }
     }
@@ -161,7 +162,7 @@ public struct Property<each Value> {
     switch await run.attempt(body) {
     case .passed: return .passed
     case .discarded: return .discarded(by: "assume")
-    case .failed(let message): return .failed(message)
+    case .failed(let fault): return .failed(fault)
     }
   }
 
@@ -180,7 +181,7 @@ let discardsPerTry = 10
 enum Ending {
   case passed
   case discarded(by: String)
-  case failed(String)
+  case failed(Fault)
 }
 
 /// How far the random tries have come.

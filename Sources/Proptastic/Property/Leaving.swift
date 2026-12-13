@@ -6,19 +6,27 @@ struct Failure {
   var message: String
   var header: String
   var values: [String]
+  /// Whether its input was shrunk.
+  var shrunk = false
+  /// Whether its input passed when it ran again.
+  var flaky = false
 
   /// The drawn values, one after another.
   var shown: String { values.joined(separator: ", ") }
 
-  /// proptastic's report, as the failure prints it after the check's message.
-  var rendered: String { "\(header)\n  counterexample: \(shown)" }
+  /// proptastic's report, as the failure prints it after the check's message: the counterexample
+  /// under `shrunk counterexample` where it was shrunk, and a flaky one's warning.
+  var rendered: String {
+    let key = shrunk ? "shrunk counterexample" : "counterexample"
+    return "\(header)\n  \(key): \(shown)" + (flaky ? "\n  ! " + flakyWarning : "")
+  }
 
   /// What every failure's event says: whether it shrank or was flaky, the input, the check's
   /// message.
   var said: [(String, JSON)] {
     let drawn = values.map { JSON.object([("name", .null), ("text", .string($0))]) }
     return [
-      ("shrunk", .bool(false)), ("flaky", .bool(false)),
+      ("shrunk", .bool(shrunk)), ("flaky", .bool(flaky)),
       ("counterexample", .object([("text", .string(shown)), ("values", .array(drawn))])),
     ]
   }
@@ -32,6 +40,11 @@ struct Found {
   var tries: Int
   var discarded: Int
   var fromCorpus: Bool
+  /// Whether it passed when it ran again.
+  var flaky = false
+  /// Whether it was shrunk, and how many candidates shrinking kept.
+  var shrunk = false
+  var steps = 0
 }
 
 /// Where each random try's choices come from: the corpus's entries first, then the stream the
@@ -76,7 +89,7 @@ extension Run {
 
   /// Reports a pinned example's failure, `example` counting from 1, and writes its event.
   func failed(_ failure: Failure, example: Int) {
-    report(failure.message, header: failure.header, counterexample: failure.shown)
+    report(failure)
     let fields = [("example", JSON.number(example))] + failure.said
     kept?.write(
       "property-failed",
@@ -86,13 +99,13 @@ extension Run {
   /// Reports a failure on an input the run found, saves its counterexample, adds it to the corpus
   /// when each one is recorded, and writes its event with the counterexample's id.
   func failed(_ failure: Failure, found: Found) {
-    report(failure.message, header: failure.header, counterexample: failure.shown)
+    report(failure)
     guard let kept else { return }
     let id = kept.save(found.choices, seed: found.seed)
     kept.add(found.choices, input: failure.shown)
     let counted: [(String, JSON)] = [
       ("id", .string(id)), ("tries", .number(found.tries)), ("discarded", .number(found.discarded)),
-      ("shrinkSteps", .number(0)), ("fromCorpus", .bool(found.fromCorpus)),
+      ("shrinkSteps", .number(found.steps)), ("fromCorpus", .bool(found.fromCorpus)),
       ("seed", .string(found.seed.description)),
     ]
     let after: [(String, JSON)] = [
@@ -102,13 +115,6 @@ extension Run {
       ("location", .null),
     ]
     kept.write("property-failed", counted + failure.said + after)
-  }
-
-  /// Reports the failure of a random try, `message` the check's, on the input whose drawn values
-  /// are `values`.
-  func failed(_ message: String, values: [String], found: Found) {
-    let header = "\(name) failed after \(counted(found.tries, "try", "tries")) (seed \(seed))"
-    failed(Failure(message: message, header: header, values: values), found: found)
   }
 
   /// Writes the event of a property that passed: its tries, corpus entries among them.
@@ -131,7 +137,7 @@ extension Property {
     guard let saved = run.kept?.saved() else { return true }
     let source = Source.replay(saved.choices)
     let input = draw(source)
-    guard case .failed(let message) = await triedOnce(run, source, { try body(repeat each input) })
+    guard case .failed(let bug) = await triedOnce(run, source, { try body(repeat each input) })
     else {
       run.kept?.passedSaved()
       return true
@@ -141,7 +147,7 @@ extension Property {
     let found = Found(
       choices: source.choices, seed: seed, tries: 0, discarded: 0, fromCorpus: false)
     run.failed(
-      Failure(message: message, header: header, values: drawn(repeat each input)), found: found)
+      Failure(message: bug.message, header: header, values: drawn(repeat each input)), found: found)
     return false
   }
 }

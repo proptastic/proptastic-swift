@@ -63,9 +63,10 @@ struct Run {
     return tried.outcome
   }
 
-  /// Records the failure, once, at the property's line.
-  func report(_ message: String, header: String, counterexample: String) {
-    reporting.say(failure(message, header: "\(header)\n  counterexample: \(counterexample)"))
+  /// Records `failure`, once, at the property's line: the check's message, then proptastic's
+  /// report.
+  func report(_ failure: Failure) {
+    reporting.say(Proptastic.failure(failure.message, header: failure.rendered))
   }
 
   /// Records that the run gave up: too many tries discarded for the checks it made.
@@ -107,8 +108,8 @@ enum Outcome: Equatable {
   case passed
   /// `assume` skipped it.
   case discarded
-  /// It threw or recorded an issue: what they said.
-  case failed(String)
+  /// It threw or recorded an issue: what they said, and how.
+  case failed(Fault)
 }
 
 /// One try's check, and what it threw and recorded. Shared with the issue scope's handler, which
@@ -118,6 +119,8 @@ final class Tried: @unchecked Sendable {
   private let lock = NSLock()
   private var thrown: (any Error)?
   private var issues: [String] = []
+  /// Where the first issue was recorded, where Swift Testing knows.
+  private var place: String?
 
   init(_ body: @escaping () throws -> Void) {
     self.body = body
@@ -129,16 +132,24 @@ final class Tried: @unchecked Sendable {
 
   func record(_ issue: Issue) {
     let said = ([String(describing: issue.kind)] + issue.comments.map(\.rawValue))
-    lock.withLock { issues.append(said.joined(separator: "\n")) }
+    let at = issue.sourceLocation.map { at in "\(at.fileID):\(at.line):\(at.column)" }
+    lock.withLock {
+      place = issues.isEmpty ? at : place
+      issues.append(said.joined(separator: "\n"))
+    }
   }
 
   /// Failed when it recorded an issue or threw anything but `assume`'s discard; an issue's own
   /// words win over the error `#require` throws beside it.
   var outcome: Outcome {
     lock.withLock {
-      if !issues.isEmpty { return .failed(issues.joined(separator: "\n")) }
+      if !issues.isEmpty {
+        return .failed(Fault(message: issues.joined(separator: "\n"), kind: .issue(at: place)))
+      }
       guard let thrown else { return .passed }
-      return thrown is Discarded ? .discarded : .failed(String(describing: thrown))
+      if thrown is Discarded { return .discarded }
+      let type = String(reflecting: Swift.type(of: thrown))
+      return .failed(Fault(message: String(describing: thrown), kind: .thrown(type: type)))
     }
   }
 }
