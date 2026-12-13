@@ -1,0 +1,98 @@
+/// The most preemptions a schedule makes.
+let mostPreemptions = 2
+
+/// The most schedules a try runs.
+let mostSchedules = 1000
+
+extension Steps where S: AnyObject & Sendable {
+  /// Plays `run` on every schedule within the bound, fewest preemptions first, up to 1,000,
+  /// throwing the failure of the first that goes wrong: the check of a property on threads. How
+  /// many schedules it played.
+  @discardableResult
+  func play(_ run: Threaded<S>) throws -> Int {
+    var schedules = 0
+    for bound in 0...mostPreemptions {
+      var explorer = Explorer(bound: bound)
+      repeat {
+        guard schedules < mostSchedules else { return schedules }
+        schedules += 1
+        let (result, back) = scheduled(run, explorer)
+        try judged(result, of: run)
+        explorer = back
+      } while explorer.next()
+    }
+    return schedules
+  }
+
+  /// Fails, with the interleaving, when the schedule `result` of `run` ended before every thread
+  /// was done, or left the state breaking an invariant.
+  func judged(_ result: Scheduled<S>, of run: Threaded<S>) throws {
+    if let ended = result.ended {
+      throw failed(ended, of: run, first: result.first).traced(run, result)
+    }
+    if let broken = invariants.first(where: { invariant in !invariant.holds(result.state) }) {
+      let message = "invariant \(Escaping.quoted(broken.name)) broke after the threads' steps"
+      throw Failing(message, key: "invariant " + broken.name).traced(run, result)
+    }
+  }
+
+  /// What a schedule of `run` that ended early, having taken the steps `first` says first, fails
+  /// with.
+  func failed(_ ended: Ended, of run: Threaded<S>, first: [Int]) -> Failing {
+    switch ended {
+    case .stuck(let message): return Failing(message, key: "stuck")
+    case .error(let message): return Failing(message, key: "error")
+    case .failed(let thread, let number, let fault):
+      let step = run.threads[thread][number - 1].said.shown.flat
+      return Failing(fault: fault, line: "step \(number) of thread \(thread + 1) failed: \(step)")
+    case .firstFailed(let number, let fault):
+      let step = run.first[first[number - 1]].said.shown.flat
+      return Failing(fault: fault, line: "step \(number) of the first steps failed: \(step)")
+    case .firstBroke(let number, let index):
+      let name = invariants[index].name
+      let message =
+        "invariant \(Escaping.quoted(name)) broke after step \(number) of the first steps"
+      return Failing(message, key: "invariant " + name)
+    }
+  }
+}
+
+/// How a schedule fails: its failure, the line naming the step whose own failure it was, and
+/// what keys the bug when it isn't the step's.
+struct Failing: Equatable {
+  var fault: Fault
+  var line: String?
+  var key: String?
+
+  /// A failure of proptastic's own judging, saying `message`, keyed on `key`.
+  init(_ message: String, key: String) {
+    fault = Fault(message: message, kind: .issue(at: nil))
+    self.key = key
+  }
+
+  /// A step's own failure, `fault`, named by `line`.
+  init(fault: Fault, line: String) {
+    self.fault = fault
+    self.line = line
+  }
+
+  /// It, with the interleaving of `result`, the schedule of `run` that did it, as a run of steps
+  /// throws it.
+  func traced<S>(_ run: Threaded<S>, _ result: Scheduled<S>) -> Traced {
+    var fault = fault
+    fault.trace = Trace(
+      taken: [], state: nil, ending: .failed,
+      threads: interleaving(run, result, line: line, key: key))
+    return Traced(fault: fault)
+  }
+}
+
+/// What `result`, a schedule of `run`, did, as a failure shows it, leading with `line` under its
+/// message and keyed on `key`.
+func interleaving<S>(_ run: Threaded<S>, _ result: Scheduled<S>, line: String?, key: String?)
+  -> Interleaving
+{
+  Interleaving(
+    events: result.events, first: result.first.map { index in run.first[index].said },
+    threads: run.threads.map { steps in steps.map(\.said) }, line: line, key: key)
+}
