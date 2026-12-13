@@ -64,6 +64,8 @@ public struct OneOf<Value>: Domain, Refusing {
 
   /// A value from the part a pick up to the total weight falls in, by each part's weight.
   public func draw(_ source: Source) -> Value {
+    let variant = source.open(.variant)
+    defer { source.close(variant) }
     var pick = source.even(parts.reduce(0) { total, part in total + part.weight } - 1)
     var at = 0
     while pick >= parts[at].weight {

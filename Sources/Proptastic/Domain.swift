@@ -38,3 +38,15 @@ protocol Refusing {
 func refusal(of domain: some IntoDomain) -> String? {
   (domain.asDomain as? any Refusing)?.refusal
 }
+
+/// A domain that can say which choices its plain path, edges aside, draws a value from: so an
+/// edge drawn as one is ordered by its value, and shrinking can leave it (decision 80).
+protocol PlainChoosing<Value>: Domain {
+  /// The choices that draw `value` with no edge; nil where the domain can't draw it so.
+  func plainChoices(of value: Value) -> [UInt64]?
+}
+
+/// The choices `domain`'s plain path draws `value` from; nil where the domain can't say.
+func plainChoices<D: Domain>(of domain: D, _ value: D.Value) -> [UInt64]? {
+  (domain as? any PlainChoosing<D.Value>)?.plainChoices(of: value)
+}
