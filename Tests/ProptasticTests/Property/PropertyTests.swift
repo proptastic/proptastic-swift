@@ -164,9 +164,8 @@ extension Array {
 }
 
 /// The public `check` records its report as an issue of the running test, at the property's
-/// line. Swift Testing can only show that as a known issue, which mutastic-swift 1.5.1 reads as a
-/// failing test, so this suite is left out of mutation runs (mutastic.yaml); every other test
-/// reaches the same code through `check(reporting:)`.
+/// line. Swift Testing can only show that as a known issue, and the test passes with it, as
+/// mutastic-swift reads it from 1.5.4.
 @Suite struct ReportedAsAnIssueTests {
   @Test func aFailureIsAnIssueOfTheRunningTestAtThePropertysLine() async {
     let here: SourceLocation = #_sourceLocation
