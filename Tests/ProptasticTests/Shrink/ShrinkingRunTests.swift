@@ -14,7 +14,8 @@ struct BrokeOtherwise: Error {}
 func seeded(_ reporting: Reporting, _ environment: [String: String] = [:]) throws -> Run {
   let asked = Run.Asked(seed: Seed(0x5eed))
   return try #require(
-    Run.starting(asked, in: .current, environment: environment, reporting: reporting))
+    Run.starting(
+      asked, in: .current, launch: Launch(environment: environment), reporting: reporting))
 }
 
 /// A failure the third try found from seed 0x5eed: a 7, which threw `Broke`.
@@ -23,7 +24,7 @@ let foundSeven = Caught(
     choices: Choices(under(9, [7])), seed: Seed(0x5eed), tries: 3, discarded: 0,
     fromCorpus: false),
   fault: Fault(message: "Broke()", kind: .thrown(type: String(reflecting: Broke.self))),
-  values: ["7"])
+  values: [.text("7")])
 
 /// How many times a check has run.
 final class Calls: @unchecked Sendable {
@@ -92,7 +93,7 @@ final class Calls: @unchecked Sendable {
       }
     }
     let shrunk = try #require(caught)
-    #expect(shrunk.values == ["5"] && shrunk.found.shrunk && shrunk.found.steps > 0)
+    #expect(shrunk.values == [.text("5")] && shrunk.found.shrunk && shrunk.found.steps > 0)
   }
 
   @Test(arguments: ["rejected", "refused"])
@@ -118,7 +119,7 @@ final class Calls: @unchecked Sendable {
       seven.found.choices = Choices(by == "rejected" ? under(9, [7]) : under(9, [7, 0]))
       caught = await forAll(domain).shrunk(seven, run) { _ in throw Broke() }
     }
-    #expect(try #require(caught).values == ["3"])
+    #expect(try #require(caught).values == [.text("3")])
   }
 
   @Test func aTryThatRecordsTwoIssuesIsPlacedAtTheFirst() async throws {

@@ -29,8 +29,9 @@ enum JSON: Sendable {
   }
 
   /// `text` as a JSON string: `"` and `\` escaped, a line feed, tab, return, backspace and form
-  /// feed by their short escapes, and each other character a reader can't see by `\u` and four
-  /// hex digits, as `escaped` says.
+  /// feed by their short escapes, and each other character a reader can't see, as `Escaping`
+  /// says, by JSON's `\u` and four hex digits, one past the Basic Multilingual Plane as its two
+  /// surrogates' (decision 17).
   static func quoted(_ text: String) -> String {
     var out = "\""
     for scalar in text.unicodeScalars {
@@ -42,25 +43,19 @@ enum JSON: Sendable {
       case "\r": out += "\\r"
       case "\u{8}": out += "\\b"
       case "\u{c}": out += "\\f"
-      case _ where escaped(scalar):
-        let hex = String(scalar.value, radix: 16)
-        out += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
+      case _ where Escaping.escaped(scalar): out += units(of: scalar)
       default: out.unicodeScalars.append(scalar)
       }
     }
     return out + "\""
   }
 
-  /// Whether a string in an event writes `scalar` as an escape, so a drawn string can't hide or
-  /// reorder what a person or an agent reads: a control (C0, DEL and C1), the line and paragraph
-  /// separators, and the bidi controls. These are the characters Unicode never moves; the rest of
-  /// the contract's `escaping`, format characters and unassigned code points by Unicode 16.0's
-  /// table, comes with that table.
-  static func escaped(_ scalar: Unicode.Scalar) -> Bool {
-    switch scalar.value {
-    case 0x00...0x1f, 0x7f...0x9f, 0x061c, 0x200e, 0x200f, 0x2028...0x202e, 0x2066...0x2069:
-      true
-    default: false
-    }
+  /// `scalar` as JSON's escapes of its UTF-16 code units: `\u202e`, or two for one past the
+  /// Basic Multilingual Plane, `\udb40\udc01`.
+  static func units(of scalar: Unicode.Scalar) -> String {
+    String(scalar).utf16.map { unit in
+      let hex = String(unit, radix: 16)
+      return "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
+    }.joined()
   }
 }

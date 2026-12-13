@@ -18,6 +18,8 @@ struct Run {
   /// What it leaves for the CLI and the next run; nil in proptastic's own tests, which leave
   /// nothing.
   var kept: Kept?
+  /// How the test process was started, which says how its failures are printed.
+  var launch: Launch = [:]
 
   /// What the property itself asked for, before the environment has its say.
   struct Asked {
@@ -26,17 +28,18 @@ struct Run {
   }
 
   /// The run inside `test`, or nil when it can't start, having said why through `reporting`: no
-  /// running test to key the stream on and report to, or a setting that can't be read.
-  static func starting(
-    _ asked: Asked, in test: Test?, environment: [String: String], reporting: Reporting
-  ) -> Run? {
+  /// running test to key the stream on and report to, or a setting `launch` gives that can't be
+  /// read.
+  static func starting(_ asked: Asked, in test: Test?, launch: Launch, reporting: Reporting)
+    -> Run?
+  {
     guard let test else {
       reporting.say("proptastic: check found no running test: run it inside a Swift Testing @Test")
       return nil
     }
     let settings: Settings
     do {
-      settings = try Settings(environment: environment)
+      settings = try Settings(environment: launch.environment)
     } catch {
       reporting.say(error.description)
       return nil
@@ -46,6 +49,7 @@ struct Run {
       test: test, name: test.name, seed: seed, tries: settings.tries ?? asked.tries ?? 100,
       reporting: reporting)
     run.settings = settings
+    run.launch = launch
     run.seeded = asked.seed != nil ? "chain" : settings.seed != nil ? "setting" : "random"
     return run
   }
@@ -64,9 +68,27 @@ struct Run {
   }
 
   /// Records `failure`, once, at the property's line: the check's message, then proptastic's
-  /// report.
+  /// report, painted where colour is on.
   func report(_ failure: Failure) {
-    reporting.say(Proptastic.failure(failure.message, header: failure.rendered))
+    let report = failure.rendered(width: width)
+    reporting.say(
+      Proptastic.failure(failure.message, header: colours ? Colour.painted(report) : report))
+  }
+
+  /// The width a report's line may reach: `COLUMNS`, at least 40, else 100.
+  var width: Int { lineWidth(columns: launch.environment["COLUMNS"]) }
+
+  /// Whether its reports are painted, as `PROPTASTIC_COLOR` and the environment say (E5).
+  var colours: Bool {
+    let reading = settings.agent || settings.mutant != nil
+    return Colour.on(settings.color, environment: launch.environment, reading: reading)
+  }
+
+  /// The line that runs the test again from `seed`; none where the chain fixes the seed, as the
+  /// test's own `.seed(…)` wins over the variable, or where the host can't be told.
+  func rerun(from seed: Seed) -> String? {
+    guard seeded != "chain" else { return nil }
+    return Rerun.line(test.id, seed: seed, launch: launch, commands: settings.commands)
   }
 
   /// Records that the run gave up: too many tries discarded for the checks it made.
