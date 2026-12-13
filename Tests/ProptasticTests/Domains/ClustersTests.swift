@@ -28,7 +28,7 @@ import Testing
   @Test func aClustersChoicesDrawItAgain() throws {
     let source = Source.random(0x5eed)
     var found: (text: String, choices: [Choice])?
-    while found == nil {
+    for _ in 0..<5000 where found == nil {
       let before = source.choices.choices.count
       let text = source.draw(strings())
       if holds(Array(text.unicodeScalars), family) {
@@ -59,8 +59,9 @@ import Testing
   @Test func whatAClusterWritesAheadIsAllTaken() {
     let source = Source.random(7)
     for length in [1, 2, 3, 5] {
+      let domain = strings().ofLength(1...length)
       for _ in 0..<5000 {
-        let text = Array(source.draw(strings().ofLength(1...length)).unicodeScalars)
+        let text = Array(source.draw(domain).unicodeScalars)
         if let at = text.firstIndex(of: "\u{20e3}") {
           #expect(at >= 2 && text[at - 2] == "1" && text[at - 1] == "\u{fe0f}")
         }
