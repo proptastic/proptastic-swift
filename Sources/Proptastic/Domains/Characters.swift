@@ -64,7 +64,9 @@ enum StringOrder {
   static func placesLeft(in scalars: [Unicode.Scalar], skipping skipped: [UInt64]) -> [UInt64] {
     scalars.map(place(of:)).compactMap { place in
       // A place left out is dropped; one left in is where it would go, after those before it.
-      skipped.contains(place) ? nil : place - UInt64(skipped.count(where: { left in left < place }))
+      let before = skipped.count { left in left < place }
+      let through = skipped.count { left in left <= place }
+      return before == through ? place - UInt64(before) : nil
     }
   }
 }

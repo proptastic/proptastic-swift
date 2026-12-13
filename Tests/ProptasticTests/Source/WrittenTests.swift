@@ -26,6 +26,7 @@ import Testing
     #expect(random.choices.text.isEmpty)
     #expect(Source.random(3).lean(1, 1) == 0)
     #expect(Source.random(3).lean(0, 1) == nil)
+    #expect(Source.random(3).lean(firstUnit(3), 2) == nil)
   }
 
   /// At random a choice with edges is one of them with its chance, else a choice as any is.
@@ -37,5 +38,14 @@ import Testing
     #expect(drawn.contains { value in value == 1_000_000 })
     let replay = Source.replay(try Choices(parsing: "12"))
     #expect(replay.choiceOr(10, likely: [3], chance: 1) == 10)
+    // A chance of exactly the unit drawn is a miss: below it, never at it.
+    let chance = firstUnit(5)
+    #expect(Source.random(5).choiceOr(1_000_000, likely: [999_999], chance: chance) != 999_999)
+  }
+
+  /// The first unit interval value the random draw from `seed` takes.
+  func firstUnit(_ seed: UInt64) -> Double {
+    var random = SplitMix64(seed: seed)
+    return random.unit()
   }
 }
