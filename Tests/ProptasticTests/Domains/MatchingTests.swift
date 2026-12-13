@@ -46,8 +46,11 @@ private func replayed(_ pattern: String, _ text: String) throws -> (value: Strin
 
   @Test func aMatchsChoicesAreItsAlternativesRepeatsAndCharacters() throws {
     // Each character of a small class is one even choice among them, a literal's among one.
-    // `\d` is every scalar with a numeric type, as `Regex` reads it a scalar at a time: 2,002.
-    #expect(try replayed(#"[A-Z]{2}-\d"#, "25 1 0 3") == ("ZB-3", "25/25 1/25 0/0 3/2001"))
+    // `\d` is every scalar with a numeric type, as `Regex` reads it a scalar at a time: 2,002 by
+    // Swift 6.2's Unicode, more by a later one's.
+    let digits = Shorthands.digit.size
+    #expect(digits >= 2002)
+    #expect(try replayed(#"[A-Z]{2}-\d"#, "25 1 0 3") == ("ZB-3", "25/25 1/25 0/0 3/\(digits - 1)"))
     // An alternative is one choice; a repeat with no most draws a flag before each past its
     // least.
     #expect(
