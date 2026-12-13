@@ -13,12 +13,26 @@ let package = Package(
   targets: [
     .target(
       name: "Proptastic",
+      dependencies: ["ProptasticProbes"],
       swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // The callbacks the compiler's sanitizer coverage calls, for the coverage-guided search: C,
+    // proptastic's only unsafe code, and never instrumented, as `-Xswiftc` doesn't reach it.
+    .target(
+      name: "ProptasticProbes",
+      cSettings: [.enableWarning("all"), .enableWarning("extra"), .treatAllWarnings(as: .error)]
     ),
     // The unit tier: no child process, no network, no sleep, writes only under a temporary
     // directory (the test tiers card).
     .testTarget(
       name: "ProptasticTests",
+      dependencies: ["Proptastic"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // The probes in a build with sanitizer coverage, as `just probes` builds it: its tests are
+    // there only then, checking its own code's counters and comparisons are told apart.
+    .testTarget(
+      name: "InstrumentedTests",
       dependencies: ["Proptastic"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
