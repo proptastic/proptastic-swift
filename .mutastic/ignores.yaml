@@ -1,0 +1,16 @@
+# Mutants this project has decided not to test, written by `mutastic ignore`. Commit it:
+# each entry is a decision to review. One whose code has changed no longer holds; remove
+# those with `mutastic ignore --prune`.
+ignores:
+  - id: m292da63e
+    at: 'Splittable.below, line 42'
+    change: '`<` becomes `<=`'
+    code: 'while unsigned &+ most &- remainder < 0 {'
+    reason: 'Differs only when unsigned + most - remainder wraps to exactly 0. That can''t happen because unsigned - remainder is k*bound, so the sum is (k+1)*bound - 1: at least 2, since bound is 3 or more and not a power of two, and at most 2^31 - 2 + bound, below 2^32 + 1, so 32 bits never wrap it to 0.'
+    kind: equivalent
+  - id: m2c88ac56
+    at: 'Splittable.longBelow, line 57'
+    change: '`<` becomes `<=`'
+    code: 'while unsigned &+ most &- remainder < 0 {'
+    reason: 'Differs only when unsigned + most - remainder wraps to exactly 0. That can''t happen because unsigned - remainder is k*bound, so the sum is (k+1)*bound - 1: at least 2, since bound is 3 or more and not a power of two, and at most 2^63 - 2 + bound, below 2^64 + 1, so 64 bits never wrap it to 0.'
+    kind: equivalent
