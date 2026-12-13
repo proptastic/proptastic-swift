@@ -104,6 +104,13 @@ struct Anything: Domain {
       throw Broke()
     }
     #expect(common == ["value 1", "value 2"])
+    // Of one redraw, discarded, none counted is fewer than half of one, rounded up.
+    let calls = Calls()
+    let discarded = try await pair.failingForAny("0/9 0/9", redraws: 1) { _, _ in
+      try assume(calls.next() == 0)
+      try broke()
+    }
+    #expect(discarded.isEmpty)
   }
 
   @Test func aDrawAFilterRejectsIsntCounted() async throws {
