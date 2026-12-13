@@ -100,7 +100,7 @@ func padded(_ number: some BinaryInteger, _ width: Int) -> String {
 
 /// `dividend` over `divisor`, toward negative infinity: so a day before 1970 is in the year,
 /// era and week it's in.
-func floorDivision(_ dividend: Int64, _ divisor: Int64) -> Int64 {
+func floorDivision<T: BinaryInteger>(_ dividend: T, _ divisor: T) -> T {
   let quotient = dividend / divisor
   return dividend % divisor < 0 ? quotient - 1 : quotient
 }
