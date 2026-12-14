@@ -40,7 +40,7 @@ extension Property {
       let sources = redrawing.next()
       let input = drawing(Apart(sources))
       guard sources.allSatisfy({ $0.rejected == nil }) else { continue }
-      switch await run.attempt({ try body(repeat each input) }) {
+      switch await run.attempt(nil, { try body(repeat each input) }) {
       case .discarded: continue
       case .failed(let failed) where failed.same(fault): counted += 1
       default: return false

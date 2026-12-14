@@ -12,7 +12,7 @@ extension Property {
     let choices = try Choices(parsing: text)
     let run = try seeded(Reporting { _ in })
     let input = draw(.replay(choices))
-    guard case .failed(let fault) = await run.attempt({ try body(repeat each input) }) else {
+    guard case .failed(let fault) = await run.attempt(nil, { try body(repeat each input) }) else {
       Issue.record("\(text) passes")
       return []
     }

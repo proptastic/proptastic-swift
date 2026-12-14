@@ -45,9 +45,8 @@ extension Property {
   /// `transitive`, `a == b` and `b == c` make `a == c`; `hash`, equal values hash the same, so a
   /// `Set` holds no two equal values and a `Dictionary` finds a key again. A failure shrinks the
   /// three together, and is pinned as `.example(a, b, c)`.
-  public func checkEquals(sourceLocation: SourceLocation = #_sourceLocation) async
-  where repeat each Value: Hashable {
-    await checkEquals(reporting: .issues(at: sourceLocation), keeping: origin, launch: .current)
+  public func checkEquals() async where repeat each Value: Hashable {
+    await checkEquals(reporting: .issues(at: origin), keeping: origin, launch: .current)
   }
 
   /// `checkEquals()`, its reports going through `reporting`, as `check(reporting:…)` runs.
@@ -69,18 +68,16 @@ extension Property {
   /// puts them the same way from `c`. A fourth, `consistent with equals`, `.orderedSame` exactly
   /// when `==` says equal, only warns, on stderr, and the run passes. A failure shrinks the three
   /// together, and is pinned as `.example(a, b, c)`.
-  public func checkOrdering<Comparator: SortComparator>(
-    _ comparator: Comparator, sourceLocation: SourceLocation = #_sourceLocation
-  ) async where Comparator.Compared == (repeat each Value), repeat each Value: Equatable {
+  public func checkOrdering<Comparator: SortComparator>(_ comparator: Comparator) async
+  where Comparator.Compared == (repeat each Value), repeat each Value: Equatable {
     await checkOrdering(
-      comparator, reporting: .issues(at: sourceLocation), keeping: origin, launch: .current)
+      comparator, reporting: .issues(at: origin), keeping: origin, launch: .current)
   }
 
   /// Checks the values' own order's laws now, `<`'s and `==`'s, as `checkOrdering(_:)` checks a
   /// comparator's: `forAll(versions).checkOrdering()`.
-  public func checkOrdering(sourceLocation: SourceLocation = #_sourceLocation) async
-  where repeat each Value: Comparable {
-    await checkOrdering(reporting: .issues(at: sourceLocation), keeping: origin, launch: .current)
+  public func checkOrdering() async where repeat each Value: Comparable {
+    await checkOrdering(reporting: .issues(at: origin), keeping: origin, launch: .current)
   }
 
   /// `checkOrdering(_:)`, its reports going through `reporting`, as `check(reporting:…)` runs.
@@ -139,7 +136,7 @@ extension Property {
   func threeDraws() -> Property<(repeat each Value), (repeat each Value), (repeat each Value)> {
     let laws = Laws<(repeat each Value)> { source in draw(source) }
     var three = Property<(repeat each Value), (repeat each Value), (repeat each Value)>(
-      refusal: refusal
+      refusal: refusal, at: origin
     ) { apart in
       let first = spanned(apart.next()) { source in laws.first(source) }
       let second = spanned(apart.next()) { source in laws.next(source, after: first.drawn) }
@@ -149,7 +146,6 @@ extension Property {
     three.names = lawNames
     three.tries = tries
     three.seed = seed
-    three.origin = origin
     three.shape = shape
     three.examples = trios.map { trio in (trio.first, trio.second, trio.third) }
     return three

@@ -10,7 +10,7 @@ let earliestDay = Day(year: 1900, month: 1, day: 1)
 let latestDay = Day(year: 2100, month: 12, day: 31)
 
 /// How often a date is one of its calendar edges: about one try in five (`calendar.edgeShare`).
-let calendarEdgeShare = 0.2
+package let calendarEdgeShare = 0.2
 
 /// Days from 0000-03-01 to 1970-01-01, which the civil arithmetic counts from.
 private let epochShift: Int64 = 719_468
@@ -20,16 +20,17 @@ private let era: Int64 = 146_097
 
 /// A day, by how many days it is after 1 January 1970, in the proleptic Gregorian calendar: so a
 /// `Date` read in UTC converts to one and back, and the arithmetic is on whole numbers.
-struct Day: Hashable, Comparable, CustomStringConvertible {
+package struct Day: Hashable, Comparable, CustomStringConvertible {
   /// Days after 1 January 1970, before it when negative.
-  let number: Int64
+  package let number: Int64
 
-  init(_ number: Int64) {
+  /// The day `number` days after 1 January 1970.
+  package init(_ number: Int64) {
     self.number = number
   }
 
   /// The day `day` of `month` in `year`, each in its range.
-  init(year: Int64, month: Int64, day: Int64) {
+  package init(year: Int64, month: Int64, day: Int64) {
     let marchYear = month <= 2 ? year - 1 : year
     let eraOf = floorDivision(marchYear, 400)
     let yearOfEra = marchYear - eraOf * 400
@@ -61,7 +62,7 @@ struct Day: Hashable, Comparable, CustomStringConvertible {
   }
 
   /// The day `days` after this one, or before it if `days` is negative.
-  func plus(_ days: Int64) -> Day {
+  package func plus(_ days: Int64) -> Day {
     Day(number + days)
   }
 
@@ -73,14 +74,14 @@ struct Day: Hashable, Comparable, CustomStringConvertible {
 
   /// As Java's `LocalDate` writes it (decision 117), `2001-01-01`: the year in at least four
   /// digits, after `-` when it's before year 0, `-0001`, and `+` when it's past 9999, `+10000`.
-  var description: String {
+  package var description: String {
     let civil = civil
     let sign = civil.year < 0 ? "-" : civil.year > 9_999 ? "+" : ""
     return "\(sign)\(padded(civil.year.magnitude, 4))-\(padded(civil.month, 2))-"
       + padded(civil.day, 2)
   }
 
-  static func < (left: Day, right: Day) -> Bool {
+  package static func < (left: Day, right: Day) -> Bool {
     left.number < right.number
   }
 }

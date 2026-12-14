@@ -8,15 +8,15 @@ let underSwiftPM: [String] = [
 ]
 
 /// The running test's id, named `names` as Swift Testing writes them, in a suite or not.
-func testID(_ names: String...) throws -> Test.ID {
-  var test = try #require(Test.current).id
+func testID(_ names: String...) throws -> Tested.Identity {
+  var test = Tested.Identity(try #require(Test.current).id)
   test.nameComponents = names
   return test
 }
 
 /// The rerun line for `names`' test from 0x5eed, launched with `environment` and `arguments`.
 func rerun(
-  _ test: Test.ID, _ environment: [String: String] = [:], arguments: [String] = underSwiftPM
+  _ test: Tested.Identity, _ environment: [String: String] = [:], arguments: [String] = underSwiftPM
 ) -> String? {
   let launch = Launch(environment: environment, arguments: arguments)
   return Rerun.line(test, seed: Seed(0x5eed), launch: launch, commands: environment["commands"])

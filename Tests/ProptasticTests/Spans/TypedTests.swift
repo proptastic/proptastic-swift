@@ -16,6 +16,28 @@ func edged(_ choices: [Choice], plain: [Choice]) -> Typed {
     #expect(!simpler(low, low))
   }
 
+  @Test func fewerCharactersPastPrintableASCIIAreSimplerHoweverManyChoices() {
+    let character = StringOrder.bound
+    // "aaaaaa" against "aa😀": more choices, but every character an everyday one.
+    let everyday = bare(under(character, [0, 0, 0, 0, 0, 0]))
+    let emoji = bare(under(character, [0, 0, 126_464]))
+    #expect(simpler(everyday, emoji) && !simpler(emoji, everyday))
+    // The last everyday character, `~`, is everyday; the first control isn't.
+    let tilde = bare(under(character, [StringOrder.everyday - 1, 0]))
+    #expect(simpler(tilde, bare(under(character, [StringOrder.everyday]))))
+    #expect(isUnusual(Choice(value: StringOrder.everyday, bound: character)))
+    #expect(!isUnusual(Choice(value: StringOrder.everyday - 1, bound: character)))
+    // A choice of another bound is no character, however high.
+    #expect(!isUnusual(Choice(value: StringOrder.everyday, bound: character - 1)))
+    #expect(simpler(bare(under(character - 1, [500])), everyday))
+  }
+
+  @Test func betweenTheSameValuesDrawnTwoWaysCharactersCountFirst() {
+    let edge = edged(under(StringOrder.bound, [0, 0, 0]), plain: under(9, [1]))
+    let other = edged(under(StringOrder.bound, [200]), plain: under(9, [1]))
+    #expect(simpler(edge, other) && !simpler(other, edge))
+  }
+
   @Test func anEdgeIsOrderedByItsPlainChoices() {
     let edge = edged(under(9, [7, 0]), plain: under(9, [0, 9]))
     #expect(simpler(bare(under(9, [0, 8])), edge))

@@ -38,7 +38,7 @@ public struct Times: Domain, Refusing {
   struct Kept {
     var low = TimeOfDay(nanos: 0)
     var high = TimeOfDay(nanos: nanosPerDay - 1)
-    var step: Step?
+    var step: GridStep?
   }
 
   init(_ kept: Kept, written: Written, refusal: String?) {
@@ -91,7 +91,7 @@ public struct Times: Domain, Refusing {
   /// divide a day.
   public func every(_ step: Duration) -> Self {
     var kept = kept
-    kept.step = Step(step)
+    kept.step = GridStep(step)
     return Times(kept, written: written.then("every(\(sourceText(of: step)))"), refusal: refusal)
   }
 

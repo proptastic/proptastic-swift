@@ -287,8 +287,10 @@ struct Sloppy: SortComparator {
     #expect(try #require(issues.only).hasPrefix("reflexive: compare(a, a) is .orderedAscending"))
   }
 
-  /// What breaks in `check`, a public check, is recorded at `here`, its message starting `law`.
-  func recorded(_ law: String, at here: SourceLocation, _ check: () async -> Void) async {
+  /// What breaks in `check`, a public check, is recorded at the line of its `forAll(…)`,
+  /// `line`, its message starting `law`.
+  func recorded(_ law: String, line: Int, _ check: () async -> Void) async {
+    let here = SourceLocation(fileID: #fileID, filePath: outsideAnyPackage, line: line, column: 1)
     await withKnownIssue {
       await check()
     } matching: { issue in
@@ -296,16 +298,13 @@ struct Sloppy: SortComparator {
     }
   }
 
-  @Test func thePublicChecksRecordWhatBreaks() async {
-    let here: SourceLocation = #_sourceLocation
+  @Test func thePublicChecksRecordWhatBreaksAtTheirForAll() async {
     let loose = forAll(Byte().map(Loose.init), filePath: outsideAnyPackage)
-    await recorded("hash: ", at: here) { await loose.checkEquals(sourceLocation: here) }
+    await recorded("hash: ", line: #line - 1) { await loose.checkEquals() }
     let bytes = forAll(Byte(), filePath: outsideAnyPackage)
-    await recorded("reflexive: ", at: here) {
-      await bytes.checkOrdering(Sloppy(), sourceLocation: here)
-    }
+    await recorded("reflexive: ", line: #line - 1) { await bytes.checkOrdering(Sloppy()) }
     let eager = forAll(Byte().map(Eager.init), filePath: outsideAnyPackage)
-    await recorded("reflexive: ", at: here) { await eager.checkOrdering(sourceLocation: here) }
+    await recorded("reflexive: ", line: #line - 1) { await eager.checkOrdering() }
   }
 
   @Test func theValuesOwnOrderAndThePublicChecksRun() async {

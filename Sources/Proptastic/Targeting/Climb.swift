@@ -105,7 +105,7 @@ struct Climb {
 
   private mutating func changedOne(_ random: inout Splittable, _ from: [Choice]) -> [Choice] {
     let at = below(&random, from.count)
-    let to = changed(&random, from[at].value, bound: from[at].bound)
+    let to = Changed.value(&random, from[at].value, bound: from[at].bound)
     moved = Moved(at: at, by: Int64(bitPattern: to &- from[at].value))
     return with(from, at: at, to: to)
   }
@@ -117,7 +117,7 @@ struct Climb {
     for _ in 0...random.below(3) {
       let at = below(&random, changing.count)
       changing = with(
-        changing, at: at, to: changed(&random, changing[at].value, bound: changing[at].bound))
+        changing, at: at, to: Changed.value(&random, changing[at].value, bound: changing[at].bound))
     }
     return changing
   }

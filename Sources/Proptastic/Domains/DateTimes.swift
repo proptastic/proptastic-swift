@@ -28,7 +28,7 @@ public struct DateTimes: Domain, Refusing {
   struct Kept {
     var low: DateTime?
     var high: DateTime?
-    var step: Step?
+    var step: GridStep?
   }
 
   init(_ kept: Kept, written: Written, refusal: String?) {
@@ -74,7 +74,7 @@ public struct DateTimes: Domain, Refusing {
   /// divide a day; a low bound off the grid moves to its next point.
   public func every(_ step: Duration) -> Self {
     var kept = kept
-    kept.step = Step(step)
+    kept.step = GridStep(step)
     let written = written.then("every(\(sourceText(of: step)))")
     return DateTimes(kept, written: written, refusal: refusal)
   }
