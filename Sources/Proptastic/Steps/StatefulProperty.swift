@@ -5,10 +5,12 @@ public func forAll<S>(
 ) -> StatefulProperty<S> {
   let origin = Origin(fileID: fileID, filePath: filePath, line: line)
   let asItGoes = steps.asItGoes
-  var property = Property<Script<S>>(refusal: nil, at: origin) { (source: Source) -> Script<S> in
-    asItGoes ? Script(lent: source) : source.draw(StepsDomain(steps: steps), in: .draw)
+  var property = Property<Script<S>>(refusal: nil, at: origin) { (apart: Apart) -> Script<S> in
+    let source = apart.next()
+    return asItGoes ? Script(lent: source) : source.draw(StepsDomain(steps: steps), in: .draw)
   }
   property.names = [nil]
+  property.stateful = true
   property.shape = String(reflecting: Steps<S>.self)
   return StatefulProperty(steps: steps, property: property, refusal: steps.refused)
 }
@@ -47,6 +49,14 @@ public struct StatefulProperty<S> {
     } catch {
       stateful.refusal = refusal ?? error.reason
     }
+    return stateful
+  }
+
+  /// Says where the example before it came from, `.via("issue 123")`: shown if it fails.
+  public func via(_ text: String) -> Self {
+    var stateful = self
+    stateful.property = property.via(text)
+    stateful.refusal = refusal ?? stateful.property.refusal
     return stateful
   }
 

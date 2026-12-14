@@ -38,6 +38,26 @@ enum Shapes {
     return Colour.code(Colour.bold, line[..<space]) + " " + failed(middle) + painted + after
   }
 
+  /// A random pass whose draws have no more values than its tries, `few() passed 100 tries ·
+  /// this draws 40 values: .exhaustively() checks them all`, painted: the name bold, `passed`
+  /// green, the hint dim but for the word that runs them all, cyan. Nil for a line of no such
+  /// shape.
+  static func exhaustible(_ line: String) -> String? {
+    let word = ".exhaustively()"
+    let end = "checks them all"
+    guard let space = line.firstIndex(of: " "), space > line.startIndex else { return nil }
+    let rest = line[line.index(after: space)...]
+    guard rest.hasPrefix("passed "), rest.hasSuffix(" \(word) \(end)"),
+      let dot = rest.range(of: " · ")
+    else { return nil }
+    let tries = rest[rest.index(rest.startIndex, offsetBy: "passed ".count)..<dot.lowerBound]
+    let hint = rest[dot.upperBound...].dropLast(word.count + end.count + 2)
+    guard hint.hasPrefix("this draws "), hint.hasSuffix(":") else { return nil }
+    return Colour.code(Colour.bold, line[..<space]) + " " + Colour.code(Colour.green, "passed")
+      + " \(tries) · " + Colour.code(Colour.dim, hint) + " " + Colour.code(Colour.cyan, word) + " "
+      + Colour.code(Colour.dim, end)
+  }
+
   /// `text` with the word `failed` it starts with red, where the word is whole.
   private static func failed(_ text: Substring) -> String {
     let after = text.dropFirst("failed".count)

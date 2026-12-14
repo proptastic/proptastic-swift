@@ -200,6 +200,14 @@ enum Letters: Equatable {
     }
   }
 
+  /// Whether `scalar` is among these characters.
+  func holds(_ scalar: Unicode.Scalar) -> Bool {
+    switch self {
+    case .alphabet(let alphabet): alphabet.contains(scalar)
+    case .all(let all): !all.skipped.contains(StringOrder.place(of: scalar))
+    }
+  }
+
   /// Whether there's no character left to draw.
   var isEmpty: Bool {
     self == .alphabet([])
