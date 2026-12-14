@@ -33,6 +33,14 @@ func overlapped(_ times: [ClosedRange<Int>], focus: Int? = nil) throws -> String
         == "thread 2's add() → 1 began before thread 1's add() and ended while it ran")
     #expect(try overlapped([0...1, 2...3]) == "no two of the threads' steps overlapped")
     #expect(try overlapped([0...1, 2...3], focus: 1) == "no two of the threads' steps overlapped")
+    #expect(try overlapped([0...5, 0...2]) == "no two of the threads' steps overlapped")
+    #expect(
+      try overlapped([0...5, 1...5])
+        == "thread 1's add() → 1 began before thread 2's add() and ended while it ran")
+    #expect(try overlapped([0...2, 2...3]) == "no two of the threads' steps overlapped")
+    #expect(
+      try overlapped([1...8, 2...3, 0...9])
+        == "thread 1's add() → 1 began before thread 2's add() and ended after it")
   }
 
   @Test func eachThreadsStepsAreSaidInItsOrderWithTheirNumbers() throws {
@@ -50,16 +58,25 @@ func overlapped(_ times: [ClosedRange<Int>], focus: Int? = nil) throws -> String
 
   @Test func theReasonSaysWhatTheThreadsSawAndEachOrderTried() throws {
     let search = try linearizer([call(0, 0...3, 1), call(1, 1...2, 1)])
+    _ = try search.check()
     #expect(
-      try noOrder(search, focus: 1, width: 100) == """
+      noOrder(search, focus: 1, width: 100) == """
         no order of the threads' steps, one at a time, gives what they saw
           they saw:       thread 1: add() → 1
                           thread 2: add() → 1
           one at a time:  add() → 1, then add() → 2
           thread 1's add() → 1 began before thread 2's add() and ended after it
         """)
-    search.budget = 0
-    #expect(throws: Unsearchable.self) { try noOrder(search, focus: nil, width: 100) }
+    #expect(
+      noOrder(search, focus: 1, width: 30) == """
+        no order of the threads' steps, one at a time, gives what they saw
+          they saw:       thread 1: add() → 1
+                          thread 2: add() → 1
+          one at a time:  add() → 1,
+                            then add() → 2
+          thread 1's add() → 1 began before thread 2's add()
+          and ended after it
+        """)
   }
 
   @Test func theOrdersLineUpInColumns() {
@@ -83,7 +100,8 @@ func overlapped(_ times: [ClosedRange<Int>], focus: Int? = nil) throws -> String
   }
 
   @Test func pastFourOrdersTheFurthestAreShownAndTheRestCounted() {
-    let orders = (0..<6).map { fitted in order(Array(repeating: "a", count: fitted % 3), "b") }
+    let orders = (0..<6).map { index in order(Array(repeating: "a", count: index % 3), "b\(index)")
+    }
     let shown = furthest(orders)
     #expect(shown.map(\.fitted.count) == [2, 2, 1, 1])
     #expect(shown[0] == orders[2] && shown[2] == orders[1])
@@ -103,6 +121,8 @@ func overlapped(_ times: [ClosedRange<Int>], focus: Int? = nil) throws -> String
     let padded = [order(["a"], "x"), order(["bbb"], "y")]
     #expect(listed(padded, tried: 2, room: 11) == ["a,   then x", "bbb, then y"])
     #expect(listed(padded, tried: 2, room: 10) == ["a, then x", "bbb,", "  then y"])
+    let oneWide = [order(["a"], "x"), order(["b"], "a long end")]
+    #expect(listed(oneWide, tried: 2, room: 12) == ["a, then x", "b,", "  then a long end"])
     let row = pieces(order(["ab", "cd"], "ef"))
     #expect(broken(row, room: 12) == ["ab, then cd,", "  then ef"])
     #expect(broken(row, room: 11) == ["ab,", "  then cd,", "  then ef"])

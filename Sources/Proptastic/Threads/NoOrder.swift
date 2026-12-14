@@ -25,10 +25,8 @@ private let threadsLeft = "the threads left:"
 ///                   withdraw(1) → true,   then withdraw(100) → false
 ///   thread 1's withdraw(1) → true began before thread 2's withdraw(100) and ended after it
 /// ```
-func noOrder<S>(_ linearizer: Linearizer<S>, focus: Int?, width: Int) throws(Unsearchable)
-  -> String
-{
-  let orders = try linearizer.tried()
+func noOrder<S>(_ linearizer: Linearizer<S>, focus: Int?, width: Int) -> String {
+  let orders = linearizer.tried
   let shown = furthest(orders)
   let ended = shown.contains(where: \.ended)
   let key = (ended ? threadsLeft : oneAtATime).count + 2
@@ -104,7 +102,8 @@ func pieces(_ order: OrderTried) -> [Piece] {
     return fitted + [Piece(before: then(order.fitted.count), text: order.stopped)]
   }
   let ends = "the state ends as " + order.stopped
-  return fitted + [fitted.isEmpty ? Piece(before: "", text: ends) : Piece(before: " ", text: "and " + ends)]
+  return fitted
+    + [fitted.isEmpty ? Piece(before: "", text: ends) : Piece(before: " ", text: "and " + ends)]
 }
 
 /// Each row on a line, a part padded to the widest in its column of those with more after.

@@ -24,10 +24,9 @@ private func equality<T: Equatable, S>(_: T.Type) -> (S, S) -> Bool {
 
 /// What a search has visited: each key with the states seen at it, by their hash where their type
 /// is `Hashable`, else by their equality, so a state already searched from isn't searched again
-/// (Lowe's cache, 2017); by the key alone where states aren't compared.
+/// (Lowe's cache, 2017).
 struct Visited<Key: Hashable, S> {
-  let compared: Compared<S>?
-  private var keys: Set<Key> = []
+  let compared: Compared<S>
   private var hashed: Set<Pair> = []
   private var listed: [Key: [S]] = [:]
 
@@ -37,13 +36,12 @@ struct Visited<Key: Hashable, S> {
     let state: AnyHashable
   }
 
-  init(_ compared: Compared<S>?) {
+  init(_ compared: Compared<S>) {
     self.compared = compared
   }
 
   /// Visits `state` at `key`: whether it's new there.
   mutating func insert(_ key: Key, _ state: S) -> Bool {
-    guard let compared else { return keys.insert(key).inserted }
     if let hashable = state as? any Hashable {
       return hashed.insert(Pair(key: key, state: AnyHashable(hashable))).inserted
     }

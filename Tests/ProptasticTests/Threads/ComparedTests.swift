@@ -69,9 +69,6 @@ func done(_ thread: Int, _ times: ClosedRange<Int>) -> Call {
     var listed = Visited<Int, Unhashed>(Compared(Unhashed.self))
     let plain = [listed.insert(0, Unhashed(1)), listed.insert(0, Unhashed(1)), listed.insert(0, Unhashed(2))]
     #expect(plain == [true, false, true])
-    var keys = Visited<Int, Tally>(nil)
-    let tallies = [keys.insert(0, Tally()), keys.insert(0, Tally()), keys.insert(1, Tally())]
-    #expect(tallies == [true, false, true])
   }
 
   @Test func comparedStatesMustEndAlike() throws {
@@ -87,16 +84,15 @@ func done(_ thread: Int, _ times: ClosedRange<Int>) -> Call {
     let lost = try compared(calls, left: 1)
     let closest = try lost.check()
     #expect(closest?.fitted.count == 3 && closest?.got == "count 3")
-    let taken = lost.taken
-    let again = try lost.tried()
-    #expect(again == [OrderTried(fitted: ["add()", "add()", "add()"], stopped: "count 3", ended: true)])
-    #expect(taken == 15 && lost.taken == 15)
+    #expect(lost.tried == [OrderTried(fitted: ["add()", "add()", "add()"], stopped: "count 3", ended: true)])
+    #expect(lost.taken == 15)
   }
 
   @Test func theThreadsLeftWidensTheLabelsOnlyWhenAnOrderEnded() throws {
     let lost = try compared([done(0, 0...1)], left: 0)
+    _ = try lost.check()
     #expect(
-      try noOrder(lost, focus: nil, width: 100) == """
+      noOrder(lost, focus: nil, width: 100) == """
         no order of the threads' steps, one at a time, gives what they saw
           they saw:          thread 1: add()
           one at a time:     add(), and the state ends as count 1

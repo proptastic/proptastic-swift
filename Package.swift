@@ -19,7 +19,7 @@ let package = Package(
   platforms: [.macOS(.v15), .iOS(.v18)],
   products: [
     .library(name: "Proptastic", targets: ["Proptastic"]),
-    // The macros, `@Arbitrary`, in a product of their own: only a package that uses one builds
+    // The macros, `@Arbitrary` and `@StepBuilder`, in a product of their own: only a package that uses one builds
     // swift-syntax, so `Proptastic` itself builds without it (the Swift edition plan's Q9).
     .library(name: "ProptasticMacros", targets: ["ProptasticMacros"]),
     // The modules, each a product of its own that a test file imports, as Rust puts each behind
@@ -87,6 +87,7 @@ let package = Package(
         .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
         .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
         .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+        .product(name: "SwiftDiagnostics", package: "swift-syntax"),
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
@@ -127,6 +128,7 @@ let package = Package(
         "ProptasticMacros",
         "ProptasticMacrosPlugin",
         .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
+        .product(name: "SwiftDiagnostics", package: "swift-syntax"),
         .product(name: "SwiftSyntaxMacrosGenericTestSupport", package: "swift-syntax"),
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
