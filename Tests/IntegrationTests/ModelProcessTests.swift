@@ -143,6 +143,17 @@ private final class Said: @unchecked Sendable {
     process.close()
   }
 
+  @Test func aModelThatClosedItsInputRefusesALine() throws {
+    let folder = scratch()
+    // Its input closed before it says hello, so once the hello is read, none reads the pipe,
+    // whether or not its process has ended yet.
+    let deaf = try script("deaf.sh", in: folder, "exec 0<&-; echo hello")
+    let process = try ModelProcess(deaf, [], in: folder)
+    #expect(process.receive() == "hello")
+    #expect(throws: ModelFailure.self) { try process.send("[1]") }
+    process.close()
+  }
+
   @Test func aModelThatKeepsRunningPastItsInputIsStopped() throws {
     let folder = scratch()
     let lingering = try script("lingering.sh", in: folder, "echo hello; cat > /dev/null; sleep 30")
