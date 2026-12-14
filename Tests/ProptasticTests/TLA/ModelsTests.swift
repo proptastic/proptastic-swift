@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Proptastic
+@testable import ProptasticModels
 
 /// A models folder of its own, `files` written into its `tla`, each by its name.
 private func models(_ files: [String: String]) throws -> URL {
@@ -76,19 +77,20 @@ private func refusal(_ body: () throws(ModelsFailure) -> Void) -> String {
   }
 
   @Test func theModelsAreWhereTheSettingsSay() throws {
-    let place = try ModelsPlace(
-      filePath: #filePath, ["PROPTASTIC_MODELS": "Fixtures/models", "PROPTASTIC_TLC": "tlc.jar"])
+    let place = ModelsPlace(
+      filePath: #filePath, ["PROPTASTIC_MODELS": " Fixtures/models ", "PROPTASTIC_TLC": "tlc.jar"])
     #expect(place.models.path.hasSuffix("/Fixtures/models"))
     #expect(
       FileManager.default.fileExists(atPath: place.tla.appendingPathComponent("Counter.tla").path))
     #expect(place.tlc?.jar.path.hasSuffix("/tlc.jar") ?? false)
-    let unset = try ModelsPlace(filePath: #filePath, [:])
+    let unset = ModelsPlace(filePath: #filePath, ["PROPTASTIC_MODELS": " ", "PROPTASTIC_TLC": ""])
     #expect(unset.models.lastPathComponent == "models")
     #expect(unset.tlc == nil)
-    #expect(
-      refusal { () throws(ModelsFailure) in
-        _ = try ModelsPlace(filePath: #filePath, ["PROPTASTIC_TRIES": "ten"])
-      }.hasPrefix("proptastic: PROPTASTIC_TRIES is ten,"))
+    let current = FileManager.default.currentDirectoryPath
+    let outside = ModelsPlace(filePath: "/proptastic-tests/outside/Tests.swift", [:])
+    #expect(outside.models.path == current + "/models")
+    #expect(ModelSettings.models == Setting.models.variable)
+    #expect(ModelSettings.tlc == Setting.tlc.variable)
   }
 
   @Test func theModelsArePublicWaysAreThePackagesOwn() throws {
@@ -105,8 +107,8 @@ private func refusal(_ body: () throws(ModelsFailure) -> Void) -> String {
     #expect(throws: (any Error).self) { try Models.build(filePath: test) }
     #expect(
       refusal { () throws(ModelsFailure) in
-        _ = try Models.built(filePath: test, ["PROPTASTIC_TRIES": "ten"])
-      }.hasPrefix("proptastic: PROPTASTIC_TRIES is ten,"))
+        _ = try Models.built(filePath: test, [:])
+      }.hasPrefix("proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check "))
     #expect(throws: (any Error).self) { try Models.check(filePath: test) }
   }
 
@@ -126,6 +128,19 @@ private func refusal(_ body: () throws(ModelsFailure) -> Void) -> String {
     #expect(
       refusal { () throws(ModelsFailure) in try place.checked() }
         .hasPrefix("proptastic: couldn't make \(file.path)/proptastic-tlc-"))
+  }
+
+  @Test func buildingTheModelsImportsNeitherTestingNorXCTest() throws {
+    let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("Sources/ProptasticModels")
+    let files = try FileManager.default.contentsOfDirectory(atPath: sources.path)
+    #expect(files.contains("Models.swift"))
+    for file in files {
+      let text = try String(contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
+      let imports = text.split(separator: "\n").filter { line in line.hasPrefix("import ") }
+      #expect(imports.allSatisfy { line in line == "import Foundation" }, "\(file): \(imports)")
+    }
   }
 
   @Test func aSpecTooBigForAGraphIsSaid() {

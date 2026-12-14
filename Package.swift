@@ -19,6 +19,10 @@ let package = Package(
   platforms: [.macOS(.v15), .iOS(.v18)],
   products: [
     .library(name: "Proptastic", targets: ["Proptastic"]),
+    // Building the models the tests follow (E31): `Models.build()`, run from an executable of the
+    // package's own before the tests. A product of its own that links neither Testing nor
+    // XCTest, which an ordinary executable can't load on macOS, where they're Xcode's.
+    .library(name: "ProptasticModels", targets: ["ProptasticModels"]),
     // The macros, `@Arbitrary` and `@StepBuilder`, in a product of their own: only a package that uses one builds
     // swift-syntax, so `Proptastic` itself builds without it (the Swift edition plan's Q9).
     .library(name: "ProptasticMacros", targets: ["ProptasticMacros"]),
@@ -39,7 +43,13 @@ let package = Package(
   targets: [
     .target(
       name: "Proptastic",
-      dependencies: ["ProptasticProbes", "ProptasticLoad"],
+      dependencies: ["ProptasticProbes", "ProptasticLoad", "ProptasticModels"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // Building the models: TLC run on the modules `Followed` writes, and Lake. Foundation only,
+    // never Testing or XCTest, so an executable that runs it runs anywhere.
+    .target(
+      name: "ProptasticModels",
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // Identifiers with a check, drawn on the core's source.
@@ -103,7 +113,7 @@ let package = Package(
       name: "ProptasticTests",
       dependencies: [
         "Proptastic", "ProptasticIdentifiers", "ProptasticSerials", "ProptasticPaths",
-        "ProptasticInternet",
+        "ProptasticInternet", "ProptasticModels",
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
@@ -111,7 +121,7 @@ let package = Package(
     // (S10). Each starts few, each cheap, as mutastic runs a test against every mutant it reaches.
     .testTarget(
       name: "IntegrationTests",
-      dependencies: ["Proptastic"],
+      dependencies: ["Proptastic", "ProptasticModels"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // The probes in a build with sanitizer coverage, as `just probes` builds it: its tests are
