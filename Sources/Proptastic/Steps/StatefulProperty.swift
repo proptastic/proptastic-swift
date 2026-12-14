@@ -11,6 +11,7 @@ public func forAll<S>(
   }
   property.names = [nil]
   property.stateful = true
+  property.unit = .runs
   property.shape = String(reflecting: Steps<S>.self)
   return StatefulProperty(steps: steps, property: property, refusal: steps.refused)
 }
