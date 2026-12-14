@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Proptastic
+@testable import ProptasticModels
 
 /// The package's root, where the fixtures are.
 private let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -121,6 +122,6 @@ private let small = #"""
   }
 
   @Test func wordsStartWithALetterOrAnUnderscore() {
-    #expect(SpecFiles.words("A, b_1 \\in 2x _c é") == ["A", "b_1", "in", "_c", "é"])
+    #expect(ProptasticModels.Words.words("A, b_1 \\in 2x _c é") == ["A", "b_1", "in", "_c", "é"])
   }
 }

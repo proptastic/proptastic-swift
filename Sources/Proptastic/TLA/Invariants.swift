@@ -1,4 +1,5 @@
 import Foundation
+import ProptasticModels
 
 /// The invariants a spec's config names, checked on a state the code reached that the spec doesn't
 /// allow, so a failure says which it keeps and which it breaks (decision 34): `keeps   invariants
@@ -107,7 +108,7 @@ struct Invariants: Sendable {
     guard let body = Self.definition(in: config.sources, of: invariant) else { return "" }
     let values = config.values
     var named: [Assigned] = []
-    for word in SpecFiles.words(Substring(Self.unquoted(body)))
+    for word in Words.words(Substring(Self.unquoted(body)))
     where !named.contains(where: { known in known.name == word }) {
       if let value = state[word] {
         named.append(Assigned(name: word, value: value.plainly))
