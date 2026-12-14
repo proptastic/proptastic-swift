@@ -10,6 +10,9 @@ struct DrawnStep<S> {
   let kind: Int
   let said: Said
   let take: (inout S) throws -> Void
+  /// The step's name, and its arguments as drawn, which a spec the steps follow compares.
+  var name = ""
+  var arguments: [Any] = []
 }
 
 /// A try's steps, as drawn before any is taken, or as `.example(…)` pins them: what a stateful

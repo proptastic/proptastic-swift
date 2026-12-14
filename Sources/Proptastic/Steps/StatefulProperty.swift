@@ -20,6 +20,8 @@ public struct StatefulProperty<S> {
   var property: Property<Script<S>>
   /// Why it can't run: a mistake in its steps or in a pin, the first said.
   var refusal: String?
+  /// The actions of the spec it follows that `.unreachable` says its steps can't reach, and why.
+  var unreachable: [Unreachable] = []
 
   /// How many random tries to make: 100 unless said. `PROPTASTIC_TRIES` wins over it.
   public func tries(_ count: Int) -> Self {

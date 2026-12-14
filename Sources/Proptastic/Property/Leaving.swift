@@ -81,7 +81,7 @@ extension Failure {
   /// A failure of `fault`, under `header`, on `input`: led by the fault's lead, and showing and
   /// pinning a stateful test's steps in place of the input.
   init(_ fault: Fault, header: String, input: Input) {
-    self.init(message: fault.lead, header: header, input: input)
+    self.init(message: fault.lead + (fault.trace?.later ?? ""), header: header, input: input)
     trace = fault.trace
   }
 }

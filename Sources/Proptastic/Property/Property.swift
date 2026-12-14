@@ -107,7 +107,7 @@ public struct Property<each Value> {
   /// the model it's `following`, if any.
   func check(
     reporting: Reporting, keeping origin: Origin? = nil, launch: Launch = [:],
-    following: Following? = nil, _ body: @escaping (repeat each Value) throws -> Void
+    following: (any Floor)? = nil, _ body: @escaping (repeat each Value) throws -> Void
   ) async {
     if let refusal {
       reporting.say(refusal)
