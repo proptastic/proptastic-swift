@@ -135,7 +135,7 @@ public struct Property<each Value> {
   /// Swift's cooperative pool, as a try may block the thread it's on.
   func check(
     reporting: Reporting, keeping origin: Origin? = nil, launch: Launch = [:],
-    following: Following? = nil, _ body: @escaping (repeat each Value) throws -> Void
+    following: (any Floor)? = nil, _ body: @escaping (repeat each Value) throws -> Void
   ) async {
     let asking = Asking(
       reporting: reporting, origin: origin, launch: launch, following: following)
@@ -148,7 +148,7 @@ public struct Property<each Value> {
     let reporting: Reporting
     let origin: Origin?
     let launch: Launch
-    let following: Following?
+    let following: (any Floor)?
   }
 
   /// `check(reporting:…)` as `asking` says, on the thread it's on: one of proptastic's own.

@@ -16,12 +16,16 @@ extension Steps {
     let pool = Pool()
     var taken: [Said] = []
     let upcoming = Upcoming(script, of: self)
+    try watched(state, after: taken) { (watching) throws(Left) in try watching.start(state) }
     try holding(state, after: taken)
     while let reached = upcoming.next(on: state, pool) {
       guard case .step(let drawn) = reached,
         let kept = try took(drawn, on: &state, pool, after: taken)
       else { continue }
       taken.append(drawn.said.keeping(kept))
+      try watched(state, after: taken) { (watching) throws(Left) in
+        try watching.step(state, taken, drawn)
+      }
       try holding(state, after: taken)
     }
   }
@@ -43,6 +47,21 @@ extension Steps {
     own.trace = Trace(
       taken: taken + [drawn.said.keeping(kept)], state: stateText(state), ending: ending)
     throw Traced(fault: own)
+  }
+
+  /// What `check` says of the run so far, `taken` reaching `state`, from what watches the steps, as
+  /// a spec they follow does: when the run left it, the run ends, its failure keyed on the spec.
+  private func watched(
+    _ state: S, after taken: [Said], _ check: (Watching<S>) throws(Left) -> Void
+  ) throws {
+    guard let watching else { return }
+    do throws(Left) {
+      try check(watching)
+    } catch {
+      let ending = StepEnding.spec(key: error.key, more: error.more)
+      let trace = Trace(taken: taken, state: stateText(state), ending: ending)
+      throw Traced(fault: Fault(message: error.message, kind: .issue(at: nil), trace: trace))
+    }
   }
 
   /// Each invariant, after `taken`: the first that doesn't hold ends the run.
