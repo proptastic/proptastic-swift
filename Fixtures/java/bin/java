@@ -1,0 +1,10 @@
+#!/bin/sh
+# A stand-in for java in the tests: it runs the script its -cp argument names, with every argument
+# it was given. The script is only read, never run itself, so a test can write it while another
+# test starts a process: a file being written can't be run (ETXTBSY), but it can be read.
+take=
+for argument; do
+  if [ -n "$take" ]; then script=$argument; take=; fi
+  [ "$argument" = -cp ] && take=1
+done
+. "$script"
