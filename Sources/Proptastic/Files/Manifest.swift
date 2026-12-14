@@ -41,7 +41,7 @@ enum Manifest {
   /// The properties a manifest's `text` holds; nil when it isn't a v1 manifest whose every
   /// property can be read.
   static func properties(_ text: String) -> [ManifestProperty]? {
-    let read = try? JSONSerialization.jsonObject(with: Data(text.utf8))
+    let read = try? JSON.read(Data(text.utf8))
     guard let manifest = read as? [String: Any], manifest["schema"] as? String == schema,
       let properties = manifest["properties"] as? [[String: Any]]
     else { return nil }
