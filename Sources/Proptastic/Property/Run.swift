@@ -23,6 +23,8 @@ struct Run {
   var watch: Watch?
   /// How the test process was started, which says how its failures are printed.
   var launch: Launch = [:]
+  /// The model it follows, which a pass is held to; nil when it follows none.
+  var following: Following?
 
   /// What the property itself asked for, before the environment has its say.
   struct Asked {
@@ -143,9 +145,8 @@ struct Run {
 /// or, in proptastic's own tests, wherever the test keeps them.
 struct Reporting {
   let say: (String) -> Void
-  /// Where a pass's line goes: the test's output, or, in proptastic's own tests, nowhere unless
-  /// the test keeps it.
-  var tell: (String) -> Void = { _ in }
+  /// Where a pass's lines go: the test's standard output.
+  var tell: (String) -> Void = { line in print(line) }
 
   /// Each report an issue of the running test, recorded at `origin`, where `forAll(…)` is: a
   /// failure of the XCTest case running, where one is, else a Swift Testing issue; each pass's
@@ -208,6 +209,12 @@ final class Tried: @unchecked Sendable {
 
   /// How many issues it has recorded so far.
   var recorded: Int { lock.withLock { issues.count } }
+
+  /// Forgets the issues recorded after the first `count`: those of a step on threads taken again
+  /// one at a time, as proptastic does alone.
+  func forget(since count: Int) {
+    lock.withLock { issues.removeSubrange(count...) }
+  }
 
   /// The failure the issues recorded after the first `count` say, if any were.
   func fault(since count: Int) -> Fault? {
