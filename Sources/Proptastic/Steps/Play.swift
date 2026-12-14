@@ -6,33 +6,42 @@ struct Traced: Error {
 
 extension Steps {
   /// Takes `script`'s steps on a new state, checking every invariant at the start and after each
-  /// step taken. A step whose precondition doesn't hold, or that `assume` skips, isn't taken. The
-  /// first invariant to break, or step to fail, ends the run, throwing its `Traced` failure: the
-  /// check of a stateful test's property.
+  /// step taken, and drawing each as the run reaches it where the steps draw as the run goes. A
+  /// step whose precondition doesn't hold, that `assume` skips, or whose handle isn't live, isn't
+  /// taken. The run keeps its own handles, so a step's handles are its own run's values. The first
+  /// invariant to break, or step to fail, ends the run, throwing its `Traced` failure: the check
+  /// of a stateful test's property.
   func play(_ script: Script<S>) throws {
     var state = start()
+    let pool = Pool()
     var taken: [Said] = []
+    let upcoming = Upcoming(script, of: self)
     try holding(state, after: taken)
-    for drawn in script.steps where kinds[drawn.kind].allows(state) {
-      guard try took(drawn, on: &state, after: taken) else { continue }
-      taken.append(drawn.said)
+    while let reached = upcoming.next(on: state, pool) {
+      guard case .step(let drawn) = reached,
+        let kept = try took(drawn, on: &state, pool, after: taken)
+      else { continue }
+      taken.append(drawn.said.keeping(kept))
       try holding(state, after: taken)
     }
   }
 
-  /// Takes `drawn` on `state`: whether it was taken, as one `assume` skipped wasn't. Its own
-  /// failure, an issue it recorded or else an error it threw, ends the run.
-  private func took(_ drawn: DrawnStep<S>, on state: inout S, after taken: [Said]) throws -> Bool {
+  /// Takes `drawn` on `state`, with `pool` the task's: the handles it kept, or nil when it wasn't
+  /// taken, as one `assume` skipped, or whose handle isn't live, wasn't. Its own failure, an issue
+  /// it recorded or else an error it threw, ends the run.
+  private func took(
+    _ drawn: DrawnStep<S>, on state: inout S, _ pool: Pool, after taken: [Said]
+  ) throws -> [KeptHandle]? {
     let tried = Tried.current
     let before = tried.recorded
-    var thrown: (any Error)?
-    do { try drawn.take(&state) } catch { thrown = error }
+    let (kept, thrown) = pool.taking { try drawn.take(&state) }
     guard var own = tried.fault(since: before) ?? thrown.flatMap(threw) else {
-      return thrown == nil
+      return thrown == nil ? kept : nil
     }
     var ending = StepEnding.failed
     if case .thrown = own.kind { ending = .threw }
-    own.trace = Trace(taken: taken + [drawn.said], state: stateText(state), ending: ending)
+    own.trace = Trace(
+      taken: taken + [drawn.said.keeping(kept)], state: stateText(state), ending: ending)
     throw Traced(fault: own)
   }
 
@@ -48,10 +57,70 @@ extension Steps {
   }
 }
 
+/// What a run's play reaches next: a step to take, or one skipped as its precondition doesn't
+/// hold.
+enum Reached<S> {
+  case step(DrawnStep<S>)
+  case skipped
+}
+
+/// A run's steps as its play reaches them: drawn already, in order, or drawn from the try's
+/// source as the play reaches each, on the state and the handles the steps before it left
+/// (decision 167). Those it draws are spanned as steps drawn ahead are: the draw, the steps, and
+/// each step its flag, its pick and its arguments; the draw's and the steps' spans are left open,
+/// so they end where the run's choices do.
+private final class Upcoming<S> {
+  private let script: Script<S>
+  private let steps: Steps<S>
+  /// The next of the steps drawn ahead.
+  private var place = 0
+
+  init(_ script: Script<S>, of steps: Steps<S>) {
+    self.script = script
+    self.steps = steps
+    _ = script.lent?.open(.draw)
+    _ = script.lent?.open(.steps)
+  }
+
+  /// The next step, on `state` and the handles in `pool`: nil once the run's steps are done.
+  func next(on state: S, _ pool: Pool) -> Reached<S>? {
+    guard let source = script.lent else { return ahead(on: state) }
+    return drawn(from: source, on: StepDrawing(state: state, pool: pool))
+  }
+
+  /// The next step drawn ahead, skipped when its precondition doesn't hold of `state`.
+  private func ahead(on state: S) -> Reached<S>? {
+    guard place < script.steps.count else { return nil }
+    let drawn = script.steps[place]
+    place += 1
+    return steps.kinds[drawn.kind].allows(state) ? .step(drawn) : .skipped
+  }
+
+  /// The next step drawn from `source` after the flag that says another, its precondition checked
+  /// once it's picked, before its arguments: none once the flag says stop, or 50 are drawn.
+  private func drawn(from source: Source, on drawing: StepDrawing<S>) -> Reached<S>? {
+    let flag = source.mark
+    guard script.played < mostSteps, source.flag(another) else { return nil }
+    script.played += 1
+    let span = source.open(.step, from: flag)
+    defer { source.close(span) }
+    let kind = steps.kinds[Int(source.choice(UInt64(steps.kinds.count - 1)))]
+    guard kind.allows(drawing.state) else { return .skipped }
+    return .step(kind.draw(source, drawing))
+  }
+}
+
 /// A step's error as its own failure, `threw`: named by the error's type and its `description`
-/// (the `threw` binding, E11); nil for `assume`'s, which skips the step.
+/// (the `threw` binding, E11); nil for `assume`'s, which skips the step, as a handle that isn't
+/// live does; and a step's mistake, handles of another type or a domain from the state with no
+/// values, as the failure it says.
 func threw(_ error: any Error) -> Fault? {
-  guard !(error is Discarded) else { return nil }
-  let type = type(of: error)
-  return Fault(message: "\(type): \(error)", kind: .thrown(type: String(reflecting: type)))
+  switch error {
+  case is Discarded, is NotLive: return nil
+  case let mistake as HandleTypes: return Fault(message: mistake.message, kind: .issue(at: nil))
+  case let empty as Empty: return Fault(message: empty.reason, kind: .issue(at: nil))
+  default:
+    let type = type(of: error)
+    return Fault(message: "\(type): \(error)", kind: .thrown(type: String(reflecting: type)))
+  }
 }

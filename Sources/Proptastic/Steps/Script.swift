@@ -13,17 +13,29 @@ struct DrawnStep<S> {
 }
 
 /// A try's steps, as drawn before any is taken, or as `.example(…)` pins them: what a stateful
-/// property's check plays on a new state. A class, so it has no source form of its own: a failure
-/// with no trace of its steps pins its seed.
+/// property's check plays on a new state. Steps that draw from what the run has done are drawn as
+/// the try plays them, from the try's own source, lent to its check. A class, so it has no source
+/// form of its own: a failure with no trace of its steps pins its seed.
 final class Script<S>: CustomStringConvertible {
   let steps: [DrawnStep<S>]
+  /// The try's source, when its steps are drawn as the try plays them.
+  let lent: Source?
+  /// How many steps the play drew from the lent source.
+  var played = 0
 
   init(steps: [DrawnStep<S>]) {
     self.steps = steps
+    lent = nil
+  }
+
+  /// The steps a try draws from `source` as it plays them.
+  init(lent source: Source) {
+    steps = []
+    lent = source
   }
 
   /// How many steps were drawn, as a failure with no trace of them shows them: `3 steps`.
-  var description: String { counted(steps.count, "step", "steps") }
+  var description: String { counted(steps.count + played, "step", "steps") }
 }
 
 /// The steps a try draws: one after another until the flag says stop, or 50 of them, each in a
@@ -40,7 +52,7 @@ struct StepsDomain<S>: Domain {
       guard source.flag(another) else { break }
       let step = source.open(.step, from: flag)
       let pick = Int(source.choice(UInt64(steps.kinds.count - 1)))
-      drawn.append(steps.kinds[pick].draw(source))
+      drawn.append(steps.kinds[pick].draw(source, nil))
       source.close(step)
     }
     return Script(steps: drawn)
