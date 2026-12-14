@@ -30,6 +30,7 @@ import Testing
     #expect(flag.logicalAnd(false, ordering: .relaxed) == (true, false))
     #expect(flag.logicalOr(true, ordering: .relaxed) == (false, true))
     #expect(flag.logicalXor(true, ordering: .relaxed) == (true, false))
+    #expect(flag.logicalXor(true, ordering: .relaxed) == (false, true))
   }
 
   /// What `body`, run on a schedule, told it, each a verb at a line from `line` on, one a line.
@@ -82,7 +83,6 @@ import Testing
     ]
     #expect(told == verbs.map { verb in verb + " at here" })
   }
-
 }
 
 @Suite struct UnfairLockTests {
@@ -99,6 +99,8 @@ import Testing
     #expect(plain.lockIfAvailable())
     plain.unlock()
     #expect(throws: Broke.self) { try lock.withLock { _ in throw Broke() } }
+    #expect(throws: Broke.self) { try lock.withLockIfAvailable { _ in throw Broke() } }
+    #expect(throws: Broke.self) { try lock.withLockIfAvailableUnchecked { _ in throw Broke() } }
   }
 
   @Test func onAScheduleItsOwnLockIsTakenOnlyWhenTheScheduleGivesIt() {
@@ -118,10 +120,11 @@ import Testing
       points.unlocks = true
       plain.unlock()
       #expect(plain.lockIfAvailable())
-      plain.unlock()
     }
-    #expect(
-      points.told == ["lock", "unlock", "try", "unlock", "try", "lock", "unlock", "try", "unlock"])
+    // Taken on the schedule, its own lock is held too.
+    #expect(!plain.lockIfAvailable())
+    plain.unlock()
+    #expect(points.told == ["lock", "unlock", "try", "unlock", "try", "lock", "unlock", "try"])
     #expect(plain.lockIfAvailable())
     plain.unlock()
   }
