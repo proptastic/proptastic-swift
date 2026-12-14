@@ -60,8 +60,8 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_MODELS`: where a model named without a path is, when it's set; else `models` in
   /// the package's root (decision 36).
   var models: String?
-  /// `PROPTASTIC_BUDGET`: the most time a property may spend trying, when it's set. A
-  /// coverage-guided search runs for it; the random tries don't read it yet.
+  /// `PROPTASTIC_BUDGET`: the most time a property may spend trying, when it's set. A run's tries
+  /// stop once it's past, and a coverage-guided search runs for it (decision 131).
   var budget: Duration?
   /// `PROPTASTIC_FUZZ_KEEP`: the most inputs a coverage-guided search keeps for a property in
   /// `.proptastic/fuzz/`, 1,000 unless said; 0 keeps none (decision 99).

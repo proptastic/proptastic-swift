@@ -171,10 +171,12 @@ public struct Property<each Value> {
     return true
   }
 
+  /// The random tries, after the corpus's entries, until one fails, they're made, or the budget
+  /// runs out: a run reads it before each try, while there's one left to make.
   private func triesPass(_ run: Run, _ body: @escaping (repeat each Value) throws -> Void) async {
     var sources = Sources(run)
     var count = Count()
-    while count.tried < sources.limit {
+    while count.tried < sources.limit, !run.outOfTime {
       let source = sources.next(after: count)
       let input = draw(source)
       if let refusal = source.refusal {
@@ -193,7 +195,7 @@ public struct Property<each Value> {
         return
       }
     }
-    run.passed(count, corpus: sources.fromCorpus(after: count))
+    run.passed(count, corpus: sources.fromCorpus(after: count), of: sources.limit)
   }
 
   /// How one random try went: discarded by what rejected its input, if anything did, else run as

@@ -15,6 +15,8 @@ struct Run {
   var seeded = "random"
   /// When it started.
   var started = Date()
+  /// How long it has taken so far, as its budget reads it.
+  var elapsed = Stopwatch.current.start()
   /// What it leaves for the CLI and the next run; nil in proptastic's own tests, which leave
   /// nothing.
   var kept: Kept?
@@ -142,6 +144,8 @@ struct Reporting {
   let say: (String) -> Void
   /// Where a pass's lines go: the test's standard output.
   var tell: (String) -> Void = { line in print(line) }
+  /// Where a pass's notes go: the test's standard error, as a budget that ran out is said.
+  var note: (String) -> Void = { line in FileHandle.standardError.write(Data((line + "\n").utf8)) }
 
   /// Each report an issue of the running test, recorded at `origin`, where `forAll(…)` is: a
   /// failure of the XCTest case running, where one is, else a Swift Testing issue.
