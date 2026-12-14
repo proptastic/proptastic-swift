@@ -78,9 +78,15 @@ private final class Said: @unchecked Sendable {
     let folder = scratch()
     let model = try doubling("double.sh", in: folder, hello: doublingHello)
     let logged = folder.appendingPathComponent("lines")
+    // `end` once the model has stopped, whether its input ended or it was stopped.
     let logging = try script(
       "logged.sh", in: folder,
-      "tee \"\(logged.path)\" | sh \"\(model.path)\"; echo end >> \"\(logged.path)\"")
+      """
+      log="\(logged.path)"
+      trap 'echo end >> "$log"; trap - EXIT; exit' TERM
+      trap 'echo end >> "$log"' EXIT
+      tee "$log" | sh "\(model.path)"
+      """)
     let outside = "/proptastic-tests/outside-any-package/Tests.swift"
     let digits = forAll(Digit(), filePath: outside).seed(0x5eed).tries(20)
     await digits.follows(command(logging.path)) { digit in digit * 2 }

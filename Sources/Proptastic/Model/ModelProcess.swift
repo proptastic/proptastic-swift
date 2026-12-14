@@ -68,7 +68,8 @@ final class ModelProcess: ModelLines {
   /// Ends the model's input, so a model reading its lines to the end stops, then stops it.
   func close() {
     try? input.close()
-    if process.isRunning { process.terminate() }
+    // Foundation's own `terminate` signals a process only while it runs.
+    process.terminate()
     process.waitUntilExit()
   }
 }
