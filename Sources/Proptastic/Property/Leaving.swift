@@ -203,16 +203,20 @@ extension Run {
     kept.write("property-failed", counted + failure.said + after)
   }
 
-  /// Writes the event of a property that passed: its tries, corpus entries among them.
+  /// Writes the event of a property that passed: its tries, corpus entries among them, and the
+  /// model it followed; or, where that model's outcomes say the pass would claim too much, fails.
   func passed(_ count: Count, corpus: Int) {
-    kept?.write(
-      "property-passed",
-      [
-        ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
-        ("seed", .string(seed.description)), ("corpus", .number(corpus)),
-        ("profile", .string("local")), ("statistics", .object([])),
-        ("durationMs", .number(milliseconds)),
-      ])
+    var fields: [(String, JSON)] = [
+      ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
+      ("seed", .string(seed.description)), ("corpus", .number(corpus)),
+      ("profile", .string("local")), ("statistics", .object([])),
+      ("durationMs", .number(milliseconds)),
+    ]
+    if let following {
+      guard let followed = followed(following, random: count.tried - corpus) else { return }
+      fields += followed
+    }
+    kept?.write("property-passed", fields)
   }
 }
 
