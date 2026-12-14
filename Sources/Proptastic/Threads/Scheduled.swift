@@ -11,7 +11,7 @@ extension Steps where S: AnyObject & Sendable {
   /// Runs `run` on the schedule `explorer` picks: the first steps on this thread, then the
   /// threads', each on a thread of proptastic's own from `pool`. What it did, and the explorer back
   /// for the next schedule.
-  func scheduled(_ run: Threaded<S>, _ explorer: Explorer, pool: Pool = .shared)
+  func scheduled(_ run: Threaded<S>, _ explorer: Explorer, pool: Hands = .shared)
     -> (Scheduled<S>, Explorer)
   {
     var scheduled = takenFirst(run)

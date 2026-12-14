@@ -223,7 +223,7 @@ func passes() -> Steps<Account> {
   }
 
   @Test func aThreadIsKeptForTheNextScheduleButAStuckOne() {
-    let pool = Pool()
+    let pool = Hands()
     let hands = pool.hands(3)
     pool.kept(hands, stuck: 1)
     let again = pool.hands(1)
@@ -233,7 +233,7 @@ func passes() -> Steps<Account> {
   }
 
   @Test func aScheduleGivesItsThreadsBack() throws {
-    let pool = Pool()
+    let pool = Hands()
     let run = try pinned(passes(), [thread([step("pass")]), thread([])], on: 2)
     _ = passes().scheduled(run, Explorer(bound: 0), pool: pool)
     #expect(pool.count == 2)
