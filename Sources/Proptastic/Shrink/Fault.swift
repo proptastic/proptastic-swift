@@ -1,4 +1,4 @@
-/// How a try failed: what it said, and whether it threw or recorded an issue.
+/// How a try failed: what it said, and whether it threw, recorded an issue or trapped.
 struct Fault: Equatable, Sendable {
   /// Where a failure came from.
   enum Kind: Equatable, Sendable {
@@ -6,21 +6,36 @@ struct Fault: Equatable, Sendable {
     case thrown(type: String)
     /// It recorded an issue, here, where Swift Testing knows the place.
     case issue(at: String?)
+    /// It trapped, ending the child process it ran in, here: where the runtime said it trapped,
+    /// `Swift/Array.swift:7`, or the signal it ended with (S10).
+    case trapped(at: String)
   }
 
   let message: String
   let kind: Kind
+  /// A stateful test's steps, up to the one that failed or after which an invariant broke.
+  var trace: Trace?
+
+  /// What the failure leads with: its message, then, for a step's own failure, the line that names
+  /// the step, `step 3 failed: withdraw("alice", 1)` (decision 32).
+  var lead: String {
+    trace?.line.map { line in message + "\n" + line } ?? message
+  }
 
   /// Whether `other` is the same failure, so shrinking keeps the one it was given and never trades
-  /// it for another (E29): a thrown error and a recorded issue never are; two thrown errors are
-  /// when they're of one type and say a message of the same shape; two issues when they were
-  /// recorded at the same place, or say a message of the same shape.
+  /// it for another (E29): a broken invariant is keyed on its name; a thrown error and a recorded
+  /// issue never are; two thrown errors are when they're of one type and say a message of the
+  /// same shape; two issues when they were recorded at the same place, or say a message of the
+  /// same shape; two traps when they're at the same place. A failed step is its own failure.
   func same(_ other: Fault) -> Bool {
+    if trace?.key != nil || other.trace?.key != nil { return trace?.key == other.trace?.key }
     switch (kind, other.kind) {
     case (.thrown(let type), .thrown(let otherType)):
       return type == otherType && shape(message) == shape(other.message)
     case (.issue(let place), .issue(let otherPlace)):
       return (place != nil && place == otherPlace) || shape(message) == shape(other.message)
+    case (.trapped(let place), .trapped(let otherPlace)):
+      return place == otherPlace
     default:
       return false
     }

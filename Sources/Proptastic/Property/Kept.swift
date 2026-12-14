@@ -7,6 +7,9 @@ struct Origin: Equatable {
   var fileID: String
   var filePath: String
   var line: Int
+
+  /// `fileID:line`, as a running file says where its property is.
+  var at: String { "\(fileID):\(line)" }
 }
 
 /// What one property leaves for the CLI and the next run (the `files` binding, E4): its line in
@@ -26,11 +29,13 @@ struct Kept {
   let settings: Settings
   /// What every event it writes carries.
   let stamp: Event.Stamp
+  /// Where its `forAll(…)` is, `fileID:line`.
+  let at: String
 
   /// The files of `run`'s property, whose `forAll(…)` is at `origin` and whose domains are of
   /// `shape`.
   init(_ run: Run, at origin: Origin, shape: String) {
-    let (id, suites) = Self.identity(of: run.test.id)
+    let (id, suites) = Self.identity(of: run.tested.id)
     place = Place(of: origin.filePath, under: run.settings)
     line = ManifestProperty(
       id: id, class: suites, method: run.name, signature: run.name, key: id, domains: shape,
@@ -39,12 +44,14 @@ struct Kept {
     corpus = place.corpus.map { Corpus(root: $0, key: id, shape: shape) }
     settings = run.settings
     stamp = Event.Stamp(property: run.name, started: run.started)
+    at = origin.at
   }
 
   /// The test's own id as Swift Testing writes it, `Module.Outer/Inner/sortKeepsSize()`, with no
   /// source position, and its class, the module and suites: `Module.Outer/Inner`, or the module
-  /// alone for a test in no suite.
-  static func identity(of test: Test.ID) -> (id: String, suites: String) {
+  /// alone for a test in no suite. An XCTest method's is `Module.SortTests/testSortKeepsSize`, of
+  /// the class `Module.SortTests`.
+  static func identity(of test: Tested.Identity) -> (id: String, suites: String) {
     let suites = test.nameComponents.dropLast()
     let id = test.moduleName + "." + test.nameComponents.joined(separator: "/")
     return (
