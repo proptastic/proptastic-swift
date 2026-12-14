@@ -10,32 +10,43 @@ struct Unsearchable: Error, CustomStringConvertible {
 }
 
 /// The furthest the search got: the order that fitted, as each step ended, then the step that
-/// didn't fit after it and how it ended one at a time. When the step ended as on its thread but
-/// broke an invariant, which.
+/// didn't fit after it and how it ended one at a time; no step when every one fitted but the state
+/// ended otherwise. When the step ended as on its thread but broke an invariant, which.
 struct Closest: Equatable {
   var fitted: [String]
-  var call: Int
+  var call: Int?
   var got: String
   var invariant: Int?
 }
 
-/// One order tried one at a time, as far as it went: the steps that fitted, as they ended, then the
-/// step that didn't fit and how it ended alone, `withdraw(1) → false`.
+/// One order tried one at a time, as far as it went: the steps that fitted, as they ended, then how
+/// it stopped: the step that didn't fit and how it ended alone, `withdraw(1) → false`, or, `ended`,
+/// the state that order left, unlike the threads'.
 struct OrderTried: Equatable {
   var fitted: [String]
   var stopped: String
+  var ended = false
 }
 
 /// Whether the steps one schedule's threads took could have happened one at a time (decision 39):
 /// some order of them that keeps real time, a step that returned before another started coming
 /// first, where, taken one at a time on a new state after the same first steps, every step ends as
-/// it did on its thread and every invariant holds. The search is Wing and Gong's (1993).
+/// it did on its thread, every invariant holds, and, where the state is `Equatable`, the state ends
+/// equal to the one the threads left. The search is Wing and Gong's (1993), with Lowe's cache of
+/// the steps done and the state they left (2017), keyed by the state's equality and hash (the
+/// `stateEquality` binding, E10).
 final class Linearizer<S> {
   let steps: Steps<S>
   let run: Threaded<S>
   /// The first steps the schedule took, which every order takes before its own.
   let first: [Int]
   let calls: [Call]
+  /// The state the threads left.
+  let shared: S
+  /// How states are compared, where they are.
+  let compared = Compared(S.self)
+  /// The states searched from, each after the steps done, where states are compared.
+  private var seen: Visited<UInt64, S>?
   /// How many steps it has taken one at a time.
   private(set) var taken = 0
   /// The most it takes, `searchBudget` but in its own tests.
@@ -52,6 +63,8 @@ final class Linearizer<S> {
     self.run = run
     first = result.first
     calls = result.calls
+    shared = result.state
+    seen = compared.map { compared in Visited(compared) }
   }
 
   /// Nil if some order fits; else the closest the search came.
@@ -66,6 +79,7 @@ final class Linearizer<S> {
     collecting = true
     collected = []
     taken = 0
+    seen = compared.map { compared in Visited(compared) }
     var order: [Int] = []
     _ = try search(0, &order)
     return collected
@@ -73,7 +87,7 @@ final class Linearizer<S> {
 
   /// Whether some order of the steps not `done`, after `order`, fits.
   private func search(_ done: UInt64, _ order: inout [Int]) throws(Unsearchable) -> Bool {
-    guard order.count < calls.count else { return true }
+    guard order.count < calls.count else { return try endsTheSame(order) }
     for next in calls.indices where try placed(next, done, &order) {
       return true
     }
@@ -84,7 +98,7 @@ final class Linearizer<S> {
   private func placed(_ next: Int, _ done: UInt64, _ order: inout [Int]) throws(Unsearchable)
     -> Bool
   {
-    guard done & (1 << next) == 0, mayGoNext(next, done), try fits(next, order) else {
+    guard done & (1 << next) == 0, mayGoNext(next, done), try fits(next, done | (1 << next), order) else {
       return false
     }
     order.append(next)
@@ -100,8 +114,8 @@ final class Linearizer<S> {
   }
 
   /// Whether step `next`, after `order`, ends one at a time as it did on its thread, with every
-  /// invariant holding.
-  private func fits(_ next: Int, _ order: [Int]) throws(Unsearchable) -> Bool {
+  /// invariant holding, and leaves a state not already searched from with the steps `done`.
+  private func fits(_ next: Int, _ done: UInt64, _ order: [Int]) throws(Unsearchable) -> Bool {
     let state = try replayed(order)
     let took = take(calls[next], on: state)
     var broken: Int?
@@ -115,8 +129,18 @@ final class Linearizer<S> {
     } else {
       got = took.shown ?? ""
     }
-    guard let got else { return true }
+    guard let got else { return seen?.insert(done, state) ?? true }
     note(order, call: next, got: got, invariant: broken)
+    return false
+  }
+
+  /// Whether `order`, every step placed, leaves the state the threads left, where states are
+  /// compared.
+  private func endsTheSame(_ order: [Int]) throws(Unsearchable) -> Bool {
+    guard let compared else { return true }
+    let ended = try replayed(order)
+    guard !compared.equal(ended, shared) else { return true }
+    note(order, call: nil, got: compared.text(ended), invariant: nil)
     return false
   }
 
@@ -137,10 +161,12 @@ final class Linearizer<S> {
     steps.alone(run.threads[call.thread][call.number - 1], on: state)
   }
 
-  /// The order searched as far as `order`, stopped at the step `call`, which got `got`.
-  private func note(_ order: [Int], call: Int, got: String, invariant: Int?) {
+  /// The order searched as far as `order`, stopped at the step `call`, which got `got`, or with
+  /// every step placed, the state ending as `got`.
+  private func note(_ order: [Int], call: Int?, got: String, invariant: Int?) {
     let fitted = order.map(said)
-    let tried = OrderTried(fitted: fitted, stopped: "\(shown(call)) → \(got)")
+    let stopped = call.map { call in "\(shown(call)) → \(got)" } ?? got
+    let tried = OrderTried(fitted: fitted, stopped: stopped, ended: call == nil)
     if collecting && !collected.contains(tried) { collected.append(tried) }
     if order.count > closest?.fitted.count ?? -1 {
       closest = Closest(fitted: fitted, call: call, got: got, invariant: invariant)
@@ -158,7 +184,13 @@ final class Linearizer<S> {
     return run.threads[call.thread][call.number - 1].said.shown.flat
   }
 
-  /// What makes two schedules' checks the same: when each step started and ended, and how.
+  /// The state the threads left, as a failure shows it where states are compared.
+  var left: String? {
+    compared?.text(shared)
+  }
+
+  /// What makes two schedules' checks the same, beside the state the threads left where states are
+  /// compared: when each step started and ended, and how.
   var history: String {
     calls.map { call in "\(call.thread).\(call.number):\(call.start)-\(call.end)=\(call.took)" }
       .joined(separator: " ")

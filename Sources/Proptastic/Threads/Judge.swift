@@ -11,7 +11,7 @@ extension Steps where S: AnyObject & Sendable {
   @discardableResult
   func play(_ run: Threaded<S>) throws -> Int {
     var schedules = 0
-    var checked: Set<String> = []
+    var checked = Visited<String, S>(Compared(S.self))
     for bound in 0...mostPreemptions {
       var explorer = Explorer(bound: bound)
       repeat {
@@ -28,7 +28,7 @@ extension Steps where S: AnyObject & Sendable {
   /// Fails, with the interleaving, when the schedule `result` of `run` ended before every thread
   /// was done, left the state breaking an invariant, or gave answers no order of its steps, one
   /// at a time, gives; a history already `checked` isn't searched again.
-  func judged(_ result: Scheduled<S>, of run: Threaded<S>, checked: inout Set<String>) throws {
+  func judged(_ result: Scheduled<S>, of run: Threaded<S>, checked: inout Visited<String, S>) throws {
     if let ended = result.ended {
       throw failed(ended, of: run, first: result.first).traced(run, result)
     }
@@ -37,7 +37,7 @@ extension Steps where S: AnyObject & Sendable {
       throw Failing(message, key: "invariant " + broken.name).traced(run, result)
     }
     let linearizer = Linearizer(self, run, result)
-    if checked.insert(linearizer.history).inserted, let failing = try noOrder(linearizer) {
+    if checked.insert(linearizer.history, result.state), let failing = try noOrder(linearizer) {
       throw failing.traced(run, result)
     }
   }

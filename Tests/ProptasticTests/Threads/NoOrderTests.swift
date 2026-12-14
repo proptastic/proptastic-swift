@@ -93,7 +93,7 @@ func overlapped(_ times: [ClosedRange<Int>], focus: Int? = nil) throws -> String
   }
 
   @Test func aLabelsValuesLineUpUnderItsFirst() {
-    #expect(keyed("they saw:", ["a", "b"]) == ["  they saw:       a", "                  b"])
+    #expect(keyed("they saw:", ["a", "b"], key: 16) == ["  they saw:       a", "                  b"])
   }
 
   @Test func aLineAsWideAsTheRoomIsntBroken() {

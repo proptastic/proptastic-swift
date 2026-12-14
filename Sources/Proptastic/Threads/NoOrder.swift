@@ -9,13 +9,13 @@ private let ordersShown = 4
 private let theySaw = "they saw:"
 private let oneAtATime = "one at a time:"
 
-/// Where the values start after the labels: past the longest label, and two spaces.
-private let key = oneAtATime.count + 2
+private let threadsLeft = "the threads left:"
 
 /// Why the threads' answers fit no order of their steps, one at a time (decision 111), its lines
 /// no wider than `width` where they can break: what each thread saw, the orders tried and where
-/// each stopped fitting, and which steps overlapped, so could have taken effect either way round,
-/// `focus` first, the step that stopped fitting first.
+/// each stopped fitting, the state the threads left when an order ended otherwise, and which steps
+/// overlapped, so could have taken effect either way round, `focus` first, the step that stopped
+/// fitting first.
 ///
 /// ```text
 /// no order of the threads' steps, one at a time, gives what they saw
@@ -29,16 +29,23 @@ func noOrder<S>(_ linearizer: Linearizer<S>, focus: Int?, width: Int) throws(Uns
   -> String
 {
   let orders = try linearizer.tried()
+  let shown = furthest(orders)
+  let ended = shown.contains(where: \.ended)
+  let key = (ended ? threadsLeft : oneAtATime).count + 2
+  let room = width - 2 - key
+  let left = (ended ? linearizer.left : nil).map { left in keyed(threadsLeft, [left], key: key) }
   let lines =
     ["no order of the threads' steps, one at a time, gives what they saw"]
-    + keyed(theySaw, sawByThread(linearizer))
-    + keyed(oneAtATime, listed(furthest(orders), tried: orders.count, room: width - 2 - key))
+    + keyed(theySaw, sawByThread(linearizer), key: key)
+    + keyed(oneAtATime, listed(shown, tried: orders.count, room: room), key: key) + (left ?? [])
     + wrapped(overlap(linearizer, focus: focus), width: width)
   return lines.joined(separator: "\n")
 }
 
-/// `values` under `label`: the first beside it, the rest below, lined up `key` in.
-func keyed(_ label: String, _ values: [String]) -> [String] {
+/// `values` under `label`: the first beside it, the rest below, lined up `key` in: past the
+/// longest label, and two spaces, `the threads left:` the longest only when an order ended with
+/// every step fitted, so is shown.
+func keyed(_ label: String, _ values: [String], key: Int) -> [String] {
   values.enumerated().map { index, value in
     let before = index == 0 ? label : ""
     return "  " + before + String(repeating: " ", count: key - before.count) + value
@@ -86,13 +93,18 @@ func listed(_ shown: [OrderTried], tried: Int, room: Int) -> [String] {
   return lines
 }
 
-/// An order's parts: each step that fitted as it ended, then the step that didn't.
+/// An order's parts: each step that fitted as it ended, then the step that didn't, or how the state
+/// ended when every step fitted.
 func pieces(_ order: OrderTried) -> [Piece] {
   let then = { (index: Int) in index == 0 ? "" : " then " }
   let fitted = order.fitted.enumerated().map { index, fitted in
     Piece(before: then(index), text: fitted + ",")
   }
-  return fitted + [Piece(before: then(order.fitted.count), text: order.stopped)]
+  guard order.ended else {
+    return fitted + [Piece(before: then(order.fitted.count), text: order.stopped)]
+  }
+  let ends = "the state ends as " + order.stopped
+  return fitted + [fitted.isEmpty ? Piece(before: "", text: ends) : Piece(before: " ", text: "and " + ends)]
 }
 
 /// Each row on a line, a part padded to the widest in its column of those with more after.
