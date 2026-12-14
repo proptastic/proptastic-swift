@@ -17,13 +17,13 @@ private func drawn(_ name: String, _ arguments: [Any] = []) -> DrawnStep<[String
 /// Spec `name`'s runs being followed, its graph in the fixtures, the state its variables as they
 /// are, within the model while `within` says.
 private func following(
-  _ name: String, within: @escaping ([String: Int]) -> Bool = { _ in true }
+  _ name: String, settings: Settings = Settings(),
+  within: @escaping ([String: Int]) -> Bool = { _ in true }
 ) throws -> SpecFollowing<[String: Int]> {
   let followed = spec(
     name, graph: "Fixtures/models/tla/\(name).dot", variables: { (state: [String: Int]) in state },
     within: within)
-  return try followed.following(
-    in: root, models: root.appendingPathComponent("models"), unreachable: [])
+  return try followed.following(in: root, settings: settings, environment: [:], unreachable: [])
 }
 
 /// A state whose variables can't be written once its count is 1 or more.
@@ -86,6 +86,29 @@ private struct Odd: Encodable {
           "step 1 is not one spec Reserve allows: reserve(\"A\")\n  allowed position = 80, reserved "
             + "= 15\n  did     position = 80, reserved = 30\n  differs reserved 15 → 30"))
       #expect(error.key == "spec Reserve")
+      #expect(
+        error.more.said()
+          == "\n  invariants Within, Accounted not checked: the steps don't name status, which TLC "
+          + "needs")
+    }
+  }
+
+  @Test func theTLCTheSettingsNameIsFromThePackagesRoot() throws {
+    let given = try Settings(environment: ["PROPTASTIC_TLC": "tlc.jar"])
+    let reserve = try following("Reserve", settings: given)
+    #expect(reserve.invariants.tlc?.jar.path == root.appendingPathComponent("tlc.jar").path)
+    #expect(try following("Reserve").invariants.tlc == nil)
+  }
+
+  @Test func aMutantsRunChecksNoInvariant() throws {
+    let mutant = try Settings(environment: ["PROPTASTIC_MUTANT": "m1"])
+    let reserve = try following("Reserve", settings: mutant)
+    try reserve.started(["position": 80, "reserved": 0])
+    do {
+      try reserve.stepped(["position": 80, "reserved": 30], [], drawn("reserve", ["A"]))
+      Issue.record("the step was followed")
+    } catch {
+      #expect(error.more.said().isEmpty)
     }
   }
 
@@ -106,7 +129,8 @@ private struct Odd: Encodable {
     let followed = spec(
       "Counter", graph: "Fixtures/models/tla/Counter.dot",
       variables: { (count: Int) in Odd(count: count) }, within: { _ in true })
-    let counter = try followed.following(in: root, models: root, unreachable: [])
+    let counter = try followed.following(
+      in: root, settings: Settings(), environment: [:], unreachable: [])
     try counter.started(0)
     #expect(throws: Left.self) {
       try counter.stepped(
