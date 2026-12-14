@@ -20,20 +20,21 @@ final class Ticking: @unchecked Sendable {
   }
 }
 
-/// What a run said, where it said it: its issues, and its notes.
+/// What a run said, where it said it: its issues, its pass's lines, and its warnings.
 struct Heard {
   var issues: [String]
+  var lines: [String]
   var notes: [String]
 }
 
 @Suite struct BudgetTests {
   /// What `body` says through the `Reporting` it's given, under a ticking stopwatch.
   func said(_ body: (Reporting) async -> Void) async -> Heard {
-    let (issues, notes) = (Seen(), Seen())
+    let (issues, lines, notes) = (Seen(), Seen(), Seen())
     await Stopwatch.$current.withValue(Ticking().stopwatch) {
-      await body(Reporting(say: issues.add, tell: { _ in }, note: notes.add))
+      await body(Reporting(say: issues.add, tell: lines.add, warn: notes.add))
     }
-    return Heard(issues: issues.all, notes: notes.all)
+    return Heard(issues: issues.all, lines: lines.all, notes: notes.all)
   }
 
   /// What `property` says under `launch`, checking `body`.
@@ -155,7 +156,34 @@ struct Heard {
     #expect(package.manifest?.only?.budget == "60s")
   }
 
-  @Test func aNoteGoesToStandardErrorUnlessSaidElsewhere() {
-    Reporting { _ in }.note("proptastic: a note BudgetTests writes to standard error")
+  @Test func aRandomPassCutByItsBudgetGivesNoHint() async {
+    let said = await checked(forAll(Digits()).tries(100), budgeted("50s")) { _ in }
+    #expect(said.lines.isEmpty)
+    #expect(
+      said.notes == [
+        "proptastic: aRandomPassCutByItsBudgetGivesNoHint() passed 50 of 100 tries before its "
+          + "budget of 50s ran out"
+      ])
+  }
+
+  @Test func anExhaustivePassCutByItsBudgetSaysNotThatItRanEveryValue() async {
+    let said = await checked(forAll(Digits()).exhaustively(), budgeted("3s")) { _ in }
+    #expect(said.lines.isEmpty)
+    #expect(
+      said.notes == [
+        "proptastic: anExhaustivePassCutByItsBudgetSaysNotThatItRanEveryValue() passed 3 of 10 "
+          + "tries before its budget of 3s ran out"
+      ])
+  }
+
+  @Test func everyValueRunWithSomeDiscardedIsNoBudgetsDoing() async {
+    let said = await checked(forAll(Digits()).exhaustively(), budgeted("1h")) { digit in
+      try assume(digit != 9)
+    }
+    #expect(said.notes.isEmpty)
+    #expect(
+      said.lines == [
+        "everyValueRunWithSomeDiscardedIsNoBudgetsDoing() passed every value, all 9 · 1 discarded"
+      ])
   }
 }

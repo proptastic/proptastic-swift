@@ -108,29 +108,51 @@ struct Found {
   var searched = false
 }
 
-/// Where each random try's choices come from: the corpus's entries first, then the stream the
-/// seed keys on the test's name.
+/// Where each try's choices come from: the corpus's entries first, then every value where the
+/// property runs them all, else the stream the seed keys on the test's name.
 struct Sources {
   var stream: SplitMix64
   let entries: [Entry]
+  /// Every value's choices, where the property runs them all.
+  let every: [Choices]?
   /// How many tries to make: the corpus's entries are among the tries, or the tries alone when
-  /// there are none.
+  /// there are none; with every value, every entry and then every value.
   let limit: Int
   let seed: Seed
+  /// The climbs toward each `target` label's highest score.
+  var targeting: Targeting
 
-  /// The sources of `run`'s tries, drawn from `seed`, the run's own unless said.
-  init(_ run: Run, seed: Seed? = nil) {
+  /// The sources of `run`'s tries, drawn from `seed`, the run's own unless said, with `every`
+  /// value where the property runs them all.
+  init(_ run: Run, seed: Seed? = nil, every: [Choices]? = nil) {
     let seed = seed ?? run.seed
     stream = SplitMix64(seed: streamSeed(seed, name: run.name))
-    entries = run.kept?.entries() ?? []
-    limit = run.tries > 0 ? run.tries : entries.count
+    let entries = run.kept?.entries() ?? []
+    self.entries = entries
+    self.every = every
+    let random = run.tries > 0 ? run.tries : entries.count
+    limit = every.map { all in entries.count + all.count } ?? random
     self.seed = seed
+    targeting = Targeting(seed: seed)
   }
 
-  /// The next try's source, after the tries `count` says were made.
+  /// Whether a try is left after those `count` says were made: always, but where every value
+  /// runs, until every value has.
+  func more(after count: Count) -> Bool {
+    every.map { all in count.tried + count.discarded < entries.count + all.count } ?? true
+  }
+
+  /// The next try's source, after the tries `count` says were made, while there are `more`: from
+  /// a quarter of the way in, once a try has scored, a step of a `target` label's climb (decision
+  /// 177).
   mutating func next(after count: Count) -> Source {
     let made = count.tried + count.discarded
-    return made < entries.count ? .replay(entries[made].choices) : .random(stream.next())
+    if made < entries.count { return .replay(entries[made].choices) }
+    guard let every else {
+      let climbing = targeting.started && count.tried >= limit / 4
+      return climbing ? .replay(targeting.next()) : .random(stream.next())
+    }
+    return .replay(every[made - entries.count])
   }
 
   /// How many of the tries `count` says were made were the corpus's entries.
@@ -189,23 +211,29 @@ extension Run {
     kept.write("property-failed", counted + failure.said + after)
   }
 
-  /// Writes the event of a property that passed: its tries, corpus entries among them, of the
-  /// `limit` it was allowed, the budget when that ran out first, and the model it followed; or,
-  /// where that model's outcomes say the pass would claim too much, fails.
-  func passed(_ count: Count, corpus: Int, of limit: Int) {
-    let budget = ranOut(count, of: limit)
-    var fields: [(String, JSON)] = [
-      ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
-      ("seed", .string(seed.description)), ("corpus", .number(corpus)),
-      ("profile", .string("local")),
-    ]
-    fields += budget.map { budget in [("budget", .string(Budget.said(budget)))] } ?? []
-    fields += [("statistics", .object([])), ("durationMs", .number(milliseconds))]
+  /// Writes the event of a property that passed: its tries, corpus entries among them, the
+  /// budget when that ran out first, each `target` label's best score where any try scored, and
+  /// the model it followed; or, where that model's outcomes say the pass would claim too much,
+  /// fails. A budget that ran out is warned of last.
+  func passed(
+    _ count: Count, corpus: Int, targets: [(label: String, score: Double)] = [],
+    ranOut: RanOut? = nil
+  ) {
+    let scored = targets.map { best in (best.label, JSON.decimal(best.score)) }
+    let targeted: [(String, JSON)] = scored.isEmpty ? [] : [("targets", .object(scored))]
+    let budget = ranOut.map { cut in [("budget", JSON.string(Budget.said(cut.budget)))] } ?? []
+    var fields: [(String, JSON)] =
+      [
+        ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
+        ("seed", .string(seed.description)), ("corpus", .number(corpus)),
+        ("profile", .string("local")),
+      ] + budget + [("statistics", .object([]))] + targeted
+      + [("durationMs", .number(milliseconds))]
     if let following {
       guard let followed = followed(following, random: count.tried - corpus) else { return }
       fields += followed
     }
-    if let budget { noteRanOut(budget, count, of: limit) }
+    if let ranOut { reporting.warn(budgetLine(ranOut, count)) }
     kept?.write("property-passed", fields)
   }
 }

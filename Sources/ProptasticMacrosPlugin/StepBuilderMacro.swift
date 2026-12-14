@@ -46,6 +46,16 @@ enum StepRefused: Error, CustomStringConvertible, DiagnosticMessage {
   case variadic
   case specified(String)
   case namesSelf(String)
+  case handleNotLiteral
+  case keepsNothing(String, String)
+  case keepsTwice
+  case noParameter(String, String)
+  case drawnTwice(String)
+  case notWord(String)
+  case keyword(String)
+  case stepsName(String)
+  case twoTypes(String, String, String)
+  case handleOutside
 
   var description: String {
     switch self {
@@ -64,6 +74,31 @@ enum StepRefused: Error, CustomStringConvertible, DiagnosticMessage {
       "a step's argument can't be \(specifier): each is drawn, and given as a value"
     case .namesSelf(let name):
       "a step's argument can't name Self: the steps are for any state that conforms to \(name)"
+    default: handleDescription
+    }
+  }
+
+  /// What a refusal of a `@Handle` says.
+  private var handleDescription: String {
+    switch self {
+    case .handleNotLiteral:
+      "@Handle takes the handles' name, and the parameters drawn from them, as string literals: "
+        + "@Handle(\"account\", on: \"from\")"
+    case .keepsNothing(let name, let step):
+      "@Handle(\"\(name)\") keeps what a step returns, and \(step) returns nothing"
+    case .keepsTwice: "a step keeps what it returns as one handles: mark it with one @Handle(\"…\")"
+    case .noParameter(let parameter, let step):
+      "\(step) has no parameter called \(parameter): on: lists the parameters drawn from handles"
+    case .drawnTwice(let parameter): "\(parameter) is drawn from handles twice: list it once"
+    case .notWord(let name):
+      "handles are named as a word a number can follow, such as \"account\": \"\(name)\""
+    case .keyword(let name):
+      "handles can't be called \(name): their reference, \(name)(1), is a function"
+    case .stepsName(let name):
+      "a step is called \(name) too: the handles' reference, \(name)(1), takes the step's name"
+    case .twoTypes(let name, let one, let other):
+      "the handles \"\(name)\" hold \(one) and \(other): give each name one type"
+    default: "@Handle marks a method of a @StepBuilder protocol"
     }
   }
 

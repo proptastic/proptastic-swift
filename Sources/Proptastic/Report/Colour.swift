@@ -9,13 +9,15 @@ enum ColorChoice: String, Equatable, Sendable {
 /// binding, E5). proptastic writes its lines plain, then paints the shapes it knows: colour is only
 /// ever added, so stripping it gives back the plain text byte for byte, and mutastic and an agent,
 /// which read plain text, lose nothing. The palette and its roles are mutastic's: red only on the
-/// word that says something failed, bold on the test's name and the input, cyan on what to copy,
+/// word that says something failed, green on the word that says it passed, bold on the test's name and the input, cyan on what to copy,
 /// dim on labels and comments, amber on a `!` warning.
 enum Colour {
   /// What failed: only the word that says so.
   static let red = "1;31"
   /// A warning.
   static let amber = "33"
+  /// What passed: only the word that says so.
+  static let green = "32"
   /// What to copy: the seed, the pin line, the rerun command.
   static let cyan = "36"
   /// The test's name and the input.
@@ -72,7 +74,7 @@ struct Painter {
     key = nil
     if !(warning && continued) { warning = Shapes.isWarning(line) }
     if warning { return indented(line) { Colour.code(Colour.amber, $0) } }
-    return Shapes.header(line) ?? line
+    return Shapes.header(line) ?? Shapes.exhaustible(line) ?? line
   }
 
   /// A fact's value, as its key says: what to copy cyan, anything else bold; a comment after it

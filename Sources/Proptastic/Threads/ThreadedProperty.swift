@@ -68,6 +68,14 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
     return threaded
   }
 
+  /// Says where the example before it came from, `.via("issue 123")`: shown if it fails.
+  public func via(_ text: String) -> Self {
+    var threaded = self
+    threaded.property = property.via(text)
+    threaded.refusal = refusal ?? threaded.property.refusal
+    return threaded
+  }
+
   /// Runs it now: the examples, then the random tries, each on every schedule. A failure is
   /// recorded at the line of `forAll(…)` with the steps shrunk and their interleaving. `check` is
   /// `async` (S6): run it with `await` in an `async` test.

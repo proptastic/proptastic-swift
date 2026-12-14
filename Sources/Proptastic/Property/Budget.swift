@@ -33,21 +33,29 @@ struct Stopwatch: Sendable {
   @TaskLocal static var current = continuous
 }
 
+/// Where a run's budget ran out before its tries did: the budget, and the tries it was allowed.
+struct RanOut: Equatable {
+  let budget: Duration
+  let limit: Int
+}
+
 extension Run {
   /// Whether its budget has run out: it's past it, by its stopwatch.
   var outOfTime: Bool { Budget.spent(settings.budget, after: elapsed()) }
 
-  /// The budget it ran out of, when it made fewer tries than the `limit` it was allowed and
-  /// passed: only its budget stops a run short of its tries and passes it.
-  func ranOut(_ count: Count, of limit: Int) -> Duration? {
-    count.tried < limit ? settings.budget : nil
+  /// Where its budget ran out, when it passed having made fewer tries than `sources` allowed with
+  /// one still left: only its budget stops a run that passes short of its tries. Every value
+  /// having run, with some discarded, is no budget's doing.
+  func ranOut(_ count: Count, _ sources: Sources) -> RanOut? {
+    guard count.tried < sources.limit, sources.more(after: count), let budget = settings.budget
+    else { return nil }
+    return RanOut(budget: budget, limit: sources.limit)
   }
 
-  /// Says, on standard error, that it passed `count`'s tries of the `limit` it was allowed before
-  /// `budget` ran out: `proptastic: fee() passed 40 of 100 tries before its budget of 2s ran out`.
-  func noteRanOut(_ budget: Duration, _ count: Count, of limit: Int) {
-    reporting.note(
-      "proptastic: \(name) passed \(grouped(count.tried)) of \(counted(limit, "try", "tries")) "
-        + "before its budget of \(Budget.said(budget)) ran out")
+  /// `proptastic: fee() passed 40 of 100 tries before its budget of 2s ran out`: the tries
+  /// `count` says passed, of those it was allowed.
+  func budgetLine(_ ranOut: RanOut, _ count: Count) -> String {
+    "proptastic: \(name) passed \(grouped(count.tried)) of \(counted(ranOut.limit, "try", "tries")) "
+      + "before its budget of \(Budget.said(ranOut.budget)) ran out"
   }
 }
