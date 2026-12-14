@@ -64,12 +64,22 @@ func linearizer(_ calls: [Call], steps: Steps<Tally> = adds()) throws -> Lineari
     let closest = try linearizer([call(0, 0...3, 1), call(1, 1...2, 2)], steps: steps).check()
     #expect(closest?.invariant == 0)
     #expect(closest?.got == "broke invariant \"at most one\"")
+    let search = try linearizer([call(0, 0...3, 1), call(1, 1...2, 2)], steps: steps)
+    #expect(try steps.noOrder(search)?.key == "invariant at most one")
+    #expect(
+      try adds().noOrder(linearizer([call(0, 0...3, 1), call(1, 1...2, 1)]))?.key == "no order")
   }
 
   @Test func theFirstStepsAreTakenBeforeEveryOrder() throws {
     let threaded = try adds().pinned([first([step("add")]), thread([step("add")])], on: 1)
     let result = Scheduled(calls: [call(0, 0...1, 2)], state: Tally(), first: [0])
     #expect(try Linearizer(adds(), threaded, result).check() == nil)
+  }
+
+  @Test func aStepThatRecordsNothingOneAtATimeGetsNothing() throws {
+    let silent = steps { Tally() }.step("add") { tally in tally.add(1) }
+    let closest = try linearizer([call(0, 0...1, 1)], steps: silent).check()
+    #expect(closest == Closest(fitted: [], call: 0, got: "", invariant: nil))
   }
 
   @Test func aSearchPastItsBudgetGivesUpSayingSo() throws {
@@ -105,6 +115,7 @@ func linearizer(_ calls: [Call], steps: Steps<Tally> = adds()) throws -> Lineari
     }
     #expect(tried == .passed)
     #expect(orders.all == ["check() → failed: " + issue])
+    #expect(search.said(0) == "check()")
   }
 }
 
