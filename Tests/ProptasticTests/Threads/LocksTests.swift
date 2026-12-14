@@ -55,6 +55,11 @@ import Testing
     #expect(control.running == 0 && control.moves == 1)
     control.letGo(london, by: 1)
     #expect(control.options(nil) == [0])
+    var other = Control(threads: 3, explorer: Explorer(bound: 0))
+    _ = (other.take(london, by: 0), other.take(paris, by: 2))
+    _ = (other.take(paris, by: 1), other.take(london, by: 0))
+    other.letGo(london, by: 0)
+    #expect(other.waits[1]?.name == "\"Paris\"")
     control.letGo(london, by: 0)
     #expect(control.options(nil) == [0, 1])
     #expect(control.take(london, by: 1) == .held)
@@ -116,12 +121,13 @@ import Testing
     control.handOn(after: 2)
     #expect(control.running == 3)
     control.inStep = [false, false, false, false]
+    let moves = control.moves
     control.handOn(after: 3)
-    #expect(control.running == nil && control.finished)
-    var none = Control(threads: 2, explorer: Explorer(bound: 0))
-    none.inStep[1] = true
+    #expect(control.running == nil && control.finished && control.moves == moves + 1)
+    var none = Control(threads: 3, explorer: Explorer(bound: 0))
+    none.inStep = [true, true, false]
     none.end(nil)
-    #expect(none.running == 1)
+    #expect(none.running == 0)
   }
 
   @Test func aThreadThatDoesntComeBackLeavesThoseInAStepForGood() {
@@ -141,6 +147,14 @@ import Testing
 }
 
 @Suite struct CompactedTests {
+  @Test func onlyATakeIsJoinedToTheLetGoAfterIt() {
+    let events: [Move] = [
+      .held(thread: 0, verb: "unlocks", lock: "\"a\""),
+      .held(thread: 0, verb: "unlocks", lock: "\"a\""),
+    ]
+    #expect(compacted(events) == [events[0], .detail(thread: 0, text: "unlocks")])
+  }
+
   @Test func aLockTakenAndLetGoAtOnceIsOneLineAndOneLockIsNamedOnce() {
     let events: [Move] = [
       .held(thread: 0, verb: "locks", lock: "\"a\""),
@@ -238,6 +252,28 @@ final class Scripted: Points, @unchecked Sendable {
       #expect(count.withLockIfAvailable { count in count } == 1)
     }
     #expect(points.told == ["lock", "unlock", "lock", "unlock", "try", "try", "try", "unlock"])
+  }
+
+  @Test func whatTheBodyThrowsIsThrownOnAScheduleOrOff() {
+    let count = ProptasticSync.Mutex(1)
+    let points = Scripted()
+    let throwing = { (taken: Taken?) in
+      points.taken = taken ?? .held
+      let thrown = { (body: () throws(Broke) -> Void) in
+        _ = #expect(throws: Broke.self, performing: body)
+      }
+      let run = {
+        thrown { () throws(Broke) in try count.withLock { _ throws(Broke) in throw Broke() } }
+        thrown { () throws(Broke) in
+          _ = try count.withLockIfAvailable { _ throws(Broke) in throw Broke() }
+        }
+      }
+      if taken == nil { run() } else { Scheduling.$points.withValue(points, operation: run) }
+    }
+    throwing(nil)
+    throwing(.held)
+    throwing(.over)
+    #expect(points.told == ["lock", "unlock", "try", "unlock", "lock", "unlock", "try"])
   }
 
   @Test func pointsForAnotherThreadAreNoneOfThisOnes() {

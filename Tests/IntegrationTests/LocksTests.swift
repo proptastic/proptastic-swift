@@ -83,6 +83,9 @@ final class Halves: @unchecked Sendable {
       explorer = back
     } while explorer.next()
     #expect(endings.contains { ended in if case .deadlock? = ended { true } else { false } })
+    // The schedule with none, and one for each preemption at a point: before the second step's
+    // takes and its try, and before the first step's, on whichever thread runs it.
+    #expect(endings.count == 8)
     #expect(pool.count == 2)
   }
 
@@ -110,13 +113,39 @@ final class Halves: @unchecked Sendable {
 
   @Test func aThreadWaitingForAStuckOnesLockIsLeftWithIt() async throws {
     let door = Door()
+    let added = Door()
     let held = steps { Halves() }
-      .step("hold") { halves in halves.lock.withLock { _ in door.opened.wait() } }
-      .step("add") { halves in record(halves.add()) }
-    let pinned = forAll(held).threads(2).tries(0).example(
-      thread([step("hold")]), thread([step("add")]))
+      .step("hold") { halves in
+        halves.lock.withLock { _ in door.opened.wait() }
+        _ = halves.add()
+      }
+      .step("add") { halves in
+        _ = halves.add()
+        added.opened.signal()
+      }
+    let pinned = forAll(held).threads(2).tries(0)
+      .example(thread([step("hold")]), thread([step("add")]))
     let failure = await Stuck.$after.withValue(.milliseconds(300)) { await failures(pinned) }
-    door.opened.signal()
     #expect(failure.first?.hasPrefix("thread 1 didn't come back to proptastic in 300 ms") == true)
+    // Back, the stuck thread waits at its next point for good, and the one left with it too.
+    door.opened.signal()
+    #expect(added.opened.wait(timeout: .now() + .milliseconds(300)) == .timedOut)
   }
+
+  @Test func aTaskAStepStartsIsOutsideTheSchedule() async throws {
+    let spawns = steps { Halves() }
+      .step("spawn") { halves in
+        let done = Door()
+        Task { [halves] in
+          _ = halves.add()
+          done.opened.signal()
+        }
+        done.opened.wait()
+      }
+      .invariant("never spawned") { halves in halves.count == 0 }
+    let failure = try #require(
+      await failures(forAll(spawns).threads(1).tries(0).example(thread([step("spawn")]))).first)
+    #expect(failure.hasSuffix("    thread 1\n    1. spawn()"), "\(failure)")
+  }
+
 }
