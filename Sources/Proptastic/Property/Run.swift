@@ -15,6 +15,8 @@ struct Run {
   var seeded = "random"
   /// When it started.
   var started = Date()
+  /// How long it has taken so far, as its budget reads it.
+  var elapsed = Stopwatch.current.start()
   /// What it leaves for the CLI and the next run; nil in proptastic's own tests, which leave
   /// nothing.
   var kept: Kept?
