@@ -19,7 +19,7 @@ let package = Package(
   platforms: [.macOS(.v15), .iOS(.v18)],
   products: [
     .library(name: "Proptastic", targets: ["Proptastic"]),
-    // The macros, `@Arbitrary`, in a product of their own: only a package that uses one builds
+    // The macros, `@Arbitrary` and `@StepBuilder`, in a product of their own: only a package that uses one builds
     // swift-syntax, so `Proptastic` itself builds without it (the Swift edition plan's Q9).
     .library(name: "ProptasticMacros", targets: ["ProptasticMacros"]),
     // The modules, each a product of its own that a test file imports, as Rust puts each behind
@@ -29,6 +29,8 @@ let package = Package(
     .library(name: "ProptasticSerials", targets: ["ProptasticSerials"]),
     // Path text with the names that broke real tools (decision 120, E32).
     .library(name: "ProptasticPaths", targets: ["ProptasticPaths"]),
+    // IP addresses, host names, emails and URLs (decision 94, the plan's PD11).
+    .library(name: "ProptasticInternet", targets: ["ProptasticInternet"]),
   ].filter { product in !instrumented || !product.name.hasPrefix("ProptasticMacros") },
   dependencies: [
     // Pinned exactly, to the version Swift 6.2, the oldest toolchain, ships prebuilt.
@@ -58,6 +60,12 @@ let package = Package(
       dependencies: ["Proptastic"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
+    // IP addresses, host names, emails and URLs, drawn on the core's domains.
+    .target(
+      name: "ProptasticInternet",
+      dependencies: ["Proptastic"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
     // The callbacks the compiler's sanitizer coverage calls, for the coverage-guided search: C,
     // proptastic's only unsafe code, and never instrumented, as `-Xswiftc` doesn't reach it.
     .target(
@@ -79,6 +87,7 @@ let package = Package(
         .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
         .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
         .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
+        .product(name: "SwiftDiagnostics", package: "swift-syntax"),
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
@@ -94,6 +103,7 @@ let package = Package(
       name: "ProptasticTests",
       dependencies: [
         "Proptastic", "ProptasticIdentifiers", "ProptasticSerials", "ProptasticPaths",
+        "ProptasticInternet",
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
@@ -118,6 +128,7 @@ let package = Package(
         "ProptasticMacros",
         "ProptasticMacrosPlugin",
         .product(name: "SwiftSyntaxMacroExpansion", package: "swift-syntax"),
+        .product(name: "SwiftDiagnostics", package: "swift-syntax"),
         .product(name: "SwiftSyntaxMacrosGenericTestSupport", package: "swift-syntax"),
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
@@ -127,6 +138,7 @@ let package = Package(
       name: "ContractTests",
       dependencies: [
         "Proptastic", "ProptasticIdentifiers", "ProptasticSerials", "ProptasticPaths",
+        "ProptasticInternet",
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),

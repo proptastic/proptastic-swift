@@ -7,6 +7,9 @@ let typedPins = "typed pins come from @StepBuilder"
 struct Said: Equatable, Sendable {
   let shown: Spelled
   let source: Spelled?
+  /// Whether its pin names the step by its name, `step("withdraw", …)`, so the pin line notes
+  /// where typed pins come from; a step `@StepBuilder` made pins as its own call.
+  var byName = true
 }
 
 /// How a stateful test's run ended (decision 32).
@@ -65,7 +68,7 @@ struct Trace: Equatable, Sendable {
   }
 
   /// What the pin line notes: where typed pins come from, when it names a step by its name.
-  var note: String { taken.isEmpty ? "" : typedPins }
+  var note: String { taken.contains(where: \.byName) ? typedPins : "" }
 }
 
 /// The message of an invariant that broke after `taken`, or at the start when there are none:

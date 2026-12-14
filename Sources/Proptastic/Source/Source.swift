@@ -36,6 +36,9 @@ public final class Source {
   var noting = false
   /// What `.writtenAs(…)` said of each value drawn, while noting.
   var notes: [Note] = []
+  /// For each choice an integer was drawn in alone, the range it was drawn from: how a search
+  /// puts a number the code compared with into the choice that draws it (decision 71).
+  var encodings: [Int: Whole] = [:]
 
   /// Fresh choices from `seed`: the same seed draws the same choices.
   static func random(_ seed: UInt64) -> Source {

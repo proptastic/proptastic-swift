@@ -170,3 +170,15 @@ final class Watch: @unchecked Sendable {
     try? Store.delete(file)
   }
 }
+
+/// Asks the system to write no core dump should this process trap: a child runs a try that
+/// trapped once, to trap again, and a dump would be left in the package it runs in, a file per
+/// child, which makes mutastic run mutants one at a time.
+func leaveNoCoreDump() {
+  var none = rlimit(rlim_cur: 0, rlim_max: 0)
+  #if canImport(Glibc)
+    setrlimit(Int32(RLIMIT_CORE.rawValue), &none)
+  #else
+    setrlimit(RLIMIT_CORE, &none)
+  #endif
+}
