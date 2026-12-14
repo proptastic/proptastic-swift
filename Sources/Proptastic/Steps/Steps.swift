@@ -39,10 +39,20 @@ public struct Steps<S> {
     _ name: String, _ arguments: repeat each A,
     take: @escaping (inout S, repeat (each A).Value) throws -> Void
   ) -> Self {
+    adding(StepName(name), repeat each arguments, take: take)
+  }
+
+  /// The step `name` names, as `adding` adds a step named by its name: what a step builder's
+  /// steps add, pinned as its pin functions.
+  func adding<each A: Argument>(
+    _ name: StepName, _ arguments: repeat each A,
+    take: @escaping (inout S, repeat (each A).Value) throws -> Void
+  ) -> Self {
     var steps = self
-    if kinds.contains(where: { kind in kind.name == name }) {
+    if kinds.contains(where: { kind in kind.name == name.name }) {
       steps.refuse(
-        "there's a step called \(Escaping.quoted(name)) already: a pin names a step by its name")
+        "there's a step called \(Escaping.quoted(name.name)) already: a pin names a step by its "
+          + "name")
     }
     let kind = Kind(name, index: kinds.count, repeat each arguments, take: take)
     if let refusal = kind.refusal { steps.refuse(refusal) }
@@ -106,22 +116,23 @@ struct Kind<S> {
   let refusal: String?
   var when: ((S) -> Bool)?
 
-  /// The step at `index`, named `name`, that draws its arguments from `arguments`, each in a span
-  /// of its own, and takes them as `take` does, each handle among them its value.
+  /// The step at `index`, named and pinned as `name` says, that draws its arguments from
+  /// `arguments`, each in a span of its own, and takes them as `take` does, each handle among them
+  /// its value.
   init<each A: Argument>(
-    _ name: String, index: Int, _ arguments: repeat each A,
+    _ name: StepName, index: Int, _ arguments: repeat each A,
     take: @escaping (inout S, repeat (each A).Value) throws -> Void
   ) {
     let drawers = (repeat (each arguments).drawer(on: S.self))
     let made = { (drawn: [Any]) in
-      DrawnStep<S>(kind: index, said: said(name, drawn)) { state in
+      DrawnStep<S>(kind: index, said: name.said(drawn)) { state in
         let cursor = Cursor(drawn)
         try take(&state, repeat try cursor.next(each drawers))
       }
     }
     var parts: [Parts] = []
     repeat parts.append(Parts(each drawers))
-    self.name = name
+    self.name = name.name
     // Closures, not key paths: a key path into a type nested in this generic one doesn't demangle
     // at run time (Swift 6.2).
     takes = "(" + parts.map { part in part.takes }.joined(separator: ", ") + ")"
@@ -174,8 +185,12 @@ func said(_ name: String, _ arguments: [Any]) -> Said {
   let source = Writer().all(arguments).map { sources in
     Spelled.items(open: "step(", items: [.text(Escaping.quoted(name))] + sources, close: ")")
   }
-  return Said(
-    shown: .items(open: name + "(", items: arguments.map(shown), close: ")"), source: source)
+  return Said(shown: shownStep(name, arguments), source: source)
+}
+
+/// A named step as a failure shows it, however it's pinned: `deposit("alice", 1)`.
+func shownStep(_ name: String, _ arguments: [Any]) -> Spelled {
+  .items(open: name + "(", items: arguments.map(shown), close: ")")
 }
 
 /// A step's drawn arguments, each taken in turn as the value its drawer resolves.

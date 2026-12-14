@@ -7,6 +7,9 @@ let typedPins = "typed pins come from @StepBuilder"
 struct Said: Equatable, Sendable {
   var shown: Spelled
   let source: Spelled?
+  /// Whether its pin names the step by its name, `step("withdraw", …)`, so the pin line notes
+  /// where typed pins come from; a step `@StepBuilder` made pins as its own call.
+  var byName = true
 
   /// The step as one that kept `kept`, shown as making them: `let account1 = open()`, or `open()
   /// // keeps account1, account2` for several (decision 105).
@@ -79,7 +82,7 @@ struct Trace: Equatable, Sendable {
   }
 
   /// What the pin line notes: where typed pins come from, when it names a step by its name.
-  var note: String { taken.isEmpty ? "" : typedPins }
+  var note: String { taken.contains(where: \.byName) ? typedPins : "" }
 }
 
 /// The message of an invariant that broke after `taken`, or at the start when there are none:
