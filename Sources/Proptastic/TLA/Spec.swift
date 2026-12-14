@@ -78,8 +78,7 @@ extension StatefulProperty {
       let settings = (try? Settings(environment: launch.environment)) ?? Settings()
       let root = Property<Script<S>>.root(of: property.origin)
       following = try spec.following(
-        in: root, models: Model.path(settings.models ?? "models", from: root),
-        unreachable: unreachable)
+        in: root, settings: settings, environment: launch.environment, unreachable: unreachable)
     } catch {
       return reporting.say(error.description)
     }
@@ -92,12 +91,14 @@ extension StatefulProperty {
 }
 
 extension Spec {
-  /// One property's runs following the spec, its graph read from `models`, or the path from the
-  /// package's root `root` it was given; the actions `unreachable` names left out, each with why;
-  /// or why it can't be followed.
-  func following(in root: URL, models: URL, unreachable: [Unreachable]) throws(ModelFailure)
-    -> SpecFollowing<S>
-  {
+  /// One property's runs following the spec, its graph read from where `settings` say models are,
+  /// or the path from the package's root `root` it was given, its invariants checked by the TLC
+  /// they name, run in `environment`; the actions `unreachable` names left out, each with why; or
+  /// why it can't be followed.
+  func following(
+    in root: URL, settings: Settings, environment: [String: String], unreachable: [Unreachable]
+  ) throws(ModelFailure) -> SpecFollowing<S> {
+    let models = Model.path(settings.models ?? "models", from: root)
     let file =
       graph.map { graph in Model.path(graph, from: root) }
       ?? models.appendingPathComponent("tla/\(name).dot")
@@ -108,7 +109,12 @@ extension Spec {
           + read.actions.joined(separator: ", "))
     }
     let files = SpecFiles(name: name, directory: file.deletingLastPathComponent())
+    let tlc = settings.tlc.map { jar in
+      TLC(jar: Model.path(jar, from: root), environment: environment)
+    }
+    let invariants = Invariants(SpecConfig(files), tlc: tlc, mutant: settings.mutant != nil)
     return SpecFollowing(
-      self, graph: read, version: files.version(graph: file), unreachable: unreachable)
+      self, graph: read, version: files.version(graph: file), invariants: invariants,
+      unreachable: unreachable)
   }
 }
