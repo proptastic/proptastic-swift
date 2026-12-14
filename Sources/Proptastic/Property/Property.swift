@@ -137,17 +137,26 @@ public struct Property<each Value> {
     reporting: Reporting, keeping origin: Origin? = nil, launch: Launch = [:],
     following: Following? = nil, _ body: @escaping (repeat each Value) throws -> Void
   ) async {
-    await onAHand {
-      await checked(
-        reporting: reporting, keeping: origin, launch: launch, following: following, body)
-    }
+    let asking = Asking(
+      reporting: reporting, origin: origin, launch: launch, following: following)
+    await onAHand { await checked(asking, body) }
   }
 
-  /// `check(reporting:…)`, on the thread it's on: one of proptastic's own.
+  /// How a check was asked for: where its reports go, its package's origin, how the test process
+  /// was started, and the model it's following.
+  private struct Asking {
+    let reporting: Reporting
+    let origin: Origin?
+    let launch: Launch
+    let following: Following?
+  }
+
+  /// `check(reporting:…)` as `asking` says, on the thread it's on: one of proptastic's own.
   private func checked(
-    reporting: Reporting, keeping origin: Origin?, launch: Launch,
-    following: Following?, _ body: @escaping (repeat each Value) throws -> Void
+    _ asking: Asking, _ body: @escaping (repeat each Value) throws -> Void
   ) async {
+    let reporting = asking.reporting
+    let launch = asking.launch
     if let refusal {
       reporting.say(refusal)
       return
@@ -163,10 +172,10 @@ public struct Property<each Value> {
       var run = Run.starting(asked, in: .current, launch: launch, reporting: reporting)
     else { return }
     if let child = launch.environment[Children.variable] {
-      return await ranAsChild(child, at: origin, run, body)
+      return await ranAsChild(child, at: asking.origin, run, body)
     }
-    run.kept = origin.map { Kept(run, at: $0, shape: shape) }
-    run.following = following
+    run.kept = asking.origin.map { Kept(run, at: $0, shape: shape) }
+    run.following = asking.following
     guard await crashPasses(&run, launch.environment) else { return }
     await triesRun(run, body)
     run.watch?.finish()
