@@ -30,7 +30,7 @@ extension Steps {
   func took(_ drawn: DrawnStep<S>, on state: S) -> Took {
     let tried = Tried.current
     let before = tried.recorded
-    let slot = Slot()
+    let slot = AnswerSlot()
     var thrown: (any Error)?
     let allowed = kinds[drawn.kind].allows(state)
     if allowed {

@@ -1,0 +1,50 @@
+extension ModelJSON {
+  /// A floating point number as Rust's edition writes one to a model, as its `Debug` writes an
+  /// `f64`: the fewest digits that read back as it, always with a point or an exponent, as Java
+  /// writes a `double`, so it's read back as floating point; in an exponent's form, `1e16` or
+  /// `1.5e-5`, below 10⁻⁴ and from 10¹⁶; `NaN`, and `Infinity` as Java spells it.
+  static func floating(_ value: Double) -> String {
+    if value.isNaN { return "NaN" }
+    let sign = value.sign == .minus ? "-" : ""
+    if value.isInfinite { return sign + "Infinity" }
+    guard value != 0 else { return sign + "0.0" }
+    let shortest = Shortest(value.magnitude)
+    let magnitude = value.magnitude
+    if magnitude < 1e-4 || magnitude >= 1e16 { return sign + shortest.exponential }
+    return sign + shortest.decimal
+  }
+}
+
+/// A number's shortest digits, as Swift's `description` gives them, and the power of ten its first
+/// digit stands at: 1234.5 is `12345` at 3, and 0.5 `05` at 0. Swift writes a number below 10⁻⁴
+/// or from 2⁵³ with an exponent, `1e-05`, so a number written in an exponent's form here has no
+/// zero first.
+struct Shortest: Equatable {
+  /// Its digits, from its first written.
+  let digits: [Character]
+  /// The power of ten the first digit stands at.
+  let exponent: Int
+
+  /// The shortest digits of `magnitude`, a finite number above zero.
+  init(_ magnitude: Double) {
+    let parts = magnitude.description.split(separator: "e")
+    let power = parts.dropFirst().compactMap { part in Int(part) }.first ?? 0
+    let mantissa = parts[0].split(separator: ".")
+    digits = mantissa.flatMap(Array.init)
+    exponent = mantissa[0].count - 1 + power
+  }
+
+  /// `1.5e-5`: the first digit, the rest after a point when there are any, then the exponent.
+  var exponential: String {
+    let rest = digits.dropFirst()
+    return String(digits[0]) + (rest.isEmpty ? "" : "." + String(rest)) + "e\(exponent)"
+  }
+
+  /// `1234.5`, `0.001` or `100.0`: the digits with a point after the first `exponent` and one,
+  /// a zero after it at least.
+  var decimal: String {
+    let padded = digits + Array(repeating: "0", count: max(0, exponent + 1 - digits.count))
+    let fraction = padded.dropFirst(exponent + 1)
+    return String(padded.prefix(exponent + 1)) + "." + (fraction.isEmpty ? "0" : String(fraction))
+  }
+}
