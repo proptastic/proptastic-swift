@@ -126,7 +126,7 @@ final class Halves: @unchecked Sendable {
     #expect(failure.first?.hasPrefix("thread 1 didn't come back to proptastic in 300 ms") == true)
     // In the run and in each shrink of it, which was stuck too.
     for _ in 0..<10 { door.opened.signal() }
-    #expect(added.opened.wait(timeout: .now() + .milliseconds(300)) == .timedOut)
+    #expect(added.staysShut())
   }
 
   /// A step that holds the count's lock, takes the other inside it, then waits at `door`; and one
@@ -166,7 +166,7 @@ final class Halves: @unchecked Sendable {
     let kept = pool.count
     #expect(kept == 0)
     door.opened.signal()
-    #expect(added.opened.wait(timeout: .now() + .milliseconds(300)) == .timedOut)
+    #expect(added.staysShut())
   }
 
   @Test func aTaskAStepStartsIsOutsideTheSchedule() async throws {
@@ -185,4 +185,12 @@ final class Halves: @unchecked Sendable {
     #expect(failure.hasSuffix("    thread 1\n    1. spawn()"), "\(failure)")
   }
 
+}
+
+extension Door {
+  /// Whether nothing opens it in 300 ms. A wait that blocks, which Darwin refuses to call from an
+  /// async context directly, so an async test asks this.
+  func staysShut() -> Bool {
+    opened.wait(timeout: .now() + .milliseconds(300)) == .timedOut
+  }
 }
