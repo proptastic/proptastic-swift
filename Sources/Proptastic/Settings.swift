@@ -16,6 +16,7 @@ public enum Setting: String, CaseIterable, Sendable {
   case models = "MODELS"
   case budget = "BUDGET"
   case fuzzKeep = "FUZZ_KEEP"
+  case tlc = "TLC"
 
   /// The variable that sets it: `PROPTASTIC_SEED`.
   public var variable: String { "PROPTASTIC_" + rawValue }
@@ -56,6 +57,9 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_MODELS`: where a model named without a path is, when it's set; else `models` in
   /// the package's root (decision 36).
   var models: String?
+  /// `PROPTASTIC_TLC`: TLC's `tla2tools.jar`, which says which invariants of a spec a failure's
+  /// state keeps, when it's set (decision 34).
+  var tlc: String?
   /// `PROPTASTIC_BUDGET`: the most time a property may spend trying, when it's set. A
   /// coverage-guided search runs for it; the random tries don't read it yet.
   var budget: Duration?
@@ -86,6 +90,7 @@ public struct Settings: Equatable, Sendable {
     agent = given(.agent).map { ["1", "true", "on"].contains($0.lowercased()) } ?? false
     mutant = given(.mutant)
     models = given(.models)
+    tlc = given(.tlc)
     (budget, fuzzKeep) = try Self.searching(given(.budget), given(.fuzzKeep))
   }
 

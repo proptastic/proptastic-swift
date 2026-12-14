@@ -72,7 +72,7 @@ struct SpecFiles {
 
 extension Substring {
   /// The text without the characters at its end that `drop` says to drop.
-  fileprivate func trimmingSuffix(_ drop: (Character) -> Bool) -> Substring {
+  func trimmingSuffix(_ drop: (Character) -> Bool) -> Substring {
     var end = endIndex
     while end > startIndex, drop(self[index(before: end)]) { end = index(before: end) }
     return self[startIndex..<end]

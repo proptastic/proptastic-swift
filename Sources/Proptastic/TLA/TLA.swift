@@ -120,7 +120,9 @@ extension TLA {
 
   /// `position = 80, status = {A=approved, B=new}`: a state's variables, for people, by name.
   static func variables(_ state: TLAState) -> String {
-    state.keys.sorted().map { name in "\(name) = \(state[name]?.plainly ?? "")" }
-      .joined(separator: ", ")
+    state.keys.sorted().compactMap { name in
+      state[name].map { value in "\(name) = \(value.plainly)" }
+    }
+    .joined(separator: ", ")
   }
 }
