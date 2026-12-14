@@ -16,6 +16,7 @@ import Testing
     #expect(
       try #require(issues.only).hasSuffix(
         #"  shrunk counterexample: lo = 5, 0, h\u{202e} = 0"# + "\n"
+          + #"          fails for any: value 2, h\u{202e}"# + "\n"
           + #"                 pin it: .example(/* lo */ 5 as UInt64, 0 as UInt64, "#
           + #"/* h\u{202e} */ 0 as UInt64)"#))
     let event = try package.event()
@@ -24,6 +25,7 @@ import Testing
     let values = try #require(counterexample["values"] as? [[String: Any]])
     #expect(values.map { $0["name"] as? String } == ["lo", nil, #"h\u{202e}"#])
     #expect(values.map { $0["text"] as? String } == ["5", "0", "0"])
+    #expect(event["failsForAny"] as? [String] == ["value 2", #"h\u{202e}"#])
   }
 
   @Test func oneNamedDrawIsNamedOnTheCounterexampleButNotInThePin() async throws {
