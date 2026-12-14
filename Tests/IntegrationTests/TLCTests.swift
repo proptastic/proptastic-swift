@@ -14,6 +14,9 @@ let standIn = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 
 /// TLC's stand-in: `java` runs `sh` on the lines `body`, written as the jar.
 func standingIn(_ body: String) throws -> TLC {
+  // Run as an executable, wherever the fixtures were copied to.
+  try FileManager.default.setAttributes(
+    [.posixPermissions: 0o755], ofItemAtPath: standIn.appendingPathComponent("bin/java").path)
   let jar = scratch().appendingPathComponent("tlc.sh")
   try Data((body + "\n").utf8).write(to: jar)
   return TLC(jar: jar, environment: ["JAVA_HOME": standIn.path])
@@ -63,6 +66,15 @@ private let written = #"""
   NEXT HoldsNext
 
   """#
+
+/// Whether the process `process` has ended and been reaped, waiting up to 5 seconds for it.
+private func gone(_ process: Int32) -> Bool {
+  for _ in 0..<500 {
+    if kill(process, 0) == -1 { return true }
+    Thread.sleep(forTimeInterval: 0.01)
+  }
+  return false
+}
 
 /// Spec Reserve's variables.
 private let variables = ["last", "position", "reserved", "status"]
@@ -168,16 +180,17 @@ private let variables = ["last", "position", "reserved", "status"]
 
   @Test func aCommandPastItsLimitIsKilled() throws {
     let folder = scratch()
-    let out = folder.appendingPathComponent("out")
+    let pid = folder.appendingPathComponent("pid")
     let shell = URL(fileURLWithPath: "/bin/sh")
-    let marker = folder.appendingPathComponent("marker")
     #expect(throws: TLCFailure(reason: "nothing in 1s")) {
       try Command(
-        executable: shell, arguments: ["-c", "sleep 2; touch '\(marker.path)'"], folder: folder
+        executable: shell, arguments: ["-c", "echo $$ > '\(pid.path)'; exec sleep 30"],
+        folder: folder
       )
-      .printed(into: out, limit: .seconds(1))
+      .printed(into: folder.appendingPathComponent("out"), limit: .seconds(1))
     }
-    Thread.sleep(forTimeInterval: 1.5)
-    #expect(!FileManager.default.fileExists(atPath: marker.path))
+    let process = try #require(
+      Int32(try String(contentsOf: pid, encoding: .utf8).trimmingCharacters(in: .newlines)))
+    #expect(gone(process))
   }
 }
