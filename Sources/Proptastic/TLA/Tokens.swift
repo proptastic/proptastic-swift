@@ -13,7 +13,7 @@ struct Token: Equatable {
 
   /// Whether it's a name: it starts with a letter or `_`.
   var identifier: Bool {
-    text.first.map { first in (first.isASCII && first.isLetter) || first == "_" } ?? false
+    text.first.map { first in (first.isASCII && first.isLetter) || first == "_" } == true
   }
 }
 
