@@ -29,6 +29,8 @@ public struct Steps<S> {
   let start: () -> S
   var kinds: [Kind<S>] = []
   var invariants: [Invariant<S>] = []
+  /// What checks each step taken, as a spec the steps follow does.
+  var watching: Watching<S>?
   /// Why the steps can't run, the first mistake said: reported when the property runs.
   var refusal: String?
 
@@ -125,10 +127,12 @@ struct Kind<S> {
   ) {
     let drawers = (repeat (each arguments).drawer(on: S.self))
     let made = { (drawn: [Any]) in
-      DrawnStep<S>(kind: index, said: name.said(drawn)) { state in
-        let cursor = Cursor(drawn)
-        try take(&state, repeat try cursor.next(each drawers))
-      }
+      DrawnStep<S>(
+        kind: index, said: name.said(drawn),
+        take: { state in
+          let cursor = Cursor(drawn)
+          try take(&state, repeat try cursor.next(each drawers))
+        }, name: name.name, arguments: drawn)
     }
     var parts: [Parts] = []
     repeat parts.append(Parts(each drawers))

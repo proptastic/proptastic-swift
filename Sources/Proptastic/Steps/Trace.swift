@@ -34,6 +34,21 @@ enum StepEnding: Equatable, Sendable {
   case failed
   /// The last step threw (the `threw` binding, E11).
   case threw
+  /// The run left the spec it follows (decision 34): keyed on `key`, the spec's name, so a new
+  /// version of the spec is the same bug, and saying `more` once the failure is shown.
+  case spec(key: String, more: Later)
+}
+
+/// What a failure says only once it's shown, as working it out may run TLC: shrinking makes many
+/// failures, and only the last is shown. One is the same as another only when it's that one.
+final class Later: Equatable, Sendable {
+  let said: @Sendable () -> String
+
+  init(_ said: @escaping @Sendable () -> String) {
+    self.said = said
+  }
+
+  static func == (one: Later, other: Later) -> Bool { one === other }
 }
 
 /// What a stateful test's run did up to its failure: the steps it took, in order, the last of them
@@ -47,12 +62,20 @@ struct Trace: Equatable, Sendable {
   var ending: StepEnding
   var threads: Interleaving?
 
-  /// What keys the bug, so shrinking keeps it: the name of the invariant that broke; nil for a
-  /// step's own failure, which is that failure's bug.
+  /// What keys the bug, so shrinking keeps it: the name of the invariant that broke, or the spec
+  /// the run left; nil for a step's own failure, which is that failure's bug.
   var key: String? {
     if let threads { return threads.key }
-    guard case .broke(let name) = ending else { return nil }
-    return name
+    switch ending {
+    case .broke(let name), .spec(let name, _): return name
+    case .failed, .threw: return nil
+    }
+  }
+
+  /// What the failure says once it's shown, beyond its message: a spec's, which may run TLC.
+  var later: String {
+    guard case .spec(_, let more) = ending else { return "" }
+    return more.said()
   }
 
   /// The line under a step's own failure, `step 3 failed: withdraw("alice", 1)`, or `threw` for
@@ -61,7 +84,7 @@ struct Trace: Equatable, Sendable {
     if let threads { return threads.line }
     let how: String
     switch ending {
-    case .broke: return nil
+    case .broke, .spec: return nil
     case .failed: how = "failed"
     case .threw: how = "threw"
     }

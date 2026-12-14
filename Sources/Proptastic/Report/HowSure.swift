@@ -14,6 +14,11 @@ enum HowSure {
   /// Whether this process has pointed to the guide yet: a run is the process the tests run in.
   static let pointed = Pointed()
 
+  /// What a pass counted: a property's tries, or a stateful test's runs.
+  enum Unit {
+    case tries, runs
+  }
+
   /// The upper bound on the failing share, after `passed` draws with no failure, at 95% confidence.
   static func bound(_ passed: Int) -> Double {
     1 - pow(0.05, 1 / Double(passed))
@@ -22,11 +27,13 @@ enum HowSure {
   /// `  how sure: 0 of 100 tries failed, so under 3% of inputs drawn this way fail it (95%
   /// confidence)`, then the `why:` line the first time `pointed` is asked, each after a line
   /// break, to follow a claim; nothing when no random try ran, as with examples alone.
-  static func told(_ passed: Int, pointed: Pointed = pointed) -> String {
+  static func told(_ passed: Int, of unit: Unit = .tries, pointed: Pointed = pointed) -> String {
     guard passed > 0 else { return "" }
+    let counts = unit == .tries ? counted(passed, "try", "tries") : counted(passed, "run", "runs")
     let line =
-      "  how sure: 0 of \(counted(passed, "try", "tries")) failed, so under "
-      + "\(under(bound(passed)))% of inputs drawn this way fail it (95% confidence)"
+      "  how sure: 0 of \(counts) failed, so under "
+      + "\(under(bound(passed)))% of \(unit == .tries ? "inputs" : "runs") drawn this way fail it "
+      + "(95% confidence)"
     return "\n" + line + (pointed.once() ? "\n       why: \(guide)" : "")
   }
 
