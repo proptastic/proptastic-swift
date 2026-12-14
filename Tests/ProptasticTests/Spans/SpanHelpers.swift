@@ -16,7 +16,7 @@ func contractSection(_ path: String...) throws -> [[String: Any]] {
   let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
   let data = try Data(contentsOf: root.appendingPathComponent("contract/v1.json"))
-  var section: Any = try JSONSerialization.jsonObject(with: data)
+  var section: Any = try JSON.read(data)
   for key in path {
     section = try #require((section as? [String: Any])?[key], "\(key)")
   }
