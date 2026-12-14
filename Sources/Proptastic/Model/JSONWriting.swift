@@ -22,13 +22,20 @@ extension ModelJSON {
   /// `value` as `written` writes it, throwing what its `Encodable` threw.
   static func writing(_ value: any Encodable) throws -> ModelJSON {
     if let map = value as? any KeyedByText { return .object(try map.members()) }
+    if forTLA, let said = value as? any TLAValue { return try TLA.json(of: said) }
     let slot = Slot()
     try value.encode(to: ModelEncoder(slot))
     let written = slot.value
     if value is any MarkedSet, case .array(let members) = written { return .set(members) }
     guard Mirror(reflecting: value).displayStyle == .enum else { return written }
-    return untagged(written)
+    let untagged = untagged(written)
+    guard forTLA, case .object(let tagged) = untagged, tagged.count == 1 else { return untagged }
+    return tagged[0].value
   }
+
+  /// Whether values are being written for a TLA+ spec (the `tlaValues` binding, E30): an enum's
+  /// case without its tag, the values it holds alone, and a `TLAValue` as it says.
+  @TaskLocal static var forTLA = false
 
   /// An enum's case as `Codable` wrote it, `{"case": {…}}`, with a case of no values as its name,
   /// and one of unlabelled values, `{"_0": …, "_1": …}`, holding them as one value or an array.
