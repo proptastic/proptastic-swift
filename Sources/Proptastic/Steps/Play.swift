@@ -28,6 +28,7 @@ extension Steps {
       }
       try holding(state, after: taken)
     }
+    try watched(state, after: taken) { (watching) throws(Left) in try watching.end() }
   }
 
   /// Takes `drawn` on `state`, with `pool` the task's: the handles it kept, or nil when it wasn't
@@ -59,7 +60,8 @@ extension Steps {
       try check(watching)
     } catch {
       let ending = StepEnding.spec(key: error.key, more: error.more)
-      let trace = Trace(taken: taken, state: stateText(state), ending: ending)
+      let through = error.through ?? Left.Through(taken: taken, state: stateText(state))
+      let trace = Trace(taken: through.taken, state: through.state, ending: ending)
       throw Traced(fault: Fault(message: error.message, kind: .issue(at: nil), trace: trace))
     }
   }

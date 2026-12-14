@@ -121,6 +121,9 @@ struct Sources {
   let seed: Seed
   /// The climbs toward each `target` label's highest score.
   var targeting: Targeting
+  /// The tries that ran, in order, for what's followed, judging them once they all ran, to run
+  /// again (decision 110).
+  var ran: [Found] = []
 
   /// The sources of `run`'s tries, drawn from `seed`, the run's own unless said, with `every`
   /// value where the property runs them all.
@@ -158,6 +161,12 @@ struct Sources {
   /// How many of the tries `count` says were made were the corpus's entries.
   func fromCorpus(after count: Count) -> Int {
     min(entries.count, count.tried + count.discarded)
+  }
+
+  /// A try that drew from `source` passed: counted in `count`, and kept with the tries that ran.
+  mutating func passed(_ count: inout Count, on source: Source) {
+    ran.append(found(after: count, on: source))
+    count.tried += 1
   }
 
   /// The input `source` drew, which failed after the tries `count` says passed.
@@ -242,7 +251,7 @@ extension Property {
   /// The counterexample the last run saved, first: it fails the property again, and is reported
   /// as the failure, or it goes. Whether the property goes on to its tries.
   func savedPasses(_ run: Run, _ body: @escaping (repeat each Value) throws -> Void) async -> Bool {
-    guard let saved = run.kept?.saved() else { return true }
+    guard let saved = run.saved else { return true }
     let source = Source.replay(saved.choices)
     let input = draw(source)
     let trying = Trying.choices(saved.choices)
