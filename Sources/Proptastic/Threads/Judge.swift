@@ -16,7 +16,7 @@ extension Steps where S: AnyObject & Sendable {
       repeat {
         guard schedules < mostSchedules else { return schedules }
         schedules += 1
-        let (result, back) = scheduled(run, explorer)
+        let (result, back) = awaits ? scheduledOnTasks(run, explorer) : scheduled(run, explorer)
         try judged(result, of: run)
         explorer = back
       } while explorer.next()

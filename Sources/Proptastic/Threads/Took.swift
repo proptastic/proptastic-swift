@@ -28,21 +28,29 @@ extension Steps {
   /// open for what it records: how it went. An issue it records is its own failure, as on one
   /// thread, found among the issues the running try has recorded.
   func took(_ drawn: DrawnStep<S>, on state: S) -> Took {
-    let tried = Tried.current
-    let before = tried.recorded
-    let slot = AnswerSlot()
-    var thrown: (any Error)?
+    let taking = Underway(Tried.current)
     let allowed = kinds[drawn.kind].allows(state)
     if allowed {
       var taken = state
-      Recording.$slot.withValue(slot) {
-        do { try drawn.take(&taken) } catch { thrown = error }
+      Recording.$slot.withValue(taking.slot) {
+        do { try drawn.take(&taken) } catch { taking.thrown = error }
       }
     }
-    if let fault = tried.fault(since: before) { return .failed(fault) }
-    guard allowed, !(thrown is Discarded) else { return .skipped }
-    if let thrown { return .threw("\(type(of: thrown)): \(thrown)") }
-    return slot.answer.map(Took.answer) ?? .done
+    return taking.ending(allowed: allowed)
+  }
+
+  /// `took`, on a task: a step that awaits is awaited, its suspensions the task's own.
+  func awaited(_ drawn: DrawnStep<S>, on state: S) async -> Took {
+    guard case .awaits(let awaited) = drawn.taking else { return took(drawn, on: state) }
+    let taking = Underway(Tried.current)
+    let allowed = kinds[drawn.kind].allows(state)
+    if allowed {
+      var taken = state
+      await Recording.$slot.withValue(taking.slot) {
+        do { try await awaited(&taken) } catch { taking.thrown = error }
+      }
+    }
+    return taking.ending(allowed: allowed)
   }
 
   /// `took`, for a step taken again one at a time, as proptastic does alone: the issues it records
@@ -52,5 +60,28 @@ extension Steps {
     let before = tried.recorded
     defer { tried.forget(since: before) }
     return took(drawn, on: state)
+  }
+}
+
+/// One step being taken on threads: the issues the try had recorded before it, the slot open for
+/// what it records, and what it threw.
+private final class Underway {
+  let tried: Tried
+  let before: Int
+  let slot = AnswerSlot()
+  var thrown: (any Error)?
+
+  init(_ tried: Tried) {
+    self.tried = tried
+    before = tried.recorded
+  }
+
+  /// How the step went, `allowed` by its precondition or not: an issue it recorded is its own
+  /// failure, as on one thread, found among the issues the running try has recorded.
+  func ending(allowed: Bool) -> Took {
+    if let fault = tried.fault(since: before) { return .failed(fault) }
+    guard allowed, !(thrown is Discarded) else { return .skipped }
+    if let thrown { return .threw("\(type(of: thrown)): \(thrown)") }
+    return slot.answer.map(Took.answer) ?? .done
   }
 }

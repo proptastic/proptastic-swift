@@ -43,6 +43,9 @@ struct Control: Sendable {
   /// Which threads are in the middle of a step.
   var inStep: [Bool]
   var locks = Locks()
+  /// On tasks, each thread's lane's jobs, waiting to run, and the lane whose job ran last.
+  var queues: [[UnownedJob]]
+  var last: Int?
   var events: [Move] = []
   var calls: [Call] = []
   /// When each step started and returned, in the order things happened.
@@ -63,6 +66,7 @@ struct Control: Sendable {
     done = Array(repeating: false, count: threads)
     waits = Array(repeating: nil, count: threads)
     inStep = done
+    queues = Array(repeating: [], count: threads)
     self.explorer = explorer
   }
 
@@ -166,7 +170,7 @@ struct Quiet: Equatable {
   /// Whether, now `moves` picks are made, after a tenth that `timedOut` or was woken, the whole
   /// wait has gone with no point reached.
   mutating func forTheWholeWait(_ moves: Int, timedOut: Bool) -> Bool {
-    if moves != self.moves {
+    if moves > self.moves {
       self = Quiet(since: moves)
     } else if timedOut {
       tenths += 1

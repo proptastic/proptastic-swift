@@ -13,7 +13,13 @@ import Synchronization
 final class Hand: TaskExecutor, @unchecked Sendable {
   /// What it's to run, under its lock.
   private let queue = NSCondition()
-  private var queued: [UnownedJob] = []
+  private var queued: [Work] = []
+
+  /// What it runs: a job of a task that prefers it, or a closure of its own, outside any task.
+  private enum Work {
+    case job(UnownedJob)
+    case plain(@Sendable () -> Void)
+  }
   /// The thread it is: told apart from another by its identity.
   private(set) var thread = Thread()
 
@@ -26,18 +32,30 @@ final class Hand: TaskExecutor, @unchecked Sendable {
   /// Runs the jobs enqueued on it, one at a time, for as long as the process does.
   private func serve() {
     while true {
-      let job = queue.withLock {
+      let work = queue.withLock {
         while queued.isEmpty { queue.wait() }
         return queued.removeFirst()
       }
-      job.runSynchronously(on: asUnownedTaskExecutor())
+      switch work {
+      case .job(let job): job.runSynchronously(on: asUnownedTaskExecutor())
+      case .plain(let body): body()
+      }
     }
   }
 
   func enqueue(_ job: consuming ExecutorJob) {
-    let job = UnownedJob(job)
+    queued(.job(UnownedJob(job)))
+  }
+
+  /// Runs `body` on this thread itself, outside any task, once what it was given before has run.
+  func run(_ body: @escaping @Sendable () -> Void) {
+    queued(.plain(body))
+  }
+
+  /// Runs `work` once what it was given before has run.
+  private func queued(_ work: Work) {
     queue.withLock {
-      queued.append(job)
+      queued.append(work)
       queue.signal()
     }
   }
@@ -45,6 +63,12 @@ final class Hand: TaskExecutor, @unchecked Sendable {
   /// Runs `job` on this thread, in a task that prefers it.
   func give(_ job: @escaping @Sendable () -> Void) {
     Task(executorPreference: self) { job() }
+  }
+
+  /// Runs `body` in a task that prefers this thread, which its structured children and the default
+  /// actors it calls follow.
+  func awaiting(_ body: @escaping @Sendable () async -> Void) {
+    Task(executorPreference: self) { await body() }
   }
 }
 

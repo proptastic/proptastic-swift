@@ -9,7 +9,21 @@ let another = 7.0 / 8.0
 struct DrawnStep<S> {
   let kind: Int
   let said: Said
-  let take: (inout S) throws -> Void
+  let taking: Taking<S>
+
+  /// Takes it on a state: one that awaits on a thread of proptastic's own, this one waiting.
+  var take: (inout S) throws -> Void {
+    switch taking {
+    case .returns(let take): take
+    case .awaits(let awaited): waited(awaited)
+    }
+  }
+}
+
+/// How a drawn step is taken on a state: by a closure that returns, or one that may suspend.
+enum Taking<S> {
+  case returns((inout S) throws -> Void)
+  case awaits((inout S) async throws -> Void)
 }
 
 /// A try's steps, as drawn before any is taken, or as `.example(…)` pins them: what a stateful

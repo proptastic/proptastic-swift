@@ -48,13 +48,26 @@ public struct Steps<S> {
     _ name: StepName, _ arguments: repeat each A,
     take: @escaping (inout S, repeat (each A).Value) throws -> Void
   ) -> Self {
+    adding(Kind(name, index: kinds.count, repeat each arguments, take: take))
+  }
+
+  /// The step named `name`, as `adding` adds one, taken by `awaiting`, which may suspend: what
+  /// each of `.step`'s arities for a step that awaits adds.
+  func adding<each A: Argument>(
+    _ name: String, _ arguments: repeat each A,
+    awaiting: @escaping (inout S, repeat (each A).Value) async throws -> Void
+  ) -> Self {
+    adding(Kind(StepName(name), index: kinds.count, repeat each arguments, awaiting: awaiting))
+  }
+
+  /// `kind`, the next step, refused when another has its name.
+  private func adding(_ kind: Kind<S>) -> Self {
     var steps = self
-    if kinds.contains(where: { kind in kind.name == name.name }) {
+    if kinds.contains(where: { other in other.name == kind.name }) {
       steps.refuse(
-        "there's a step called \(Escaping.quoted(name.name)) already: a pin names a step by its "
+        "there's a step called \(Escaping.quoted(kind.name)) already: a pin names a step by its "
           + "name")
     }
-    let kind = Kind(name, index: kinds.count, repeat each arguments, take: take)
     if let refusal = kind.refusal { steps.refuse(refusal) }
     steps.kinds.append(kind)
     return steps
@@ -63,6 +76,9 @@ public struct Steps<S> {
   /// Whether a step draws from what the run has done, handles or the state, so a try's steps are
   /// drawn as the run takes them (decisions 105, 106 and 167).
   var asItGoes: Bool { kinds.contains { kind in kind.asItGoes } }
+
+  /// Whether a step awaits, so steps on threads are played on tasks (S13).
+  var awaits: Bool { kinds.contains { kind in kind.awaits } }
 
   /// The step before this is taken only when `holds` says the state allows it; otherwise the run
   /// skips it, its arguments still drawn, and goes on. Where the steps draw as the run goes, as
@@ -114,6 +130,8 @@ struct Kind<S> {
   let asItGoes: Bool
   /// Why it can't be taken: a mistake in an argument, the first said.
   let refusal: String?
+  /// Whether it awaits.
+  let awaits: Bool
   var when: ((S) -> Bool)?
 
   /// The step at `index`, named and pinned as `name` says, that draws its arguments from
@@ -124,15 +142,44 @@ struct Kind<S> {
     take: @escaping (inout S, repeat (each A).Value) throws -> Void
   ) {
     let drawers = (repeat (each arguments).drawer(on: S.self))
-    let made = { (drawn: [Any]) in
-      DrawnStep<S>(kind: index, said: name.said(drawn)) { state in
-        let cursor = Cursor(drawn)
-        try take(&state, repeat try cursor.next(each drawers))
-      }
-    }
     var parts: [Parts] = []
     repeat parts.append(Parts(each drawers))
+    self.init(name, parts, awaits: false) { drawn in
+      DrawnStep<S>(
+        kind: index, said: name.said(drawn),
+        taking: .returns { state in
+          let cursor = Cursor(drawn)
+          try take(&state, repeat try cursor.next(each drawers))
+        })
+    }
+  }
+
+  /// The step at `index`, as the step that returns is, that takes its arguments as `awaiting`
+  /// does, which may suspend.
+  init<each A: Argument>(
+    _ name: StepName, index: Int, _ arguments: repeat each A,
+    awaiting: @escaping (inout S, repeat (each A).Value) async throws -> Void
+  ) {
+    let drawers = (repeat (each arguments).drawer(on: S.self))
+    var parts: [Parts] = []
+    repeat parts.append(Parts(each drawers))
+    self.init(name, parts, awaits: true) { drawn in
+      DrawnStep<S>(
+        kind: index, said: name.said(drawn),
+        taking: .awaits { state in
+          let cursor = Cursor(drawn)
+          try await awaiting(&state, repeat try cursor.next(each drawers))
+        })
+    }
+  }
+
+  /// The step named `name`, whose arguments' drawers say `parts`, made by `made` from its drawn
+  /// or pinned arguments.
+  private init(
+    _ name: StepName, _ parts: [Parts], awaits: Bool, made: @escaping ([Any]) -> DrawnStep<S>
+  ) {
     self.name = name.name
+    self.awaits = awaits
     // Closures, not key paths: a key path into a type nested in this generic one doesn't demangle
     // at run time (Swift 6.2).
     takes = "(" + parts.map { part in part.takes }.joined(separator: ", ") + ")"
