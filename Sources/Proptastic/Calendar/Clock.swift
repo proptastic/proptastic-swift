@@ -2,7 +2,7 @@
 let nanosPerSecond: UInt64 = 1_000_000_000
 
 /// Nanoseconds in a day: a step must divide it.
-let nanosPerDay: UInt64 = 86_400 * nanosPerSecond
+package let nanosPerDay: UInt64 = 86_400 * nanosPerSecond
 
 /// How often a time has a fraction of a second: one try in 8.
 let fractionChance = 1.0 / 8
@@ -40,7 +40,7 @@ func fractionText(_ fraction: UInt64) -> String {
 }
 
 /// A grid's step in nanoseconds, and how it was written.
-struct Step {
+struct GridStep {
   let nanos: UInt64
   let said: String
 
@@ -67,7 +67,7 @@ enum Clock {
 
   /// The times from `low` to `high`, on `step`'s grid where there is one, a domain written as
   /// `said`. Refused with none, or a step that doesn't divide a day.
-  init(said: String, low: TimeOfDay, high: TimeOfDay, step: Step?) throws(Refused) {
+  init(said: String, low: TimeOfDay, high: TimeOfDay, step: GridStep?) throws(Refused) {
     guard low <= high else {
       throw Refused(
         reason: """
@@ -103,13 +103,39 @@ enum Clock {
       return TimeOfDay(nanos: (first + UInt64(points.evenly(source))) * step)
     case .free(let low, let high, let seconds):
       let second = UInt64(seconds.evenly(source))
-      let least = second == low.nanos / nanosPerSecond ? low.nanos % nanosPerSecond : 0
-      let most =
-        second == high.nanos / nanosPerSecond ? high.nanos % nanosPerSecond : nanosPerSecond - 1
+      let (least, most) = fractions(second, low, high)
       let fraction = least == most || !source.flag(fractionChance) ? 0 : source.choice(most - least)
       return TimeOfDay(nanos: second * nanosPerSecond + least + fraction)
     }
   }
+
+  /// The choices that draw `time`: the grid point's place, or the second, then whether it has a
+  /// fraction where it can, and the fraction; nil for a time it doesn't draw.
+  func plainChoices(of time: TimeOfDay) -> [UInt64]? {
+    switch self {
+    case .onGrid(let step, let first, let points):
+      let point = time.nanos / step
+      guard time.nanos % step == 0, point >= first else { return nil }
+      return points.choices(of: UInt128(point - first))
+    case .free(let low, let high, let seconds):
+      let second = time.nanos / nanosPerSecond
+      let fraction = time.nanos % nanosPerSecond
+      let (least, most) = fractions(second, low, high)
+      guard least <= fraction, fraction <= most, let index = seconds.choices(of: UInt128(second))
+      else { return nil }
+      if least == most { return index }
+      return index + (fraction == least ? [0] : [1, fraction - least])
+    }
+  }
+}
+
+/// The least and most nanoseconds into `second` a time from `low` to `high` has: all of them,
+/// but on a bound's own second.
+private func fractions(_ second: UInt64, _ low: TimeOfDay, _ high: TimeOfDay) -> (UInt64, UInt64) {
+  let least = second == low.nanos / nanosPerSecond ? low.nanos % nanosPerSecond : 0
+  let most =
+    second == high.nanos / nanosPerSecond ? high.nanos % nanosPerSecond : nanosPerSecond - 1
+  return (least, most)
 }
 
 /// The whole numbers from `least` to `most`, the least first.
