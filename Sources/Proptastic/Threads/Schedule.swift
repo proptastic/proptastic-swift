@@ -55,8 +55,8 @@ final class Shared: @unchecked Sendable {
       var quiet = Quiet(since: control.moves)
       while !control.over {
         let woken = turn.wait(until: Date().addingTimeInterval(seconds(wait) / 10))
-        if quiet.forTheWholeWait(control.moves, timedOut: !woken) {
-          control.end(.stuck(stuck(control.running ?? 0, after: wait)))
+        if quiet.forTheWholeWait(control.moves, timedOut: !woken), let running = control.running {
+          control.end(.stuck(stuck(running, after: wait)))
         }
       }
     }

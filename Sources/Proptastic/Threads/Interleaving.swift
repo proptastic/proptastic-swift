@@ -108,9 +108,10 @@ private func header(_ thread: Int) -> String {
 
 /// Each thread's header over its column, as wide as `widths` says.
 private func headers(_ widths: [Int]) -> String {
-  let headers = widths.indices.map(header)
-  let padded = zip(headers, widths).dropLast().map { header, width in
-    header + String(repeating: " ", count: width - header.count) + gap
+  widths.indices.map { thread in
+    let header = header(thread)
+    guard thread + 1 < widths.count else { return header }
+    return header + String(repeating: " ", count: widths[thread] - header.count) + gap
   }
-  return padded.joined() + (headers.last ?? "")
+  .joined()
 }
