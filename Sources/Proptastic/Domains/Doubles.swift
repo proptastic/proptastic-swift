@@ -40,9 +40,35 @@ public struct Doubles<T: BinaryFloatingPoint>: Domain, Refusing {
     self.refusal = refusal
   }
 
+  /// The number drawn, or, where a law's near draw hints, a neighbour of it (decision 171): none
+  /// for NaN or the infinities.
+  public func draw(_ source: Source) -> T {
+    let drawn = plainly(source)
+    guard drawn.isFinite, let hint = source.hint else { return drawn }
+    source.tookHint()
+    return near(drawn, hint)
+  }
+
+  /// The neighbour of `drawn` that `hint` says, in `T`'s own arithmetic: up where its bit 0 is
+  /// clear, else down; the next number that way where `(hint >> 1) % 3` is 0, else 2^k added that
+  /// way, k from -60 to 60; held within the bounds by the total order, so -0.0 is below a bound of
+  /// 0.0 and held to it.
+  func near(_ drawn: T, _ hint: UInt64) -> T {
+    let up = hint & 1 == 0
+    let moved: T
+    if (hint >> 1) % 3 == 0 {
+      moved = up ? drawn.nextUp : drawn.nextDown
+    } else {
+      let step = T(sign: .plus, exponent: T.Exponent(Int((hint >> 3) % 121) - 60), significand: 1)
+      moved = up ? drawn + step : drawn - step
+    }
+    let least = range.lowerBound.isTotallyOrdered(belowOrEqualTo: moved) ? moved : range.lowerBound
+    return least.isTotallyOrdered(belowOrEqualTo: range.upperBound) ? least : range.upperBound
+  }
+
   /// A whole number, sixteenths or any in range; then, where unbounded, a special one try in 16;
   /// then, where any is in range, one of the finite edges one try in 16.
-  public func draw(_ source: Source) -> T {
+  private func plainly(_ source: Source) -> T {
     let value = T(number(source, Double(range.lowerBound), Double(range.upperBound)))
     // After the number, so a special is always more choices than the number beside it: shrinking
     // prefers fewer, and lowering the flag leaves that number.

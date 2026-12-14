@@ -25,7 +25,8 @@ extension Steps where S: AnyObject & Sendable {
   }
 
   /// Fails, with the interleaving, when the schedule `result` of `run` ended before every thread
-  /// was done, or left the state breaking an invariant.
+  /// was done, left the state breaking an invariant, or gave answers no order of its steps, one
+  /// at a time, gives.
   func judged(_ result: Scheduled<S>, of run: Threaded<S>) throws {
     if let ended = result.ended {
       throw failed(ended, of: run, first: result.first).traced(run, result)
@@ -34,6 +35,19 @@ extension Steps where S: AnyObject & Sendable {
       let message = "invariant \(Escaping.quoted(broken.name)) broke after the threads' steps"
       throw Failing(message, key: "invariant " + broken.name).traced(run, result)
     }
+    if let failing = try noOrder(Linearizer(self, run, result)) {
+      throw failing.traced(run, result)
+    }
+  }
+
+  /// When no order of the steps, one at a time, gives what the threads saw, why, keyed on the
+  /// invariant when a step that ended as on its thread broke it one at a time, so shrinking may
+  /// take away the steps after it that hid it from the end state.
+  func noOrder(_ linearizer: Linearizer<S>) throws(Unsearchable) -> Failing? {
+    guard let closest = try linearizer.check() else { return nil }
+    let key = closest.invariant.map { index in "invariant " + invariants[index].name }
+    let said = Proptastic.noOrder(linearizer, focus: closest.call, width: widthByDefault)
+    return Failing(said, key: key ?? "no order")
   }
 
   /// What a schedule of `run` that ended early, having taken the steps `first` says first, fails

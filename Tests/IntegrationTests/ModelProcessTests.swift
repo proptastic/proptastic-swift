@@ -18,17 +18,26 @@ private func doubling(_ name: String, in folder: URL, hello: String) throws -> U
     done
     """
   try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-  try Data(script.utf8).write(to: file)
-  try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+  try executable(Data(script.utf8), at: file)
   return file
+}
+
+/// Writes `bytes` into a new executable file at `file`, its descriptor closed on another process's
+/// exec: tests run at once start processes from other threads, and a child that held the file
+/// open for writing would make starting it fail as `Text file busy`.
+private func executable(_ bytes: Data, at file: URL) throws {
+  let descriptor = open(file.path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0o755)
+  guard descriptor != -1 else { throw CocoaError(.fileWriteUnknown) }
+  let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+  try handle.write(contentsOf: bytes)
+  try handle.close()
 }
 
 /// An executable `sh` script in `folder` named `name`, its lines `body`.
 private func script(_ name: String, in folder: URL, _ body: String) throws -> URL {
   let file = folder.appendingPathComponent(name)
   try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-  try Data(("#!/bin/sh\n" + body + "\n").utf8).write(to: file)
-  try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+  try executable(Data(("#!/bin/sh\n" + body + "\n").utf8), at: file)
   return file
 }
 
@@ -68,7 +77,11 @@ private final class Said: @unchecked Sendable {
     _ = try doubling("double.sh", in: root.appendingPathComponent("models"), hello: doublingHello)
     let said = await followed(command("sh", "models/double.sh"), in: root) { digit in digit * 2 }
     let claim = try #require(said.first)
-    #expect(said.count == 1)
+    // The model's claim, then the pass's own line, as any pass over few values has (decision 47).
+    #expect(said.count == 2)
+    #expect(
+      said.last?.hasSuffix(
+        " passed 20 tries · this draws 10 values: .exhaustively() checks them all") == true)
     #expect(claim.hasPrefix("followed model Doubling on 20 tries (command) · outcomes even "))
   }
 
@@ -174,9 +187,7 @@ private final class Said: @unchecked Sendable {
           + "object: hello"
       ])
     let unformatted = folder.appendingPathComponent("unformatted")
-    try Data([0, 1, 2, 3]).write(to: unformatted)
-    try FileManager.default.setAttributes(
-      [.posixPermissions: 0o755], ofItemAtPath: unformatted.path)
+    try executable(Data([0, 1, 2, 3]), at: unformatted)
     let unrun = await followed(command("./unformatted"), in: folder) { digit in digit }
     #expect(unrun.count == 1)
     #expect(
@@ -190,8 +201,7 @@ private final class Said: @unchecked Sendable {
   @Test func aLineEndingInAReturnIsReadWithoutIt() throws {
     let folder = scratch()
     let script = folder.appendingPathComponent("crlf.sh")
-    try Data("#!/bin/sh\nprintf '{}\\r\\n\\377\\ntail'\n".utf8).write(to: script)
-    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+    try executable(Data("#!/bin/sh\nprintf '{}\\r\\n\\377\\ntail'\n".utf8), at: script)
     let process = try ModelProcess(script, [], in: folder)
     #expect(process.receive() == "{}")
     #expect(process.receive() == "")
