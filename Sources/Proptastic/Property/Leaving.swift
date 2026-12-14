@@ -10,6 +10,8 @@ struct Failure {
   var shrunk = false
   /// Whether its input passed when it ran again.
   var flaky = false
+  /// The draws that fail whatever their value, by name (decision 60).
+  var failsForAny: [String] = []
   /// The seed the pin line falls back on where the input has no source form; nil for a pinned
   /// example, which has no pin line.
   var seed: Seed?
@@ -33,13 +35,16 @@ struct Failure {
   var assertion: String { trace?.line ?? message }
 
   /// The facts under the header, in order (decision 14): the counterexample, under `shrunk
-  /// counterexample` where it was shrunk, or a stateful test's `steps`; the pin line; then the
-  /// rerun line. Each value is broken to fit four spaces in from `width`, as it is when the facts
-  /// stack.
+  /// counterexample` where it was shrunk, or a stateful test's `steps`; the draws that fail
+  /// whatever their value; the pin line; then the rerun line. Each value is broken to fit four
+  /// spaces in from `width`, as it is when the facts stack.
   func facts(width: Int) -> [Fact] {
     let what = trace == nil ? "counterexample" : "steps"
     let value = trace?.text ?? counterexampleText(input.shown, width: width - 4)
     var facts = [Fact(key: shrunk ? "shrunk " + what : what, value: value)]
+    if !failsForAny.isEmpty {
+      facts.append(Fact(key: "fails for any", value: failsForAny.joined(separator: ", ")))
+    }
     if let seed { facts.append(pinned(seed, width: width - 4)) }
     if let rerun { facts.append(Fact(key: "rerun", value: rerun)) }
     return facts
@@ -173,7 +178,8 @@ extension Run {
       ("seed", .string(found.seed.description)),
     ]
     let after: [(String, JSON)] = [
-      ("failsForAny", .array([])), ("assertion", .string(failure.assertion)),
+      ("failsForAny", .array(failure.failsForAny.map(JSON.string))),
+      ("assertion", .string(failure.assertion)),
       ("statistics", .object([])), ("durationMs", .number(milliseconds)),
       ("rendered", .string(failure.rendered(width: width))),
       ("pin", .optional(failure.pin?.flat)),

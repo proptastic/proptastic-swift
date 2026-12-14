@@ -5,6 +5,9 @@ import Testing
 
 /// A digit, one choice up to 9.
 struct Digits: Domain {
+  // Said, not inferred from `draw`: inferring it, Swift 6.2 loses it in some files.
+  typealias Value = UInt64
+
   func draw(_ source: Source) -> UInt64 { source.choice(9) }
 }
 

@@ -14,8 +14,8 @@ public func forAll<each D: IntoDomain>(
   repeat shapes.append(String(reflecting: type(of: each domain)))
   repeat names.append(name(of: each domain))
   let origin = Origin(fileID: fileID, filePath: filePath, line: line)
-  var property = Property(refusal: refusals.lazy.compactMap { $0 }.first, at: origin) { source in
-    (repeat source.draw(each domain, in: .draw))
+  var property = Property(refusal: refusals.lazy.compactMap { $0 }.first, at: origin) { apart in
+    (repeat apart.next().draw(each domain, in: .draw))
   }
   property.names = names
   property.shape = shapes.joined(separator: ", ")
@@ -29,8 +29,8 @@ public func forAll<D: IntoDomain>(
   _ domain: D, fileID: String = #fileID, filePath: String = #filePath, line: Int = #line
 ) -> Property<D.Value> {
   let origin = Origin(fileID: fileID, filePath: filePath, line: line)
-  var property = Property(refusal: refusal(of: domain), at: origin) { source in
-    source.draw(domain, in: .draw)
+  var property = Property(refusal: refusal(of: domain), at: origin) { apart in
+    apart.next().draw(domain, in: .draw)
   }
   property.names = [name(of: domain)]
   property.shape = String(reflecting: D.self)
@@ -41,7 +41,8 @@ public func forAll<D: IntoDomain>(
 /// returns a new property, so a chain reads top to bottom: what's drawn, what's pinned, what's
 /// checked.
 public struct Property<each Value> {
-  let draw: (Source) -> (repeat each Value)
+  /// Its draws, each from the source `Apart` gives it.
+  let drawing: (Apart) -> (repeat each Value)
   /// Why a domain it draws from has no values, where the domain could say before drawing.
   let refusal: String?
   var tries: Int?
@@ -54,15 +55,22 @@ public struct Property<each Value> {
   /// Its domains' types, as the manifest's `domains` says them: changing a domain changes it,
   /// which marks the corpus's entries stale.
   var shape = ""
+  /// Whether its draw is a stateful test's steps, which name their own failure.
+  var stateful = false
   /// The outcomes of the model it follows that `.unreachable(…)` says can't come up.
   var unreachable: [Unreachable] = []
 
   init(
-    refusal: String?, at origin: Origin, drawing draw: @escaping (Source) -> (repeat each Value)
+    refusal: String?, at origin: Origin, drawing: @escaping (Apart) -> (repeat each Value)
   ) {
     self.refusal = refusal
     self.origin = origin
-    self.draw = draw
+    self.drawing = drawing
+  }
+
+  /// Its draws, every one from `source`, as a try draws them.
+  func draw(_ source: Source) -> (repeat each Value) {
+    drawing(Apart([source]))
   }
 
   /// How many random tries to make: 100 unless said. `PROPTASTIC_TRIES` wins over it.
