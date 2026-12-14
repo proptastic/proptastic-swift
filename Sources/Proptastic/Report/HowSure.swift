@@ -14,9 +14,10 @@ enum HowSure {
   /// Whether this process has pointed to the guide yet: a run is the process the tests run in.
   static let pointed = Pointed()
 
-  /// What a pass counted: a property's tries, or a stateful test's runs.
-  enum Unit {
-    case tries, runs
+  /// What a pass counted: a property's tries, a stateful test's runs, or runs of steps on
+  /// threads; its raw value is its name in an event's `howSure`.
+  enum Unit: String {
+    case tries, runs, threadedRuns
   }
 
   /// The upper bound on the failing share, after `passed` draws with no failure, at 95% confidence.
@@ -35,6 +36,18 @@ enum HowSure {
       + "\(under(bound(passed)))% of \(unit == .tries ? "inputs" : "runs") drawn this way fail it "
       + "(95% confidence)"
     return "\n" + line + (pointed.once() ? "\n       why: \(guide)" : "")
+  }
+
+  /// What a pass's event says of how sure it is (decision 61): `howSure`, the numbers the `how
+  /// sure:` line is worked from, `passed` draws counted in `unit` and the bound unrounded; nothing
+  /// when no try was drawn at random, as `told` says nothing then.
+  static func said(_ passed: Int, of unit: Unit) -> [(String, JSON)] {
+    guard passed > 0 else { return [] }
+    let numbers: [(String, JSON)] = [
+      ("passed", .number(passed)), ("unit", .string(unit.rawValue)),
+      ("bound", .decimal(bound(passed))),
+    ]
+    return [("howSure", .object(numbers))]
   }
 
   /// A share as a percentage rounded up to two figures, with no trailing zeros, so `under` it

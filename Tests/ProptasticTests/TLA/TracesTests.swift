@@ -42,15 +42,16 @@ private func counted(_ graph: String) -> Spec<Int> {
   spec("Counter", graph: graph, variables: { count in ["i": count] }, within: { _ in true })
 }
 
-/// What following `spec` with `stateful`, seeded 0x5eed, reported, and what its pass told.
-private func followed(_ stateful: StatefulProperty<Int>, _ spec: Spec<Int>) async -> (
-  said: [String], told: [String]
-) {
+/// What following `spec` with `stateful`, seeded 0x5eed, reported, and what its pass told, its
+/// files kept by `origin`, if any.
+private func followed(
+  _ stateful: StatefulProperty<Int>, _ spec: Spec<Int>, keeping origin: Origin? = nil
+) async -> (said: [String], told: [String]) {
   let told = Seen()
   let said = await reported { reporting in
     var telling = reporting
     telling.tell = { line in told.add(line) }
-    await stateful.seed(0x5eed).follows(spec, reporting: telling)
+    await stateful.seed(0x5eed).follows(spec, reporting: telling, keeping: origin)
   }
   return (said, told.all)
 }
@@ -78,6 +79,16 @@ private func tracing(_ graph: String) throws -> SpecTraces<Int> {
     #expect(try #require(Int(match.output.distinct)) < (try #require(Int(match.output.steps))))
     #expect(lines[1].hasPrefix("  how sure: 0 of 20 runs failed"))
     #expect(lines.last == "! the steps weren't checked: set PROPTASTIC_TLC to TLC's tla2tools.jar")
+  }
+
+  @Test func aPasssEventSaysHowSureItIsOfItsRunsAsItsLineDoes() async throws {
+    let package = try Package()
+    let (said, told) = await followed(
+      forAll(counter()).tries(30), counted(try ungraphed()), keeping: package.origin)
+    #expect(said.isEmpty)
+    let sure = try #require(try SaidSure(try package.event()))
+    #expect(sure == .of(30, "runs"))
+    #expect(try #require(told.only).split(separator: "\n")[1] == sure.line)
   }
 
   @Test func theStateMustGiveEverySpecVariableAndOnlyThose() async throws {

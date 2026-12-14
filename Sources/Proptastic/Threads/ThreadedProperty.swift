@@ -34,6 +34,7 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
       apart.next().draw(ThreadsDomain(steps: steps, count: threads), in: .draw)
     }
     property.names = [nil]
+    property.unit = .threadedRuns
     property.shape = stateful.property.shape + ".threads(\(count))"
     property.tries = stateful.property.tries
     property.seed = stateful.property.seed

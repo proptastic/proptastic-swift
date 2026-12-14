@@ -46,6 +46,12 @@ public final class Source {
   /// puts a number the code compared with into the choice that draws it (decision 71).
   var encodings: [Int: Whole] = [:]
 
+  /// Whether its choices are drawn afresh, not read back: what a pass may say how sure it is from.
+  var afresh: Bool {
+    if case .random = origin { return true }
+    return false
+  }
+
   /// Fresh choices from `seed`: the same seed draws the same choices.
   static func random(_ seed: UInt64) -> Source {
     Source(origin: .random(SplitMix64(seed: seed)))

@@ -64,6 +64,9 @@ public struct Property<each Value> {
   var trios: [Trio<(repeat each Value)>] = []
   /// Whether its draw is a stateful test's steps, which name their own failure.
   var stateful = false
+  /// What a pass counts its tries as, which its event's `howSure` says: a stateful test's are
+  /// runs.
+  var unit = HowSure.Unit.tries
   /// The outcomes of the model it follows that `.unreachable(…)` says can't come up.
   var unreachable: [Unreachable] = []
 
@@ -176,6 +179,7 @@ public struct Property<each Value> {
     }
     run.kept = asking.origin.map { Kept(run, at: $0, shape: shape) }
     run.following = asking.following
+    run.unit = unit
     guard await crashPasses(&run, launch.environment) else { return }
     await triesRun(run, body)
     run.watch?.finish()
@@ -234,9 +238,7 @@ public struct Property<each Value> {
       await laterPasses(sources.ran, run, body)
     else { return }
     let ranOut = run.ranOut(count, sources)
-    run.passed(
-      count, corpus: sources.fromCorpus(after: count), targets: sources.targeting.bests,
-      ranOut: ranOut)
+    run.passed(count, sources, ranOut: ranOut)
     // A pass its budget cut short tried fewer than it meant to: its budget's line says what ran.
     if ranOut == nil, let line = passLine(run, count, every: every) { run.tell(line) }
   }
