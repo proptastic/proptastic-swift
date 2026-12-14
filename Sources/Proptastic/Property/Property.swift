@@ -208,17 +208,22 @@ public struct Property<each Value> {
     }
     var sources = Sources(run, every: every)
     guard let count = await tried(&sources, run, body) else { return }
-    run.passed(count, corpus: sources.fromCorpus(after: count), targets: sources.targeting.bests)
-    if let line = passLine(run, count, every: every) { run.tell(line) }
+    let ranOut = run.ranOut(count, sources)
+    run.passed(
+      count, corpus: sources.fromCorpus(after: count), targets: sources.targeting.bests,
+      ranOut: ranOut)
+    // A pass its budget cut short tried fewer than it meant to: its budget's line says what ran.
+    if ranOut == nil, let line = passLine(run, count, every: every) { run.tell(line) }
   }
 
-  /// The tries, until one fails, the run gives up or a draw is refused, each of which is said:
-  /// how far they came, or nil.
+  /// The tries, until one fails, the run gives up or a draw is refused, each of which is said, or
+  /// they're made, or the budget runs out, which is read before each while one is left: how far
+  /// they came, or nil.
   private func tried(
     _ sources: inout Sources, _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
   ) async -> Count? {
     var count = Count()
-    while count.tried < sources.limit && sources.more(after: count) {
+    while count.tried < sources.limit && sources.more(after: count) && !run.outOfTime {
       let source = sources.next(after: count)
       let input = draw(source)
       if let refusal = source.refusal {

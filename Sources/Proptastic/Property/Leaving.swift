@@ -211,22 +211,29 @@ extension Run {
     kept.write("property-failed", counted + failure.said + after)
   }
 
-  /// Writes the event of a property that passed: its tries, corpus entries among them, each
-  /// `target` label's best score where any try scored, and the model it followed; or, where that
-  /// model's outcomes say the pass would claim too much, fails.
-  func passed(_ count: Count, corpus: Int, targets: [(label: String, score: Double)] = []) {
+  /// Writes the event of a property that passed: its tries, corpus entries among them, the
+  /// budget when that ran out first, each `target` label's best score where any try scored, and
+  /// the model it followed; or, where that model's outcomes say the pass would claim too much,
+  /// fails. A budget that ran out is warned of last.
+  func passed(
+    _ count: Count, corpus: Int, targets: [(label: String, score: Double)] = [],
+    ranOut: RanOut? = nil
+  ) {
     let scored = targets.map { best in (best.label, JSON.decimal(best.score)) }
     let targeted: [(String, JSON)] = scored.isEmpty ? [] : [("targets", .object(scored))]
+    let budget = ranOut.map { cut in [("budget", JSON.string(Budget.said(cut.budget)))] } ?? []
     var fields: [(String, JSON)] =
       [
         ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
         ("seed", .string(seed.description)), ("corpus", .number(corpus)),
-        ("profile", .string("local")), ("statistics", .object([])),
-      ] + targeted + [("durationMs", .number(milliseconds))]
+        ("profile", .string("local")),
+      ] + budget + [("statistics", .object([]))] + targeted
+      + [("durationMs", .number(milliseconds))]
     if let following {
       guard let followed = followed(following, random: count.tried - corpus) else { return }
       fields += followed
     }
+    if let ranOut { reporting.warn(budgetLine(ranOut, count)) }
     kept?.write("property-passed", fields)
   }
 }

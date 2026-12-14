@@ -130,7 +130,8 @@ import Testing
 
   @Test(
     arguments: [
-      ("500ms", .milliseconds(500)), ("2s", .seconds(2)), ("1m", .seconds(60)),
+      ("500ms", .milliseconds(500)), ("1999ms", .milliseconds(1_999)), ("2s", .seconds(2)),
+      ("1m", .seconds(60)),
       ("1h", .seconds(3_600)), ("0s", .zero), ("2", nil), ("ms", nil), ("-1s", nil),
       ("1d", nil), ("01s", nil), ("9223372036854775807ms", .milliseconds(Int64.max)),
       ("9223372036854775807s", nil), ("18446744073709551615ms", nil),
