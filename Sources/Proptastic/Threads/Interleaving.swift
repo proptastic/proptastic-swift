@@ -90,7 +90,7 @@ struct Interleaving: Equatable, Sendable {
 
   /// What the pin line notes: where typed pins come from, when it names a step by its name.
   var note: String {
-    first.isEmpty && threads.allSatisfy(\.isEmpty) ? "" : typedPins
+    (first + threads.joined()).contains(where: \.byName) ? typedPins : ""
   }
 }
 
