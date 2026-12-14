@@ -187,8 +187,8 @@ public struct Property<each Value> {
         return nil
       }
       let trying = Trying.random(seed: run.seed, index: count.tried + count.discarded)
-      let tried = { try body(repeat each input) }
-      switch await climbing(&sources.targeting, run, source, trying, tried) {
+      let attempt = Attempt(source: source, trying: trying)
+      switch await climbing(&sources.targeting, run, attempt, { try body(repeat each input) }) {
       case .passed: count.tried += 1
       case .discarded(let by):
         guard count.discard(by: by, of: sources.limit) else {
@@ -207,12 +207,12 @@ public struct Property<each Value> {
 
   /// How one try went, as `triedOnce` says, its scores kept for `targeting`'s climbs.
   private func climbing(
-    _ targeting: inout Targeting, _ run: Run, _ source: Source, _ trying: Trying,
+    _ targeting: inout Targeting, _ run: Run, _ attempt: Attempt,
     _ body: @escaping () throws -> Void
   ) async -> Ending {
     let scores = Scores()
-    let ending = await triedOnce(run, source, trying, body, scoring: scores)
-    targeting.scored(scores.all) { source.choices.choices }
+    let ending = await triedOnce(run, attempt.source, attempt.trying, body, scoring: scores)
+    targeting.scored(scores.all) { attempt.source.choices.choices }
     return ending
   }
 
@@ -251,6 +251,12 @@ public struct Property<each Value> {
 
 /// At most this many discarded tries per try asked for before the property gives up.
 let discardsPerTry = 10
+
+/// A random try about to run: the source it draws from, and how a trap would name it.
+struct Attempt {
+  let source: Source
+  let trying: Trying
+}
 
 /// How a random try ended: what discarded one, by its name, or what a failing one said.
 enum Ending {
