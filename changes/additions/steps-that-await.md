@@ -9,8 +9,6 @@
   outside the schedule, and a sleep comes back by a timer, which a schedule may not replay. Every
   thread's task runs on one thread of proptastic's, so `Thread.current` is the same in each, and
   no lock is a point there: a job that blocks, as on a lock another task holds across an
-  `await`, fails as stuck, saying to wait with `await`. A stateful check now waits for its
-  threads and its steps on a thread of proptastic's own, never one of Swift's cooperative pool,
-  so checks run together and a sleeping step's wake always finds a thread. Tasks that wait for
-  what nothing scheduled gives fail after 10 seconds, `no thread's task went on in 10 seconds`,
-  and are left waiting.
+  `await`, fails as stuck, saying to wait with `await`. Tasks that wait for what nothing
+  scheduled gives fail after 10 seconds, `no thread's task went on in 10 seconds`, and are left
+  waiting.
