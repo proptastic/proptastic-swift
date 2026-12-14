@@ -35,8 +35,6 @@ func linearizer(_ calls: [Call], steps: Steps<Tally> = adds()) throws -> Lineari
     #expect(try search.check() == nil)
     #expect(search.said(0) == "add() → 2")
     #expect(search.shown(1) == "add()")
-    #expect(search.history.hasPrefix("0.1:0-3=answer("))
-    #expect(search.history.contains(" 1.1:1-2=answer("))
   }
 
   @Test func theClosestOrderIsTheFirstThatGotFurthest() throws {
@@ -44,13 +42,17 @@ func linearizer(_ calls: [Call], steps: Steps<Tally> = adds()) throws -> Lineari
     let closest = Closest(fitted: ["add() → 1"], call: 1, got: "2", invariant: nil)
     #expect(try search.check() == closest)
     // Both orders stop at the same text, said once.
-    #expect(try search.tried() == [OrderTried(fitted: ["add() → 1"], stopped: "add() → 2")])
+    #expect(search.tried == [OrderTried(fitted: ["add() → 1"], stopped: "add() → 2")])
   }
 
   @Test func aLongerOrderFoundLaterIsCloser() throws {
     let search = try linearizer([call(0, 0...5, 5), call(1, 1...4, 1), call(2, 2...3, 3)])
     let closest = Closest(fitted: ["add() → 1"], call: 0, got: "2", invariant: nil)
     #expect(try search.check() == closest)
+  }
+
+  @Test func aStepThatReturnedAsAnotherStartedGoesFirst() throws {
+    #expect(try linearizer([call(0, 0...1, 2), call(1, 1...2, 1)]).check() != nil)
   }
 
   @Test func aStepThatReturnedBeforeAnotherStartedGoesFirst() throws {
@@ -109,12 +111,7 @@ func linearizer(_ calls: [Call], steps: Steps<Tally> = adds()) throws -> Lineari
     let started = Run.starting(.init(), in: .current, launch: [:], reporting: Reporting { _ in })
     let run = try #require(started)
     #expect(await run.attempt { _ = try search.check() } == .passed)
-    let orders = Seen()
-    let tried = await run.attempt {
-      for order in try search.tried() { orders.add(order.stopped) }
-    }
-    #expect(tried == .passed)
-    #expect(orders.all == ["check() → failed: " + issue])
+    #expect(search.tried.map(\.stopped) == ["check() → failed: " + issue])
     #expect(search.said(0) == "check()")
   }
 }

@@ -25,10 +25,8 @@ private let key = oneAtATime.count + 2
 ///                   withdraw(1) → true,   then withdraw(100) → false
 ///   thread 1's withdraw(1) → true began before thread 2's withdraw(100) and ended after it
 /// ```
-func noOrder<S>(_ linearizer: Linearizer<S>, focus: Int?, width: Int) throws(Unsearchable)
-  -> String
-{
-  let orders = try linearizer.tried()
+func noOrder<S>(_ linearizer: Linearizer<S>, focus: Int?, width: Int) -> String {
+  let orders = linearizer.tried
   let lines =
     ["no order of the threads' steps, one at a time, gives what they saw"]
     + keyed(theySaw, sawByThread(linearizer))

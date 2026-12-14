@@ -41,10 +41,8 @@ final class Linearizer<S> {
   /// The most it takes, `searchBudget` but in its own tests.
   var budget = searchBudget
   private var closest: Closest?
-  /// Whether it keeps every order tried, as `tried` does.
-  private var collecting = false
-  /// Every order tried and where it stopped, while `tried` searches.
-  private var collected: [OrderTried] = []
+  /// Every order the search tried and where it stopped, in the order it tried them, each once.
+  private(set) var tried: [OrderTried] = []
 
   /// The search over the threads' `calls` in the schedule `result` of `run`.
   init(_ steps: Steps<S>, _ run: Threaded<S>, _ result: Scheduled<S>) {
@@ -58,17 +56,6 @@ final class Linearizer<S> {
   func check() throws(Unsearchable) -> Closest? {
     var order: [Int] = []
     return try search(0, &order) ? nil : closest
-  }
-
-  /// Every order the search tried, where none fits, in the order it tried them, each once: the
-  /// search again, from the start, keeping each dead end it meets.
-  func tried() throws(Unsearchable) -> [OrderTried] {
-    collecting = true
-    collected = []
-    taken = 0
-    var order: [Int] = []
-    _ = try search(0, &order)
-    return collected
   }
 
   /// Whether some order of the steps not `done`, after `order`, fits.
@@ -140,8 +127,8 @@ final class Linearizer<S> {
   /// The order searched as far as `order`, stopped at the step `call`, which got `got`.
   private func note(_ order: [Int], call: Int, got: String, invariant: Int?) {
     let fitted = order.map(said)
-    let tried = OrderTried(fitted: fitted, stopped: "\(shown(call)) → \(got)")
-    if collecting && !collected.contains(tried) { collected.append(tried) }
+    let stopped = OrderTried(fitted: fitted, stopped: "\(shown(call)) → \(got)")
+    if !tried.contains(stopped) { tried.append(stopped) }
     if order.count > closest?.fitted.count ?? -1 {
       closest = Closest(fitted: fitted, call: call, got: got, invariant: invariant)
     }
@@ -158,9 +145,4 @@ final class Linearizer<S> {
     return run.threads[call.thread][call.number - 1].said.shown.flat
   }
 
-  /// What makes two schedules' checks the same: when each step started and ended, and how.
-  var history: String {
-    calls.map { call in "\(call.thread).\(call.number):\(call.start)-\(call.end)=\(call.took)" }
-      .joined(separator: " ")
-  }
 }
