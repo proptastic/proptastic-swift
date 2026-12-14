@@ -1,6 +1,6 @@
 /// What a span holds: one kind of draw, named as the contract's `counterexamples.spans` names it
 /// (decision 108).
-enum Label: String, CaseIterable, Sendable {
+package enum Label: String, CaseIterable, Sendable {
   /// The property's draw: every value its check is handed.
   case draw
   /// A list, from its first choice to the flag that ends it.

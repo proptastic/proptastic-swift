@@ -22,11 +22,11 @@ func tupled<each D: IntoDomain>(_ parts: repeat each D) -> Made<(repeat (each D)
 /// A shrink the contract traces: from a start's choices to its summary.
 typealias SharedShrink = (String) async throws -> TraceSummary
 
-/// Every scenario of the contract's traces but those that draw strings, which come with SL3.
+/// Every scenario of the contract's traces.
 func sharedShrinks() -> [String: SharedShrink] {
   let groups = [
     sums(), orders(), records(), draws(), pairs(), flaggedPairs(), sizes(), eights(), rows(),
-    others(),
+    others(), texts(),
   ]
   return groups.reduce(into: [:]) { all, some in all.merge(some) { first, _ in first } }
 }
@@ -256,5 +256,21 @@ func eights() -> [String: SharedShrink] {
       value.1 >= 1 && value.2[0] >= 5 && value.2[7] >= 5
     }
   }
+  return shrinks
+}
+
+/// Whether two strings differ scalar by scalar, as Rust's do, never by canonical equivalence.
+func differ(_ first: String, _ second: String) -> Bool {
+  !first.unicodeScalars.elementsEqual(second.unicodeScalars)
+}
+
+/// Strings: a length counted in scalars, and two that differ.
+func texts() -> [String: SharedShrink] {
+  var shrinks: [String: SharedShrink] = [:]
+  shrinks["four characters"] = { try await from(strings(), $0) { $0.unicodeScalars.count >= 4 } }
+  shrinks["words that differ"] = { start in
+    try await from(tupled(strings(), strings()), start) { pair in differ(pair.0, pair.1) }
+  }
+  shrinks["draws that differ"] = { try await twoDraws(strings(), $0, differ) }
   return shrinks
 }

@@ -123,7 +123,7 @@ func sourceText(of length: Duration) -> String {
   return nanos % second == 0 ? ".seconds(\(nanos / second))" : ".nanoseconds(\(nanos))"
 }
 
-extension Step {
+extension GridStep {
   /// `length` as a grid's step: 0, which no grid takes, where it isn't a whole number of
   /// nanoseconds from 1 to a day.
   init(_ length: Duration) {
