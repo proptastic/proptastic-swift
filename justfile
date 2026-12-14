@@ -57,15 +57,21 @@ coverage:
 probes:
     sh scripts/probes.sh
 
-# What CI runs on every pull request: the checks, with the tests measured, the probes, and a
-# rerun line run
+# What CI runs on every pull request: the checks, with the tests measured, the probes, a rerun
+# line run, and a package's models built
 [group('ci')]
-ci: lint contract coverage probes rerun
+ci: lint contract coverage probes rerun models
 
 # Runs the rerun line a failing property prints, and checks it runs that one test again
 [group('ci')]
 rerun:
     sh scripts/rerun-check.sh
+
+# Builds a sample package's models with `swift run Models`, and checks them with its test where
+# PROPTASTIC_TEST_TLC names TLC
+[group('ci')]
+models:
+    sh scripts/models-check.sh
 
 # Checks the contract's copy is the pinned file, and runs the contract's tests
 [group('contract')]

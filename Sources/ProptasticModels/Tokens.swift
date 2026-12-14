@@ -93,7 +93,9 @@ enum Tokens {
         character.isASCII && (character.isLetter || character.isNumber) || character == "_"
       }
     }
-    if first.isASCII, first.isNumber { return word(0) { character in character.isASCIIDigit } }
+    if first.isASCII, first.isNumber {
+      return word(0) { character in character.isASCII && character.isNumber }
+    }
     if first == "\"", let close = closing(rest.dropFirst()) { return close - rest.startIndex + 1 }
     return 1
   }

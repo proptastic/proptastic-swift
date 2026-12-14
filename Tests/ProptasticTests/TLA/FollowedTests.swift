@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Proptastic
+@testable import ProptasticModels
 
 /// A config naming its constants, `INIT` and `NEXT`.
 private let config = "CONSTANTS\n    Orders = {A, B}\nINIT Init\nNEXT Next\n"

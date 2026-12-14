@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Proptastic
+@testable import ProptasticModels
 
 /// TLC for the tests: `PROPTASTIC_TEST_TLC`, the path to its `tla2tools.jar`, run by the `java` of
 /// `JAVA_HOME` or the `PATH`. CI sets it, so there these tests always run; elsewhere they run where
