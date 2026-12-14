@@ -11,7 +11,14 @@ set -eu
 floor=$1
 # Split, unquoted, into its four arguments.
 clang="-Xcc -fprofile-instr-generate -Xcc -fcoverage-mapping"
-swift test --enable-code-coverage $clang --quiet > /dev/null
+# Quiet, but a failing run says which tests failed and why, rather than failing unexplained.
+tests=$(mktemp)
+trap 'rm -f "$tests"' EXIT
+if ! swift test --enable-code-coverage $clang --quiet > "$tests" 2>&1; then
+  grep -E '✘|error:|Fatal error' "$tests" | grep -v 'known issue' || tail -40 "$tests"
+  echo "the tests failed, so their coverage isn't measured" >&2
+  exit 1
+fi
 json=$(swift test --show-codecov-path $clang)
 summary=$(jq -r --arg root "$(pwd)/Sources/" '
   [.data[0].files[] | select(.filename | startswith($root)) | .summary.lines]

@@ -13,7 +13,7 @@ import Testing
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
       .deletingLastPathComponent().deletingLastPathComponent()
     let url = root.appendingPathComponent("contract/v1.json")
-    let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
+    let json = try JSON.read(Data(contentsOf: url))
     let contract = try #require(json as? [String: Any])
     let calendar = try #require(contract["calendar"] as? [String: Any])
     let serials = try #require(calendar["serials"] as? [String: Any])

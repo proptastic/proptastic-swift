@@ -33,7 +33,7 @@ struct Package {
   /// The only event written, as JSON.
   func event() throws -> [String: Any] {
     let line = try #require(events.only)
-    return try #require(try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
+    return try #require(try JSON.read(Data(line.utf8)) as? [String: Any])
   }
 
   /// The counterexamples saved, by their files' names.

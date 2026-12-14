@@ -13,12 +13,12 @@ public func record<T: Equatable & Sendable>(_ value: T) {
 /// Where a step on threads records what it saw, while it runs.
 enum Recording {
   /// The slot of the step running on this task, nil outside one.
-  @TaskLocal static var slot: Slot?
+  @TaskLocal static var slot: AnswerSlot?
 }
 
 /// What a step recorded last. Only the step's own thread writes it, before the schedule hears how
 /// the step went.
-final class Slot: @unchecked Sendable {
+final class AnswerSlot: @unchecked Sendable {
   var answer: Answer?
 }
 
