@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 
+@testable import Proptastic
 @testable import ProptasticIdentifiers
 
 /// The contract's `identifiers`: the countries `ibans()` and `isins()` draw, and each golden
@@ -12,7 +13,7 @@ import Testing
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
       .deletingLastPathComponent().deletingLastPathComponent()
     let url = root.appendingPathComponent("contract/v1.json")
-    let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
+    let json = try JSON.read(Data(contentsOf: url))
     let contract = try #require(json as? [String: Any])
     identifiers = try #require(contract["identifiers"] as? [String: Any])
   }
