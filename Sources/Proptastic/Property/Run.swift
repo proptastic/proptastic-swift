@@ -97,6 +97,11 @@ struct Run {
       Proptastic.failure(failure.message, header: colours ? Colour.painted(report) : report))
   }
 
+  /// Prints a pass's `line`, painted where colour is on.
+  func tell(_ line: String) {
+    reporting.tell(colours ? Colour.painted(line) : line)
+  }
+
   /// The width a report's line may reach: `COLUMNS`, at least 40, else 100.
   var width: Int { lineWidth(columns: launch.environment["COLUMNS"]) }
 
@@ -144,15 +149,17 @@ struct Reporting {
   var tell: (String) -> Void = { line in print(line) }
 
   /// Each report an issue of the running test, recorded at `origin`, where `forAll(…)` is: a
-  /// failure of the XCTest case running, where one is, else a Swift Testing issue.
+  /// failure of the XCTest case running, where one is, else a Swift Testing issue; each pass's
+  /// line printed.
   static func issues(at origin: Origin) -> Reporting {
-    Reporting { text in
+    let say = { (text: String) in
       if !recordedOnCase(text, at: origin) {
         let place = SourceLocation(
           fileID: origin.fileID, filePath: origin.filePath, line: origin.line, column: 1)
         Issue.record(Comment(rawValue: text), sourceLocation: place)
       }
     }
+    return Reporting(say: say, tell: { line in print(line) })
   }
 }
 

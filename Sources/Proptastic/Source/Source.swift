@@ -14,7 +14,8 @@ public final class Source {
   }
 
   private var origin: Origin
-  private var drawn: [Choice] = []
+  /// The choices drawn so far, each with its bound.
+  private(set) var drawn: [Choice] = []
   /// The choices a lean wrote ahead, the next last: the flags and choices drawn next are these.
   private var written: [UInt64] = []
   /// Each draw's span, kept only on a replay the shrinker asks for.
@@ -49,7 +50,12 @@ public final class Source {
   /// value past the bound it's drawn under now is clamped to that bound, and every choice past the
   /// last is 0, so choices from older domains still draw an input.
   static func replay(_ choices: Choices) -> Source {
-    Source(origin: .replay(choices.choices, next: 0))
+    replay(choices.choices)
+  }
+
+  /// Choices read back from `choices`, as `replay` reads a text's.
+  static func replay(_ choices: [Choice]) -> Source {
+    Source(origin: .replay(choices, next: 0))
   }
 
   /// Choices read back from `choices`, as `replay` reads them, keeping each draw's span: what the
