@@ -108,7 +108,7 @@ extension Model {
   ) throws(ModelFailure) -> ModelProcess {
     do {
       let file = try found(executable, in: root)
-      return try ModelProcess(file, arguments, in: root)
+      return try ModelProcess.started(file, arguments, in: root)
     } catch {
       let how = building.map { project in ": run `lake build` in \(project.path)" } ?? ""
       let words = ([executable] + arguments).joined(separator: " ")
