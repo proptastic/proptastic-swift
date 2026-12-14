@@ -74,6 +74,7 @@ import Testing
         "PROPTASTIC_SEED", "PROPTASTIC_TRIES", "PROPTASTIC_SHRINK", "PROPTASTIC_DIR",
         "PROPTASTIC_EVENTS", "PROPTASTIC_REPLAY", "PROPTASTIC_CORPUS", "PROPTASTIC_CORPUS_RECORD",
         "PROPTASTIC_COLOR", "PROPTASTIC_COMMANDS", "PROPTASTIC_AGENT", "PROPTASTIC_MUTANT",
+        "PROPTASTIC_BUDGET", "PROPTASTIC_FUZZ_KEEP",
       ])
   }
 
@@ -104,5 +105,37 @@ import Testing
       #expect(try Settings(environment: ["PROPTASTIC_AGENT": said]).agent)
     }
     #expect(try !Settings(environment: ["PROPTASTIC_AGENT": "yes"]).agent)
+  }
+
+  @Test(
+    arguments: [
+      ("500ms", .milliseconds(500)), ("2s", .seconds(2)), ("1m", .seconds(60)),
+      ("1h", .seconds(3_600)), ("0s", .zero), ("2", nil), ("ms", nil), ("-1s", nil),
+      ("1d", nil), ("01s", nil), ("9223372036854775807ms", .milliseconds(Int64.max)),
+      ("9223372036854775807s", nil), ("18446744073709551615ms", nil),
+    ] as [(String, Duration?)])
+  func aBudgetIsADurationInAUnit(said: String, budget: Duration?) {
+    #expect(Settings.duration(said) == budget)
+  }
+
+  @Test func aSearchsBudgetAndKeepAreReadAsSaid() throws {
+    let none = try Settings(environment: [:])
+    #expect(none.budget == nil && none.fuzzKeep == 1_000)
+    let said = try Settings(environment: ["PROPTASTIC_BUDGET": " 2s", "PROPTASTIC_FUZZ_KEEP": "0"])
+    #expect(said.budget == .seconds(2) && said.fuzzKeep == 0)
+    #expect(
+      throws: SettingError(
+        "proptastic: PROPTASTIC_BUDGET is soon, and takes a duration: 500ms, 2s, 1m or 1h: the "
+          + "most time a property may spend trying")
+    ) {
+      try Settings(environment: ["PROPTASTIC_BUDGET": "soon"])
+    }
+    #expect(
+      throws: SettingError(
+        "proptastic: PROPTASTIC_FUZZ_KEEP is -1, and takes a whole number, 0 keeping none: the "
+          + "most inputs a search keeps for a property")
+    ) {
+      try Settings(environment: ["PROPTASTIC_FUZZ_KEEP": "-1"])
+    }
   }
 }

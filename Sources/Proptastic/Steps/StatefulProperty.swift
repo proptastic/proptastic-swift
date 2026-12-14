@@ -4,8 +4,9 @@ public func forAll<S>(
   _ steps: Steps<S>, fileID: String = #fileID, filePath: String = #filePath, line: Int = #line
 ) -> StatefulProperty<S> {
   let origin = Origin(fileID: fileID, filePath: filePath, line: line)
-  var property = Property<Script<S>>(refusal: nil, at: origin) { source in
-    source.draw(StepsDomain(steps: steps), in: .draw)
+  let asItGoes = steps.asItGoes
+  var property = Property<Script<S>>(refusal: nil, at: origin) { (source: Source) -> Script<S> in
+    asItGoes ? Script(lent: source) : source.draw(StepsDomain(steps: steps), in: .draw)
   }
   property.names = [nil]
   property.shape = String(reflecting: Steps<S>.self)
