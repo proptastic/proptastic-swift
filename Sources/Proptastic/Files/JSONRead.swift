@@ -31,7 +31,7 @@ enum JSONRead: Decodable {
   /// The number `single` holds, as exactly as it can: a whole number as one, else a double; nil
   /// when it holds no number.
   private static func number(_ single: SingleValueDecodingContainer) -> NSNumber? {
-    if let whole = try? single.decode(Int.self) { return NSNumber(value: whole) }
+    if let whole = try? single.decode(Int64.self) { return NSNumber(value: whole) }
     if let unsigned = try? single.decode(UInt64.self) { return NSNumber(value: unsigned) }
     return (try? single.decode(Double.self)).map { double in NSNumber(value: double) }
   }
