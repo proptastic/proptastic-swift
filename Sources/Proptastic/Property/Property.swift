@@ -126,9 +126,20 @@ public struct Property<each Value> {
   /// Runs `run`'s tries: the examples, then the counterexample the last run saved, then the
   /// random tries, each only while those before it pass.
   private func triesRun(_ run: Run, _ body: @escaping (repeat each Value) throws -> Void) async {
-    if await examplesPass(run, body) {
-      run.kept?.record()
-      if await savedPasses(run, body) { await triesPass(run, body) }
+    let armed: Search.Armed?
+    do {
+      armed = try run.armed()
+    } catch {
+      return run.reporting.say(error.description)
+    }
+    let before = armed.map(run.answering) ?? run
+    guard await examplesPass(before, body) else { return }
+    run.kept?.record()
+    guard await savedPasses(before, body) else { return }
+    if let armed, let kept = run.kept {
+      await searched(armed, run, kept, body)
+    } else {
+      await triesPass(run, body)
     }
   }
 
