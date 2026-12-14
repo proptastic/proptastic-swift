@@ -14,8 +14,8 @@ public func forAll<each D: IntoDomain>(
   repeat shapes.append(String(reflecting: type(of: each domain)))
   repeat names.append(name(of: each domain))
   let origin = Origin(fileID: fileID, filePath: filePath, line: line)
-  var property = Property(refusal: refusals.lazy.compactMap { $0 }.first, at: origin) { source in
-    (repeat source.draw(each domain, in: .draw))
+  var property = Property(refusal: refusals.lazy.compactMap { $0 }.first, at: origin) { apart in
+    (repeat apart.next().draw(each domain, in: .draw))
   }
   property.names = names
   property.shape = shapes.joined(separator: ", ")
@@ -29,8 +29,8 @@ public func forAll<D: IntoDomain>(
   _ domain: D, fileID: String = #fileID, filePath: String = #filePath, line: Int = #line
 ) -> Property<D.Value> {
   let origin = Origin(fileID: fileID, filePath: filePath, line: line)
-  var property = Property(refusal: refusal(of: domain), at: origin) { source in
-    source.draw(domain, in: .draw)
+  var property = Property(refusal: refusal(of: domain), at: origin) { apart in
+    apart.next().draw(domain, in: .draw)
   }
   property.names = [name(of: domain)]
   property.shape = String(reflecting: D.self)
@@ -41,7 +41,8 @@ public func forAll<D: IntoDomain>(
 /// returns a new property, so a chain reads top to bottom: what's drawn, what's pinned, what's
 /// checked.
 public struct Property<each Value> {
-  let draw: (Source) -> (repeat each Value)
+  /// Its draws, each from the source `Apart` gives it.
+  let drawing: (Apart) -> (repeat each Value)
   /// Why it can't run: a domain it draws from has no values, where the domain could say before
   /// drawing, or a `.via(…)` with no example before it.
   var refusal: String?
@@ -57,15 +58,26 @@ public struct Property<each Value> {
   /// Its domains' types, as the manifest's `domains` says them: changing a domain changes it,
   /// which marks the corpus's entries stale.
   var shape = ""
+  /// Whether every value runs in place of random tries: `.exhaustively()`.
+  var exhaustive = false
+  /// The three-value examples, `.example(a, b, c)`, which only the laws take (decision 172).
+  var trios: [Trio<(repeat each Value)>] = []
+  /// Whether its draw is a stateful test's steps, which name their own failure.
+  var stateful = false
   /// The outcomes of the model it follows that `.unreachable(…)` says can't come up.
   var unreachable: [Unreachable] = []
 
   init(
-    refusal: String?, at origin: Origin, drawing draw: @escaping (Source) -> (repeat each Value)
+    refusal: String?, at origin: Origin, drawing: @escaping (Apart) -> (repeat each Value)
   ) {
     self.refusal = refusal
     self.origin = origin
-    self.draw = draw
+    self.drawing = drawing
+  }
+
+  /// Its draws, every one from `source`, as a try draws them.
+  func draw(_ source: Source) -> (repeat each Value) {
+    drawing(Apart([source]))
   }
 
   /// How many random tries to make: 100 unless said. `PROPTASTIC_TRIES` wins over it.
@@ -128,6 +140,12 @@ public struct Property<each Value> {
       reporting.say(refusal)
       return
     }
+    guard trios.isEmpty else {
+      reporting.say(
+        "an example of three values, .example(a, b, c), is for checkEquals() and checkOrdering(…): "
+          + ".check(…) draws one, pinned as .example(a)")
+      return
+    }
     let asked = Run.Asked(tries: tries, seed: seed)
     guard
       var run = Run.starting(asked, in: .current, launch: launch, reporting: reporting)
@@ -180,39 +198,73 @@ public struct Property<each Value> {
   }
 
   private func triesPass(_ run: Run, _ body: @escaping (repeat each Value) throws -> Void) async {
-    var sources = Sources(run)
+    var every: [Choices]?
+    if exhaustive {
+      every = self.every(most: mostValues)
+      guard every != nil else {
+        run.reporting.say(tooManyValues(run.name))
+        return
+      }
+    }
+    var sources = Sources(run, every: every)
+    guard let count = await tried(&sources, run, body) else { return }
+    run.passed(count, corpus: sources.fromCorpus(after: count), targets: sources.targeting.bests)
+    if let line = passLine(run, count, every: every) { run.tell(line) }
+  }
+
+  /// The tries, until one fails, the run gives up or a draw is refused, each of which is said:
+  /// how far they came, or nil.
+  private func tried(
+    _ sources: inout Sources, _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
+  ) async -> Count? {
     var count = Count()
-    while count.tried < sources.limit {
+    while count.tried < sources.limit && sources.more(after: count) {
       let source = sources.next(after: count)
       let input = draw(source)
       if let refusal = source.refusal {
         run.reporting.say(refusal)
-        return
+        return nil
       }
       let trying = Trying.random(seed: run.seed, index: count.tried + count.discarded)
-      switch await triedOnce(run, source, trying, { try body(repeat each input) }) {
+      let attempt = Attempt(source: source, trying: trying)
+      switch await climbing(&sources.targeting, run, attempt, { try body(repeat each input) }) {
       case .passed: count.tried += 1
       case .discarded(let by):
-        guard count.discard(by: by, of: run.tries) else { return run.giveUp(count) }
+        guard count.discard(by: by, of: sources.limit) else {
+          run.giveUp(count)
+          return nil
+        }
       case .failed(let fault):
         let found = sources.found(after: count, on: source)
         await failed(
           Caught(found: found, fault: fault, values: drawn(repeat each input)), run, body)
-        return
+        return nil
       }
     }
-    run.passed(count, corpus: sources.fromCorpus(after: count))
+    return count
+  }
+
+  /// How one try went, as `triedOnce` says, its scores kept for `targeting`'s climbs.
+  private func climbing(
+    _ targeting: inout Targeting, _ run: Run, _ attempt: Attempt,
+    _ body: @escaping () throws -> Void
+  ) async -> Ending {
+    let scores = Scores()
+    let ending = await triedOnce(run, attempt.source, attempt.trying, body, scoring: scores)
+    targeting.scored(scores.all) { attempt.source.choices.choices }
+    return ending
   }
 
   /// How one random try went: discarded by what rejected its input, if anything did, else run as
-  /// `trying`.
+  /// `trying`, what it said to `target` going to `scores`.
   func triedOnce(
-    _ run: Run, _ source: Source, _ trying: Trying, _ body: @escaping () throws -> Void
+    _ run: Run, _ source: Source, _ trying: Trying, _ body: @escaping () throws -> Void,
+    scoring scores: Scores? = nil
   ) async -> Ending {
     if let by = source.rejected {
       return .discarded(by: by)
     }
-    switch await run.attempt(trying, body) {
+    switch await run.attempt(trying, body, scoring: scores) {
     case .passed: return .passed
     case .discarded: return .discarded(by: "assume")
     case .failed(let fault): return .failed(fault)
@@ -238,6 +290,12 @@ public struct Property<each Value> {
 
 /// At most this many discarded tries per try asked for before the property gives up.
 let discardsPerTry = 10
+
+/// A random try about to run: the source it draws from, and how a trap would name it.
+struct Attempt {
+  let source: Source
+  let trying: Trying
+}
 
 /// How a random try ended: what discarded one, by its name, or what a failing one said.
 enum Ending {

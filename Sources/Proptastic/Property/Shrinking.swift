@@ -22,7 +22,8 @@ struct Trial {
 
 extension Property {
   /// Reports `caught`, once replayed and, where the run shrinks, shrunk: after how many tries and
-  /// from which seed, or that it failed once and then passed.
+  /// from which seed, or that it failed once and then passed; and, where it shrank, the draws that
+  /// fail whatever their value, but for a stateful test's.
   func failed(_ caught: Caught, _ run: Run, _ body: @escaping (repeat each Value) throws -> Void)
     async
   {
@@ -38,6 +39,12 @@ extension Property {
       input: input(shrunk.values, noting: found.choices))
     failure.shrunk = found.shrunk
     failure.flaky = found.flaky
+    // Steps name their own failure, so have no such fact (decision 60).
+    if found.shrunk && !stateful {
+      let explained = Explained(choices: found.choices, seed: found.seed, fault: shrunk.fault)
+      failure.failsForAny = await failsForAny(
+        explained, redraws: run.settings.redraws, run, body)
+    }
     run.failed(failure, found: found)
   }
 

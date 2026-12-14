@@ -13,6 +13,7 @@ public enum Setting: String, CaseIterable, Sendable {
   case commands = "COMMANDS"
   case agent = "AGENT"
   case mutant = "MUTANT"
+  case redraws = "REDRAWS"
   case models = "MODELS"
   case budget = "BUDGET"
   case fuzzKeep = "FUZZ_KEEP"
@@ -53,6 +54,9 @@ public struct Settings: Equatable, Sendable {
   var agent = false
   /// `PROPTASTIC_MUTANT`: the mutant this run tests, when mutastic runs it.
   var mutant: String?
+  /// `PROPTASTIC_REDRAWS`: how many times each value of a shrunk counterexample is drawn afresh
+  /// to tell which mattered, 20 unless said; 0 for none (decisions 60 and 89).
+  var redraws = redrawsByDefault
   /// `PROPTASTIC_MODELS`: where a model named without a path is, when it's set; else `models` in
   /// the package's root (decision 36).
   var models: String?
@@ -86,7 +90,24 @@ public struct Settings: Equatable, Sendable {
     agent = given(.agent).map { ["1", "true", "on"].contains($0.lowercased()) } ?? false
     mutant = given(.mutant)
     models = given(.models)
+    try readCounts(given)
+  }
+
+  /// Reads the counts and the budget the explain phase and a search take, as `given` says them.
+  private mutating func readCounts(_ given: (Setting) -> String?) throws(SettingError) {
+    redraws = try Self.redraws(given(.redraws))
     (budget, fuzzKeep) = try Self.searching(given(.budget), given(.fuzzKeep))
+  }
+
+  /// `PROPTASTIC_REDRAWS`' count, 20 when it's not said; anything but a whole number is refused.
+  private static func redraws(_ said: String?) throws(SettingError) -> Int {
+    guard let said else { return redrawsByDefault }
+    guard said.allSatisfy({ ("0"..."9").contains($0) }), let count = UInt32(said) else {
+      throw SettingError(
+        "proptastic: \(Setting.redraws.variable) is \(said), and takes a whole number: how many "
+          + "times each value is drawn afresh, or 0 for none")
+    }
+    return Int(count)
   }
 
   /// `PROPTASTIC_SEED`'s seed and `PROPTASTIC_TRIES`' count, each nil when it's not said: how
@@ -167,6 +188,10 @@ public struct Settings: Equatable, Sendable {
     return said?.isEmpty == false ? said : nil
   }
 }
+
+/// How many times each value of a shrunk counterexample is drawn afresh unless
+/// `PROPTASTIC_REDRAWS` says (decision 89).
+let redrawsByDefault = 20
 
 /// A setting the environment gave that proptastic can't read, with the message to show.
 public struct SettingError: Error, Equatable, CustomStringConvertible {

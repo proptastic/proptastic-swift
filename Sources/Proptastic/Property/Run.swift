@@ -62,10 +62,18 @@ struct Run {
   }
 
   /// Runs one try, `trying` where it's said, in a scope that keeps every issue the try records
-  /// from the test (S7), and says how it went. Under XCTest, where there's no such scope, a
-  /// `PropertyTestCase` keeps them (S9). A try said is written to the running file first, so
+  /// from the test (S7), and says how it went; what it said to `target` goes to `scores`, where
+  /// the run counts it. Under XCTest, where there's no such scope, a `PropertyTestCase` keeps
+  /// them (S9). A try said is written to the running file first, so
   /// should it trap, the next run replays it.
-  func attempt(_ trying: Trying? = nil, _ body: @escaping () throws -> Void) async -> Outcome {
+  func attempt(
+    _ trying: Trying? = nil, _ body: @escaping () throws -> Void, scoring scores: Scores? = nil
+  ) async -> Outcome {
+    await Scores.$current.withValue(scores) { await attempted(trying, body) }
+  }
+
+  /// One try, as `attempt` runs it, inside its scores' scope.
+  private func attempted(_ trying: Trying?, _ body: @escaping () throws -> Void) async -> Outcome {
     let tried = Tried(body)
     let watch = self.watch
     guard let test = tested.test else {
@@ -95,6 +103,11 @@ struct Run {
     let report = failure.rendered(width: width)
     reporting.say(
       Proptastic.failure(failure.message, header: colours ? Colour.painted(report) : report))
+  }
+
+  /// Prints a pass's `line`, painted where colour is on.
+  func tell(_ line: String) {
+    reporting.tell(colours ? Colour.painted(line) : line)
   }
 
   /// The width a report's line may reach: `COLUMNS`, at least 40, else 100.
@@ -142,17 +155,24 @@ struct Reporting {
   let say: (String) -> Void
   /// Where a pass's lines go: the test's standard output.
   var tell: (String) -> Void = { line in print(line) }
+  /// Where a warning goes that leaves the run passing: stderr, or, in proptastic's own tests,
+  /// nowhere unless the test keeps it.
+  var warn: (String) -> Void = { _ in }
 
   /// Each report an issue of the running test, recorded at `origin`, where `forAll(…)` is: a
-  /// failure of the XCTest case running, where one is, else a Swift Testing issue.
+  /// failure of the XCTest case running, where one is, else a Swift Testing issue; each pass's
+  /// line printed, and each warning written to stderr.
   static func issues(at origin: Origin) -> Reporting {
-    Reporting { text in
+    let say = { (text: String) in
       if !recordedOnCase(text, at: origin) {
         let place = SourceLocation(
           fileID: origin.fileID, filePath: origin.filePath, line: origin.line, column: 1)
         Issue.record(Comment(rawValue: text), sourceLocation: place)
       }
     }
+    return Reporting(
+      say: say, tell: { line in print(line) },
+      warn: { warning in FileHandle.standardError.write(Data((warning + "\n").utf8)) })
   }
 }
 

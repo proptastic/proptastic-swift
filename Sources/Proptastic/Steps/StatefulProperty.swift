@@ -5,10 +5,12 @@ public func forAll<S>(
 ) -> StatefulProperty<S> {
   let origin = Origin(fileID: fileID, filePath: filePath, line: line)
   let asItGoes = steps.asItGoes
-  var property = Property<Script<S>>(refusal: nil, at: origin) { (source: Source) -> Script<S> in
-    asItGoes ? Script(lent: source) : source.draw(StepsDomain(steps: steps), in: .draw)
+  var property = Property<Script<S>>(refusal: nil, at: origin) { (apart: Apart) -> Script<S> in
+    let source = apart.next()
+    return asItGoes ? Script(lent: source) : source.draw(StepsDomain(steps: steps), in: .draw)
   }
   property.names = [nil]
+  property.stateful = true
   property.shape = String(reflecting: Steps<S>.self)
   return StatefulProperty(steps: steps, property: property, refusal: steps.refused)
 }

@@ -30,8 +30,8 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
     steps = stateful.steps
     self.count = count
     let (steps, threads) = (stateful.steps, count)
-    property = Property<Threaded<S>>(refusal: nil, at: stateful.property.origin) { source in
-      source.draw(ThreadsDomain(steps: steps, count: threads), in: .draw)
+    property = Property<Threaded<S>>(refusal: nil, at: stateful.property.origin) { apart in
+      apart.next().draw(ThreadsDomain(steps: steps, count: threads), in: .draw)
     }
     property.names = [nil]
     property.shape = stateful.property.shape + ".threads(\(count))"
