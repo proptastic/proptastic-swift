@@ -43,7 +43,7 @@ import Testing
     try Registered.set([5, 6, 7])
     var counts: [UInt8] = [9, 9, 9, 9, 9]
     coverage.snapshot(into: &counts)
-    #expect(counts == [5, 0, 0])
+    #expect(counts == [5])
     #expect(Registered.raw() == [5, 6, 7])
     coverage.reset()
     #expect(Registered.raw() == [0, 0, 0])

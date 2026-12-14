@@ -3,6 +3,8 @@
 // tests are compiled only into that build (`-DPROPTASTIC_INSTRUMENTED`), as in a plain one there's
 // nothing for them to read; `just probes` fails when it runs none.
 #if PROPTASTIC_INSTRUMENTED
+  import Foundation
+  import Synchronization
   import Testing
 
   @testable import Proptastic
@@ -15,6 +17,13 @@
       return bytes.count > 6 ? "class, long" : "class"
     }
     return bytes[0] > 200 ? "high" : "other"
+  }
+
+  /// Whether `bytes` start with the magic bytes, each compared in turn, as a header reader does:
+  /// a search climbs to them one byte at a time, which random tries never reach.
+  func header(_ bytes: [UInt8]) -> Bool {
+    bytes.count >= 4 && bytes[0] == 0xCA && bytes[1] == 0xFE && bytes[2] == 0xBA
+      && bytes[3] == 0xBE
   }
 
   /// A switch the compiler may keep as one, so its cases are comparisons too.
@@ -73,7 +82,7 @@
       _ = parse([0xCA, 0xFE, 0xBA, 0xBE])
       var counts: [UInt8] = []
       none.snapshot(into: &counts)
-      #expect(counts.count == none.counters && counts.allSatisfy { $0 == 0 })
+      #expect(counts.isEmpty)
       #expect(SanitizerCoverage(covering: ["Proptastic"]).loaded == 0)
     }
 
@@ -114,5 +123,57 @@
       _ = parse([0xCA, 0xFE, 0xBA, 0xBE])
       #expect(none.takeCompares().isEmpty)
     }
+
+    /// Where a `forAll(…)` is in a package of the test's own, which keeps its files.
+    func origin() throws -> Origin {
+      let root = FileManager.default.temporaryDirectory
+        .appendingPathComponent("proptastic-search-\(UUID().uuidString)")
+      try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+      try Data("// swift-tools-version: 6.2\n".utf8).write(
+        to: root.appendingPathComponent("Package.swift"))
+      return Origin(
+        fileID: "InstrumentedTests/InstrumentedTests.swift",
+        filePath: root.appendingPathComponent("Tests/T.swift").path, line: 1)
+    }
+
+    /// A coverage-guided search, armed as `fuzz` arms one, through the compiler's own counters
+    /// and comparisons, finds the bug behind `header`'s magic bytes.
+    @Test func anArmedSearchFindsWhatRandomTriesMiss() async throws {
+      let origin = try origin()
+      let answered = Answered()
+      let wiring = Search.Wiring(
+        probes: { modules in SanitizerCoverage(covering: modules) }, answers: { answered },
+        first: { true })
+      let id = Kept.identity(of: Tested.Identity(try #require(Test.current).id)).id
+      let launch = Launch(environment: [
+        "PROPTASTIC_FUZZ": id, "PROPTASTIC_FUZZ_SEED": "0x5eed", "PROPTASTIC_TRIES": "5000",
+        "PROPTASTIC_FUZZ_COVER": "InstrumentedTests",
+      ])
+      let reports = Mutex<[String]>([])
+      let reporting = Reporting { text in reports.withLock { $0.append(text) } }
+      let property = forAll(lists(integers(UInt8.self)))
+      await Search.Wiring.$current.withValue(wiring) {
+        await property.check(reporting: reporting, keeping: origin, launch: launch) { bytes in
+          if header(bytes) { throw CancellationError() }
+        }
+      }
+      let said = answered.said.withLock { $0 }
+      #expect(said.first?.hasPrefix("STARTED\t\(id)\t") == true)
+      #expect(said.last?.hasPrefix("FOUND\tc") == true)
+      let report = reports.withLock { $0.first } ?? ""
+      #expect(report.contains("of a search"))
+      #expect(report.contains("[0xCA, 0xFE, 0xBA, 0xBE]"))
+    }
   }
+
+  /// Answers kept for a test to read.
+  final class Answered: Search.Answers {
+    let said = Mutex<[String]>([])
+    var stopping: Bool { false }
+
+    func say(_ fields: [String]) {
+      said.withLock { $0.append(fields.joined(separator: "\t")) }
+    }
+  }
+
 #endif
