@@ -125,9 +125,9 @@ import Testing
     control.handOn(after: 3)
     #expect(control.running == nil && control.finished && control.moves == moves + 1)
     var none = Control(threads: 3, explorer: Explorer(bound: 0))
-    none.inStep = [true, true, false]
+    none.inStep = [false, true, true]
     none.end(nil)
-    #expect(none.running == 0)
+    #expect(none.running == 1)
   }
 
   @Test func aThreadThatDoesntComeBackLeavesThoseInAStepForGood() {

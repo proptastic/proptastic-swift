@@ -33,6 +33,7 @@ func moves() -> Steps<Bank> {
 /// between, which only a point inside the step finds.
 final class Halves: @unchecked Sendable {
   let lock = Proptastic.lock("count")
+  let other = Proptastic.lock("other")
   var count = 0
 
   func add() -> Int {
@@ -111,23 +112,52 @@ final class Halves: @unchecked Sendable {
         """), "\(failure)")
   }
 
-  @Test func aThreadWaitingForAStuckOnesLockIsLeftWithIt() async throws {
+  @Test func aStuckThreadThatComesBackWaitsForGoodAtItsNextPoint() async throws {
     let door = Door()
     let added = Door()
     let held = steps { Halves() }
       .step("hold") { halves in
         halves.lock.withLock { _ in door.opened.wait() }
         _ = halves.add()
+        added.opened.signal()
+      }
+    let pinned = forAll(held).threads(1).tries(0).example(thread([step("hold")]))
+    let failure = await Stuck.$after.withValue(.milliseconds(300)) { await failures(pinned) }
+    #expect(failure.first?.hasPrefix("thread 1 didn't come back to proptastic in 300 ms") == true)
+    // In the run and in each shrink of it, which was stuck too.
+    for _ in 0..<10 { door.opened.signal() }
+    #expect(added.opened.wait(timeout: .now() + .milliseconds(300)) == .timedOut)
+  }
+
+  @Test func aThreadWaitingForAStuckOnesLockIsLeftWithIt() throws {
+    let door = Door()
+    let added = Door()
+    let held = steps { Halves() }
+      .step("hold") { halves in
+        halves.lock.withLock { _ in
+          halves.other.withLock { _ in }
+          door.opened.wait()
+        }
       }
       .step("add") { halves in
         _ = halves.add()
         added.opened.signal()
       }
-    let pinned = forAll(held).threads(2).tries(0)
-      .example(thread([step("hold")]), thread([step("add")]))
-    let failure = await Stuck.$after.withValue(.milliseconds(300)) { await failures(pinned) }
-    #expect(failure.first?.hasPrefix("thread 1 didn't come back to proptastic in 300 ms") == true)
-    // Back, the stuck thread waits at its next point for good, and the one left with it too.
+    let run = try held.pinned([thread([step("hold")]), thread([step("add")])], on: 2)
+    // The schedule that goes on with thread 2 before thread 1 takes the other lock.
+    var explorer = Explorer(bound: 1)
+    _ = (explorer.pick(2, preempts: false), explorer.pick(2, preempts: true))
+    _ = (explorer.pick(2, preempts: true), explorer.next())
+    let pool = Hands()
+    let (scheduled, _) = Stuck.$after.withValue(.milliseconds(300)) {
+      held.scheduled(run, explorer, pool: pool)
+    }
+    guard case .stuck(let message)? = scheduled.ended else {
+      Issue.record("not stuck: \(String(describing: scheduled.ended))")
+      return
+    }
+    #expect(message.hasPrefix("thread 1 didn't come back"))
+    #expect(pool.count == 0)
     door.opened.signal()
     #expect(added.opened.wait(timeout: .now() + .milliseconds(300)) == .timedOut)
   }
