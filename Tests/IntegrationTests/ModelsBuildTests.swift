@@ -188,6 +188,30 @@ private func refusal(_ body: () throws(ModelsFailure) -> Void) -> String {
         == "proptastic: lake build failed in \(project.path) (exit 1):\nbroken")
   }
 
+  @Test func aProcessEndedByASignalHasNoExitCode() throws {
+    let models = try counterModels()
+    let killed = try tlc(dumping: nil, also: "echo killed; kill -KILL $$")
+    #expect(
+      refusal { () throws(ModelsFailure) in
+        _ = try ModelsPlace(models: models, tlc: killed).built(lake: Lake([:]))
+      }
+        == "proptastic: TLC couldn't check Counter.tla (exit none), so its graph wasn't dumped:\n"
+        + "killed")
+    let lean = scratch()
+    let project = lean.appendingPathComponent("lean")
+    try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+    try Data().write(to: project.appendingPathComponent("lakefile.toml"))
+    try FileManager.default.setAttributes(
+      [.posixPermissions: 0o755], ofItemAtPath: lakeStandIn.appendingPathComponent("lake").path)
+    try Data("echo killed; kill -KILL $$\n".utf8).write(
+      to: project.appendingPathComponent("lake.sh"))
+    #expect(
+      refusal { () throws(ModelsFailure) in
+        _ = try ModelsPlace(models: lean, tlc: nil).built(lake: Lake(["PATH": lakeStandIn.path]))
+      }
+        == "proptastic: lake build failed in \(project.path) (exit none):\nkilled")
+  }
+
   @Test(.enabled(if: tlcRuns, "PROPTASTIC_TEST_TLC names no TLC: sh scripts/tlc.sh <folder>"))
   func tlcDumpsTheGraphTheFixturesHold() throws {
     let tlc = try #require(testTLC, "CI gives PROPTASTIC_TEST_TLC")
