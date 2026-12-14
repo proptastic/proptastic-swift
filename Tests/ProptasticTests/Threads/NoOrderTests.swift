@@ -68,7 +68,7 @@ func overlapped(_ times: [ClosedRange<Int>], focus: Int? = nil) throws -> String
           thread 1's add() → 1 began before thread 2's add() and ended after it
         """)
     #expect(
-      noOrder(search, focus: 1, width: 30) == """
+      noOrder(search, focus: 1, width: 42) == """
         no order of the threads' steps, one at a time, gives what they saw
           they saw:       thread 1: add() → 1
                           thread 2: add() → 1

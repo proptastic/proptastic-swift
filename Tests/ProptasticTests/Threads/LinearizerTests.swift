@@ -98,6 +98,17 @@ func linearizer(_ calls: [Call], steps: Steps<Tally> = adds()) throws -> Lineari
     #expect(Unsearchable().description == tooMany)
   }
 
+  @Test func aScheduleTooLongToSearchFailsTheTrySayingSo() throws {
+    let tallied = steps { Tally() }.step("add") { tally in tally.add(1) }
+      .invariant("under 8") { tally in tally.total < 8 }
+    let threaded = try tallied.pinned(Array(repeating: thread([step("add")]), count: 8), on: 8)
+    let calls = (0..<8).map { thread in
+      Call(thread: thread, number: 1, start: thread, end: 8 + thread, took: .done)
+    }
+    let result = Scheduled(calls: calls, state: Tally())
+    #expect(throws: Unsearchable.self) { try tallied.judged(result, of: threaded) }
+  }
+
   @Test func whatAStepRecordsOneAtATimeIsForgotten() async throws {
     let checking = steps { Tally() }
       .step("check") { tally in #expect(tally.total == 1) }
