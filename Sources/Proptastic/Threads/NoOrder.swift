@@ -63,10 +63,11 @@ func sawByThread<S>(_ linearizer: Linearizer<S>) -> [String] {
 
 /// The orders shown: those that got furthest first, as the search tried them among equals.
 func furthest(_ orders: [OrderTried]) -> [OrderTried] {
-  let sorted = orders.enumerated().sorted { one, other in
-    (one.element.fitted.count, other.offset) > (other.element.fitted.count, one.offset)
+  let lengths = Set(orders.map(\.fitted.count)).sorted(by: >)
+  let longestFirst = lengths.flatMap { length in
+    orders.filter { order in order.fitted.count == length }
   }
-  return sorted.prefix(ordersShown).map(\.element)
+  return Array(longestFirst.prefix(ordersShown))
 }
 
 /// A part of an order's line, and what goes before it: ` then `, or nothing.
