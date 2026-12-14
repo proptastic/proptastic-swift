@@ -54,7 +54,7 @@ struct StepName {
   /// The step taking `arguments`, as a failure shows it and pins it.
   func said(_ arguments: [Any]) -> Said {
     guard let pin else { return Proptastic.said(name, arguments) }
-    let source = Writer().all(arguments).map { sources in
+    let source = Writer().all(arguments.map(pin.referencing)).map { sources in
       Spelled.items(open: pin.function + "(", items: pin.labeled(sources), close: ")")
     }
     return Said(shown: shownStep(name, arguments), source: source, byName: false)
@@ -76,10 +76,32 @@ struct PinFunction: Equatable {
     labels = written.map { label in label == "_" ? nil : String(label) }
   }
 
+  /// The type that holds the pin function, `BankingStep`, whose references to handles a typed pin
+  /// takes.
+  var owner: Substring {
+    function[..<(function.lastIndex(of: ".") ?? function.startIndex)]
+  }
+
+  /// `argument` as a typed pin gives it: a handle by its step builder's reference,
+  /// `BankingStep.account(1)`; anything else as it is.
+  func referencing(_ argument: Any) -> Any {
+    guard let handle = argument as? KeptHandle else { return argument }
+    return Reference(handle: handle, owner: String(owner))
+  }
+
   /// `arguments`, each after its label: `to: "alice"`, or as it is where there's none.
   func labeled(_ arguments: [Spelled]) -> [Spelled] {
     zip(labels, arguments).map { label, argument in
       label.map { label in .field(prefix: label + ": ", value: argument) } ?? argument
     }
   }
+}
+
+/// A handle as a typed pin names it, by the reference its step builder wrote:
+/// `BankingStep.account(1)` (decision 105).
+struct Reference: WritesItself {
+  let handle: KeptHandle
+  let owner: String
+
+  var written: Spelled { .text("\(owner).\(handle.name)(\(handle.number))") }
 }
