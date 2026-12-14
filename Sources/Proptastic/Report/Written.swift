@@ -29,6 +29,7 @@ struct Writer {
   /// `value` as Swift source; nil when it has none.
   func source(_ value: Any) -> Spelled? {
     if let note = noted(value) { return note.source.map(Spelled.text) }
+    if let writes = value as? any WritesItself { return writes.written }
     let mirror = Mirror(reflecting: value)
     // An optional first: casting one to a type it may hold casts what it holds.
     if mirror.displayStyle == .optional { return optional(mirror) }

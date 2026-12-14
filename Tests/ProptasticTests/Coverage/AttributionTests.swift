@@ -39,11 +39,9 @@ import Testing
 
   @Test func theCountsOfCountersThatDontCountAreLeftOut() {
     let attribution = Attribution(pcs: pcs, symbols: symbols, anchor: 0x11000, covering: ["Other"])
-    var counts: [UInt8] = [1, 2, 3, 4, 5, 6, 7]
-    attribution.leaveOut(&counts)
-    #expect(counts == [0, 0, 3, 0, 0, 0, 7])
-    var fewer: [UInt8] = [1, 2, 3]
-    attribution.leaveOut(&fewer)
-    #expect(fewer == [0, 0, 3])
+    #expect(attribution.places == [2])
+    #expect(attribution.gathered([1, 2, 3, 4, 5, 6, 7]) == [3, 7])
+    #expect(attribution.gathered([1, 2, 3]) == [3])
+    #expect(attribution.gathered([1, 2]).isEmpty)
   }
 }

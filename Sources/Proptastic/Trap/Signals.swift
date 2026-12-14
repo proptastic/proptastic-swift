@@ -23,7 +23,9 @@ struct Armed {
 /// x86-64 and `SIGTRAP` on arm64, and C's traps with `SIGABRT`, `SIGSEGV` or `SIGBUS`. Installed
 /// once, the first time a property keeps a running file, it says proptastic's line for the try
 /// running on the thread that trapped, marks that try's file `crashed`, then hands the signal on
-/// to the handler that was there before, Swift's backtracer, whose crash report follows.
+/// to the handler that was there before, Swift's backtracer, whose crash report follows. A signal
+/// the process sent itself, as `raise` and `abort` send one from a worker thread on Darwin, can
+/// reach any thread: it's put down to the try armed last.
 enum Signals {
   /// The signals a trap ends a process with.
   static let caught = [SIGILL, SIGTRAP, SIGABRT, SIGSEGV, SIGBUS]
@@ -57,11 +59,26 @@ enum Signals {
     }
   }()
 
-  /// Runs `body` with `armed` the thread's try, so a trap in it is named and marked.
+  /// The try armed last in the process, while it runs: what a signal the process sent itself is
+  /// put down to when the thread it reaches has no try of its own.
+  static let last = LastArmed()
+
+  /// Runs `body` with `armed` the thread's try, and the process's last, so a trap in it is named
+  /// and marked.
   static func around(_ armed: UnsafeMutablePointer<Armed>, _ body: () -> Void) {
     pthread_setspecific(slot, armed)
+    last.arm(armed)
     body()
+    last.disarm(armed)
     pthread_setspecific(slot, nil)
+  }
+
+  /// The try a signal is put down to: the thread's own, `thread`; else, for a signal the process
+  /// sent itself, `last`, the one armed last.
+  static func owner(
+    thread: UnsafeMutableRawPointer?, sentItself: Bool, last: UnsafeMutableRawPointer?
+  ) -> UnsafeMutableRawPointer? {
+    thread ?? (sentItself ? last : nil)
   }
 
   /// Puts back the handler that was there before for `signal`, so it takes the signal next: a
@@ -69,18 +86,11 @@ enum Signals {
   /// that handler reads, Swift's backtracer among them; a signal sent, or raised as `abort` raises
   /// one, is raised again, held until this handler returns. Where there was none before, either
   /// ends the process.
-  static func handOn(_ signal: Int32, _ info: UnsafeMutablePointer<siginfo_t>?) {
+  static func handOn(_ signal: Int32, fault: Bool) {
     sigaction(signal, previous + Int(signal), nil)
-    if !isFault(info) {
+    if !fault {
       raise(signal)
     }
-  }
-
-  /// Whether the signal `info` describes came from an instruction that faulted, rather than being
-  /// sent: its code is a fault's, from 1, where Linux's codes for a signal sent are 0 or less and
-  /// Darwin's from `0x10001`.
-  static func isFault(_ info: UnsafePointer<siginfo_t>?) -> Bool {
-    (1..<0x10000).contains(info?.pointee.si_code ?? 0)
   }
 }
 
@@ -88,12 +98,16 @@ enum Signals {
 private func onTrap(
   _ signal: Int32, _ info: UnsafeMutablePointer<siginfo_t>?, _ context: UnsafeMutableRawPointer?
 ) {
-  if let raw = pthread_getspecific(Signals.slot) {
+  let fault = Signals.isFault(info, context)
+  let sentItself = Signals.sentItself(fault: fault, sender: Signals.sender(of: info), me: getpid())
+  if let raw = Signals.owner(
+    thread: pthread_getspecific(Signals.slot), sentItself: sentItself, last: Signals.last.armed)
+  {
     let armed = raw.assumingMemoryBound(to: Armed.self).pointee
     _ = write(2, armed.message, armed.count)
     _ = pwrite(armed.file, crashedBytes, crashedCount, armed.end)
   }
-  Signals.handOn(signal, info)
+  Signals.handOn(signal, fault: fault)
 }
 
 /// The `crashed` line as bytes, made, with their count, before any handler reads them: a global
@@ -155,4 +169,16 @@ final class Watch: @unchecked Sendable {
   func finish() {
     try? Store.delete(file)
   }
+}
+
+/// Asks the system to write no core dump should this process trap: a child runs a try that
+/// trapped once, to trap again, and a dump would be left in the package it runs in, a file per
+/// child, which makes mutastic run mutants one at a time.
+func leaveNoCoreDump() {
+  var none = rlimit(rlim_cur: 0, rlim_max: 0)
+  #if canImport(Glibc)
+    setrlimit(Int32(RLIMIT_CORE.rawValue), &none)
+  #else
+    setrlimit(RLIMIT_CORE, &none)
+  #endif
 }
