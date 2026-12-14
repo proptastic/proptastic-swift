@@ -33,6 +33,17 @@ import Testing
     #expect(try same(any(Bool.self), booleans(), "1"))
   }
 
+  /// E26: a `Character` is one character as strings draw each, in strings' order, `a` the
+  /// simplest, and never a choice more than strings' own.
+  @Test func aCharacterIsDrawnAsOneCharacterOfAString() throws {
+    #expect(try replayed(any(Character.self), "") == ("a", "0/1112063"))
+    #expect(try replayed(any(Character.self), "26") == ("A", "26/1112063"))
+    #expect(try same(any(Character.self), CodePoints.all, "1112063"))
+    let word = strings().ofLength(1).map { text in text.first ?? "a" }
+    #expect(try same(any(Character.self), word, "5"))
+    #expect(try replayed(any([Character].self), "1 7 1 0 0").value == ["h", "a"])
+  }
+
   @Test func anOptionalIsNilFirstThenAValue() throws {
     #expect(try replayed(any(UInt8?.self), "") == (nil, "0/1"))
     #expect(try replayed(any(UInt8?.self), "1 7") == (7, "1/1 7/255"))
