@@ -104,6 +104,8 @@ struct Found {
   /// Whether it was shrunk, and how many candidates shrinking kept.
   var shrunk = false
   var steps = 0
+  /// Whether a coverage-guided search found it, whose tries its header counts as a search's.
+  var searched = false
 }
 
 /// Where each random try's choices come from: the corpus's entries first, then the stream the
