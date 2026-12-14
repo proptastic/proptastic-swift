@@ -76,6 +76,9 @@ func expands(
   }
 
   @Test func thePluginProvidesTheMacro() {
-    #expect(Plugin().providingMacros.map(String.init(describing:)) == ["ArbitraryMacro"])
+    #expect(
+      Plugin().providingMacros.map(String.init(describing:)) == [
+        "ArbitraryMacro", "StepBuilderMacro",
+      ])
   }
 }
