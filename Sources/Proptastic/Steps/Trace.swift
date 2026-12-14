@@ -5,11 +5,25 @@ let typedPins = "typed pins come from @StepBuilder"
 /// One step as a failure shows it: for people, `withdraw("alice", 1)`, and as the source that pins
 /// it, `step("withdraw", "alice", 1)`, nil when an argument has no source form.
 struct Said: Equatable, Sendable {
-  let shown: Spelled
+  var shown: Spelled
   let source: Spelled?
   /// Whether its pin names the step by its name, `step("withdraw", …)`, so the pin line notes
   /// where typed pins come from; a step `@StepBuilder` made pins as its own call.
   var byName = true
+
+  /// The step as one that kept `kept`, shown as making them: `let account1 = open()`, or `open()
+  /// // keeps account1, account2` for several (decision 105).
+  func keeping(_ kept: [KeptHandle]) -> Said {
+    var said = self
+    switch kept.count {
+    case 0: break
+    case 1: said.shown = .field(prefix: "let \(kept[0]) = ", value: shown)
+    default:
+      said.shown = .text(
+        shown.flat + "  // keeps " + kept.map(\.description).joined(separator: ", "))
+    }
+    return said
+  }
 }
 
 /// How a stateful test's run ended (decision 32).

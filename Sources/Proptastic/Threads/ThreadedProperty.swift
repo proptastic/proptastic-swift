@@ -93,6 +93,9 @@ private func refused<S>(_ stateful: StatefulProperty<S>, on count: Int) -> Strin
   guard (1...mostThreads).contains(count) else {
     return "proptastic: .threads(n) takes 1 to \(mostThreads) threads: \(count)"
   }
+  guard !stateful.steps.asItGoes else {
+    return "proptastic: steps on threads don't draw from handles or the state yet"
+  }
   guard stateful.property.examples.isEmpty else {
     return "proptastic: an example of steps on threads is thread([…])s, after .threads(n)"
   }

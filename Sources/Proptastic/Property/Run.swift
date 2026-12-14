@@ -8,7 +8,7 @@ struct Run {
   let name: String
   let seed: Seed
   let tries: Int
-  let reporting: Reporting
+  var reporting: Reporting
   /// The settings it started with.
   var settings = Settings()
   /// Where its seed came from, as the manifest says it: `chain`, `setting` or `random`.
