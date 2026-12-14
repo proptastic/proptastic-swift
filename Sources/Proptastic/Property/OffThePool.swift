@@ -6,6 +6,6 @@
 /// each holding one, would leave other tasks, and a step that sleeps, no thread to go on with.
 func onAHand<T>(_ body: () async -> T) async -> T {
   let hands = Hands.shared.hands(1)
-  defer { Hands.shared.kept(hands, stuck: nil) }
+  defer { Hands.shared.kept(hands, left: []) }
   return await withTaskExecutorPreference(hands[0]) { await body() }
 }
