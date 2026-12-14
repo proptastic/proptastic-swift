@@ -62,8 +62,10 @@ public struct StatefulProperty<S> {
       reporting.say(refusal)
       return
     }
-    await property.check(reporting: reporting, keeping: origin, launch: launch) { script in
-      try steps.play(script)
+    await onAHand {
+      await property.check(reporting: reporting, keeping: origin, launch: launch) { script in
+        try steps.play(script)
+      }
     }
   }
 }

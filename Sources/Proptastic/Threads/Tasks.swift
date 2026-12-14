@@ -4,7 +4,8 @@
 /// own runs the lanes' jobs one at a time, the schedule picking the lane at each, so every
 /// suspension is a point. A `Task { … }`, a detached task, the main actor and an actor with an
 /// executor of its own run elsewhere, outside the schedule, as code outside the switch points
-/// does on threads.
+/// does on threads. As every thread's task runs on that one thread, `Thread.current` is the same
+/// in all of them: what tells them apart is the task, never the thread.
 final class Lanes: Sendable {
   let shared: Shared
   /// Each thread's lane, from 0.
@@ -49,7 +50,7 @@ extension Control {
   /// nothing scheduled gives, and are left waiting.
   mutating func stall(after wait: Duration) {
     let busy = running != nil
-    end(.stuck(running.map { thread in stuck(thread, after: wait) } ?? unwoken(after: wait)))
+    end(.stuck(running.map { thread in blocked(thread, after: wait) } ?? unwoken(after: wait)))
     left = busy
   }
 }
@@ -79,6 +80,19 @@ final class Lane: TaskExecutor, @unchecked Sendable {
     let job = UnownedJob(job)
     shared?.locked { control in control.queues[thread].append(job) }
   }
+}
+
+/// The task of the thread at `thread`, from 0, whose job didn't come back in `wait`, said so: on
+/// tasks no lock is a point, so it says to wait by suspending, as a job that blocks blocks them all.
+func blocked(_ thread: Int, after wait: Duration) -> String {
+  """
+  thread \(thread + 1)'s task didn't come back to proptastic in \(shownWait(wait)): a job of it \
+  blocks the one thread every task runs on, waiting for something no task can give while it does \
+  (a lock another task holds across an await, ProptasticSync's or any other; a semaphore; a \
+  blocking sleep), or it never ends. On tasks, a lock isn't a point and every task shares one \
+  thread: wait with await, never by blocking, and let a lock go before an await. It's left \
+  running, with the thread the tasks run on, as Swift can't stop a thread
+  """
 }
 
 /// The tasks of a schedule that waited for what nothing scheduled gave, for `wait`, said so.

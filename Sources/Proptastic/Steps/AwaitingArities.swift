@@ -10,7 +10,8 @@ extension Steps {
   /// suspension of a step, of its `async let`s and task groups' children, and of the default
   /// actors it calls is a point (S13); a `Task { … }`, a detached task, the main actor and an actor
   /// with an executor of its own run outside the schedule, and a sleep comes back by a timer,
-  /// which a schedule may not replay.
+  /// which a schedule may not replay. Every thread's task runs on one thread of proptastic's, so
+  /// `Thread.current` is the same in each, and a lock isn't a point there: wait with `await`.
   public func step(_ name: String, take: @escaping (inout S) async throws -> Void) -> Self {
     adding(name, awaiting: take)
   }

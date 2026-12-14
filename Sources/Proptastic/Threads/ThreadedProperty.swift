@@ -83,8 +83,10 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
       reporting.say(refusal)
       return
     }
-    await property.check(reporting: reporting, keeping: origin, launch: launch) { run in
-      try steps.play(run)
+    await onAHand {
+      await property.check(reporting: reporting, keeping: origin, launch: launch) { run in
+        try steps.play(run)
+      }
     }
   }
 }

@@ -141,6 +141,12 @@ func adding(_ sum: inout Int8, _ parts: Int8...) async {
 /// A continuation no task resumes, and a door a step can wait at for real.
 final class Blocked: @unchecked Sendable {
   let door = DispatchSemaphore(value: 0)
+
+  /// Waits at the door until it's opened: a blocking wait, which Darwin refuses to make directly
+  /// from an async context, so a step that awaits calls this.
+  func block() {
+    door.wait()
+  }
 }
 
 @Suite struct AwaitingStuckTests {
@@ -157,17 +163,17 @@ final class Blocked: @unchecked Sendable {
           + "schedule") == true, "\(failure)")
   }
 
-  @Test func aJobThatNeverReturnsLeavesItsThread() throws {
+  @Test func aJobThatNeverReturnsLeavesItsThread() async throws {
     let never = Blocked()
     let blocks = steps { never }
       .step("block") { never in
         await Task.yield()
-        never.door.wait()
+        never.block()
       }
     let run = try blocks.pinned([thread([step("block")])], on: 1)
     let pool = Hands()
-    let (scheduled, _) = Stuck.$after.withValue(.milliseconds(300)) {
-      blocks.scheduledOnTasks(run, Explorer(bound: 0), pool: pool)
+    let (scheduled, _) = await Stuck.$after.withValue(.milliseconds(300)) {
+      await onAHand { blocks.scheduledOnTasks(run, Explorer(bound: 0), pool: pool) }
     }
     never.door.signal()
     let kept = pool.count
@@ -176,10 +182,11 @@ final class Blocked: @unchecked Sendable {
       Issue.record("not stuck: \(String(describing: scheduled.ended))")
       return
     }
-    #expect(message.hasPrefix("thread 1 didn't come back to proptastic in 300 ms"))
+    #expect(message.hasPrefix("thread 1's task didn't come back to proptastic in 300 ms"))
+    #expect(!message.contains("Take its locks from ProptasticSync"))
   }
 
-  @Test func aPointWithOtherTasksReadyThanBeforeEndsTheSchedule() throws {
+  @Test func aPointWithOtherTasksReadyThanBeforeEndsTheSchedule() async throws {
     let increments = steps { Suspending() }
       .step("increment") { counter in _ = await counter.increment() }
     let run = try increments.pinned([thread([step("increment")]), thread([])], on: 2)
@@ -187,15 +194,22 @@ final class Blocked: @unchecked Sendable {
     _ = explorer.pick(3, preempts: false)
     _ = explorer.next()
     let pool = Hands()
-    let (scheduled, _) = increments.scheduledOnTasks(run, explorer, pool: pool)
+    let picked = explorer
+    let (scheduled, _) = await onAHand { increments.scheduledOnTasks(run, picked, pool: pool) }
     #expect(scheduled.ended == .error(differently))
     #expect(pool.count == 1)
     // Its thread is free for the next schedule.
-    let (next, _) = Stuck.$after.withValue(.milliseconds(300)) {
-      increments.scheduledOnTasks(run, Explorer(bound: 0), pool: pool)
+    let (next, _) = await Stuck.$after.withValue(.milliseconds(300)) {
+      await onAHand { increments.scheduledOnTasks(run, Explorer(bound: 0), pool: pool) }
     }
     #expect(next.ended == nil)
   }
+}
+
+/// Holds the calling thread for 40 ms: a blocking wait, which Darwin refuses to make directly from
+/// an async context, so a step that awaits calls this.
+func holdOn() {
+  Thread.sleep(forTimeInterval: 0.04)
 }
 
 /// A count of ticks, compared by its count.
@@ -221,11 +235,11 @@ final class Ticks: @unchecked Sendable, Equatable {
       .when { counter in counter.value == 5 }
   }
 
-  @Test func aStepThatAwaitsPlaysEveryThreadOnTasksAndEachStepAndSuspensionIsAPoint() throws {
+  @Test func aStepThatAwaitsPlaysEveryThreadOnTasksAndEachStepAndSuspensionIsAPoint() async throws {
     let steps = ticks()
     let run = try steps.pinned(
       [thread([step("increment"), step("read")]), thread([step("read")])], on: 2)
-    let played = try steps.play(run)
+    let played = await onAHand { try? steps.play(run) }
     #expect(played == 14)
   }
 
@@ -241,7 +255,7 @@ final class Ticks: @unchecked Sendable, Equatable {
     #expect(await failures(never).isEmpty)
   }
 
-  @Test func aScheduleWaitsForATaskOutsideItUntilEveryThreadIsDone() throws {
+  @Test func aScheduleWaitsForATaskOutsideItUntilEveryThreadIsDone() async throws {
     let sleeps = steps { Ticks() }
       .step("tick") { ticks in ticks.count += 1 }
       .step("sleep") { ticks in
@@ -249,14 +263,19 @@ final class Ticks: @unchecked Sendable, Equatable {
         ticks.count += 1
       }
     let run = try sleeps.pinned([thread([step("tick")]), thread([step("sleep")])], on: 2)
-    let (scheduled, _) = sleeps.scheduledOnTasks(run, Explorer(bound: 0), pool: Hands())
+    let (scheduled, _) = await onAHand {
+      sleeps.scheduledOnTasks(run, Explorer(bound: 0), pool: Hands())
+    }
     #expect(scheduled.calls.count == 2 && scheduled.ended == nil)
   }
 
   @Test func aScheduleThatGoesOnLongerThanTheWaitIsntStuck() async {
     let sleeps = steps { Ticks() }
       .step("sleep") { ticks in
-        for _ in 0..<15 { try await Task.sleep(for: .milliseconds(40)) }
+        for _ in 0..<15 {
+          holdOn()
+          await Task.yield()
+        }
         ticks.count += 1
       }
     let pinned = forAll(sleeps).threads(1).tries(0).example(thread([step("sleep")]))
@@ -264,15 +283,15 @@ final class Ticks: @unchecked Sendable, Equatable {
     #expect(failure.isEmpty, "\(failure)")
   }
 
-  @Test func tasksWaitingForWhatNothingGivesLeaveNoThread() throws {
+  @Test func tasksWaitingForWhatNothingGivesLeaveNoThread() async throws {
     let waits = steps { Blocked() }
       .step("wait") { _ in
         await withCheckedContinuation { (_: CheckedContinuation<Void, Swift.Never>) in }
       }
     let run = try waits.pinned([thread([step("wait")])], on: 1)
     let pool = Hands()
-    _ = Stuck.$after.withValue(.milliseconds(200)) {
-      waits.scheduledOnTasks(run, Explorer(bound: 0), pool: pool)
+    _ = await Stuck.$after.withValue(.milliseconds(200)) {
+      await onAHand { waits.scheduledOnTasks(run, Explorer(bound: 0), pool: pool) }
     }
     #expect(pool.count == 1)
   }
@@ -287,11 +306,14 @@ final class Ticks: @unchecked Sendable, Equatable {
     #expect(failure.hasPrefix("no order of the threads' steps"), "\(failure)")
   }
 
-  @Test func aStepThatAwaitsIsGivenItsThreadBack() throws {
+  @Test func aStepThatAwaitsIsGivenItsThreadBack() async throws {
     let pool = Hands()
-    var counter = Suspending()
-    try waited({ (counter: inout Suspending) in _ = await counter.increment() }, pool: pool)(
-      &counter)
+    let counter = await onAHand {
+      var counter = Suspending()
+      try? waited({ (counter: inout Suspending) in _ = await counter.increment() }, pool: pool)(
+        &counter)
+      return counter
+    }
     #expect(counter.value == 1 && pool.count == 1)
   }
 }
