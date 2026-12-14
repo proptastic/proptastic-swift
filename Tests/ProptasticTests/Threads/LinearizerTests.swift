@@ -133,7 +133,7 @@ private let issue = "Expectation failed: (tally.total → 0) == 1"
 @Suite struct RecordedTests {
   @Test func aStepHearsTheLastItRecordedAndNothingElseDoes() {
     record(1 as Int64)
-    let slot = Slot()
+    let slot = AnswerSlot()
     Recording.$slot.withValue(slot) {
       record(1 as Int64)
       record(2 as Int64)
