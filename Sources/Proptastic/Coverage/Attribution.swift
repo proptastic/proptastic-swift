@@ -34,6 +34,9 @@ struct Attribution: Sendable {
   /// For each counter, whether it counts.
   let counted: [Bool]
 
+  /// The counters that count, by their places.
+  let places: [Int]
+
   /// For the counters of the PC table `pcs`, the addresses of their blocks, in a binary whose
   /// functions are `symbols` and whose anchor is at `anchor` in the process: those of the
   /// functions in `modules` count.
@@ -47,7 +50,9 @@ struct Attribution: Sendable {
       }
     }
     self.holders = holders
-    counted = pcs.map { $0 >= Self.firstPage && holders?.counts($0) != false }
+    let counted = pcs.map { $0 >= Self.firstPage && holders?.counts($0) != false }
+    self.counted = counted
+    places = counted.indices.filter { counted[$0] }
   }
 
   /// Whether the counters were told apart by module.
@@ -56,11 +61,11 @@ struct Attribution: Sendable {
   /// How many counters count: the branches loaded.
   var loaded: Int { counted.count(where: \.self) }
 
-  /// Sets to 0 the counts, one for each counter, of those that don't count.
-  func leaveOut(_ counts: inout [UInt8]) {
-    for index in counts.indices.prefix(counted.count) where !counted[index] {
-      counts[index] = 0
-    }
+  /// The counts, one for each counter, of those that count, in order: those of the counters
+  /// past the PC table's end, which no entry says anything of, count too. Gathered, a search
+  /// reads only the covered code's few counters, never every counter in the binary.
+  func gathered(_ counts: [UInt8]) -> [UInt8] {
+    places.prefix { $0 < counts.count }.map { counts[$0] } + counts.dropFirst(counted.count)
   }
 
   /// Whether a comparison made by the code at `caller` counts: every one where the counters

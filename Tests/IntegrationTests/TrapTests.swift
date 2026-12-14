@@ -46,14 +46,28 @@ func runAgain(_ environment: [String: String]) throws -> Ended {
 func endingWith70Or71() {
   var action = sigaction()
   #if canImport(Glibc)
-    action.__sigaction_handler.sa_sigaction = { _, info, _ in exit(Signals.isFault(info) ? 70 : 71)
+    action.__sigaction_handler.sa_sigaction = { _, info, context in
+      exit(Signals.isFault(info, context) ? 70 : 71)
     }
   #else
-    action.__sigaction_u.__sa_sigaction = { _, info, _ in exit(Signals.isFault(info) ? 70 : 71) }
+    action.__sigaction_u.__sa_sigaction = { _, info, context in
+      exit(Signals.isFault(info, context) ? 70 : 71)
+    }
   #endif
   action.sa_flags = SA_SIGINFO
   sigaction(SIGILL, &action, nil)
   sigaction(SIGTRAP, &action, nil)
+}
+
+/// Sends the process `SIGTRAP` with this thread's blocked, so it reaches another thread, as
+/// Darwin's `raise` sends one from a worker thread; then waits for it to end the process.
+func sentToTheProcess() -> Never {
+  var trap = sigset_t()
+  sigemptyset(&trap)
+  sigaddset(&trap, SIGTRAP)
+  pthread_sigmask(SIG_BLOCK, &trap, nil)
+  kill(getpid(), SIGTRAP)
+  while true { sleep(1) }
 }
 
 /// The integration tier: each test starts the test binary again, as a crash's replay does (S10).
@@ -107,8 +121,7 @@ func endingWith70Or71() {
   @Test func aSignalRaisedInATryReachesTheHandlerThatWasThereBefore() async throws {
     if ProcessInfo.processInfo.environment[part] == "raised" {
       endingWith70Or71()
-      // One try: a second would reach the handler that was there before by itself.
-      return await forAll(0...1).tries(1).check { _ in _ = raise(SIGTRAP) }
+      return await forAll(0...1).tries(1).check { _ in sentToTheProcess() }
     }
     let raised = try runAgain([
       part: "raised", "PROPTASTIC_DIR": scratch().path, "PROPTASTIC_CORPUS": "off",
