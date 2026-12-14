@@ -7,12 +7,13 @@ import Foundation
 #endif
 
 extension ModelProcess {
-  /// How many times a model is started while its program is busy, and how long between.
-  static let busyTries = 10
+  /// How many times a model is started while its program is busy, and how long between: a second
+  /// in all, as a loaded machine can take that long to let a program go.
+  static let busyTries = 50
   static let busyPause = 0.02
 
   /// The model `executable`, started with `arguments` in `folder`, tried again, 20 ms apart, up
-  /// to 10 times, while the system says its program is busy (`Text file busy`). A model is a
+  /// to 50 times, while the system says its program is busy (`Text file busy`). A model is a
   /// program proptastic may run as soon as it's written or built, and for an instant after
   /// another thread starts a process, that process holds a copy of every descriptor this one has
   /// open, a program being written among them, until it runs its own.

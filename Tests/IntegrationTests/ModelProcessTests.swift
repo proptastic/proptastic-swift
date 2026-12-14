@@ -182,7 +182,11 @@ private final class Said: @unchecked Sendable {
     let folder = scratch()
     let model = try script("busy.sh", in: folder, "echo hello")
     let writing = try FileHandle(forWritingTo: model)
-    DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(60)) {
+    // Let go on a thread of its own: a queue of the shared pool may be busy for longer than the
+    // retries last on a loaded machine. Linux alone proves the retry: Darwin runs a program open
+    // for writing, so there this passes on the first try.
+    Thread.detachNewThread {
+      Thread.sleep(forTimeInterval: 0.06)
       try? writing.close()
     }
     let process = try ModelProcess.started(model, [], in: folder)
