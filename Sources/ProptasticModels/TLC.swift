@@ -10,44 +10,54 @@ import Foundation
 /// tlc2.TLC`, `java` from `JAVA_HOME`, else the `PATH`, on modules proptastic wrote into a folder
 /// of their own that extend a spec in `library`. One worker, so the same modules print the same,
 /// and the folder is deleted after.
-struct TLC: Sendable {
+package struct TLC: Sendable {
   /// TLC's jar, `tla2tools.jar`.
-  let jar: URL
+  package let jar: URL
   /// The `java` that runs it.
-  let java: URL
+  package let java: URL
 
   /// The modules to write, by name, each one's text, and the config of the one checked, `module`.
-  struct Job {
+  package struct Job {
     let module: String
     let modules: [Written]
     let config: String
+
+    package init(module: String, modules: [Written], config: String) {
+      self.module = module
+      self.modules = modules
+      self.config = config
+    }
   }
 
   /// A file to write, by its name, and its text.
-  struct Written {
+  package struct Written {
     let name: String
     let text: String
+
+    package init(name: String, text: String) {
+      self.name = name
+      self.text = text
+    }
   }
 
   /// TLC at `jar`, run by `JAVA_HOME`'s `java`, else the one on the `PATH` of `environment`.
-  init(jar: URL, environment: [String: String]) {
+  package init(jar: URL, environment: [String: String]) {
     self.jar = jar
     java = Self.java(environment)
   }
 
   /// The `java` that runs TLC: `JAVA_HOME`'s, else the first on the `PATH`, else `java` itself,
   /// which then can't start.
-  static func java(_ environment: [String: String]) -> URL {
+  package static func java(_ environment: [String: String]) -> URL {
     if let home = environment["JAVA_HOME"], !home.trimmingCharacters(in: .whitespaces).isEmpty {
       return URL(fileURLWithPath: home).appendingPathComponent("bin/java")
     }
-    let found = try? Model.found("java", in: URL(fileURLWithPath: "/"), environment: environment)
-    return found ?? URL(fileURLWithPath: "java")
+    return Executables.onPath("java", environment) ?? URL(fileURLWithPath: "java")
   }
 
   /// What TLC printed checking `job`, finding the spec in `library`: refused when it couldn't
   /// start, or printed nothing in `limit`.
-  func run(
+  package func run(
     _ job: Job, library: URL, limit: Duration,
     under temporary: URL = FileManager.default.temporaryDirectory
   ) throws(TLCFailure) -> String {
@@ -75,7 +85,7 @@ struct TLC: Sendable {
 
   /// TLC's first word on what went wrong, or `otherwise`: for a module that doesn't parse, the
   /// first error the parser gave.
-  static func error(_ output: String, otherwise: String) -> String {
+  package static func error(_ output: String, otherwise: String) -> String {
     let lines = output.split(separator: "\n", omittingEmptySubsequences: false).map { line in
       line.trimmingCharacters(in: .whitespaces)
     }
@@ -91,8 +101,13 @@ struct TLC: Sendable {
 }
 
 /// Why TLC or a tool proptastic runs couldn't say.
-struct TLCFailure: Error, Equatable {
-  let reason: String
+package struct TLCFailure: Error, Equatable {
+  package let reason: String
+
+  package init(reason: String) {
+    self.reason = reason
+  }
+
 }
 
 /// A program to run, with its arguments, in a folder.

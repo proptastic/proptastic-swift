@@ -1,4 +1,5 @@
 import Foundation
+import ProptasticModels
 
 /// What a spec's config and modules beside where its graph goes declare, as TLC would check it:
 /// the config's constants as written, their values, the model values they name and its invariants,
@@ -35,7 +36,7 @@ struct SpecConfig: Sendable {
   var constants: String { section("CONSTANT") }
 
   /// The invariants the config names.
-  var invariants: [String] { SpecFiles.words(Substring(section("INVARIANT"))) }
+  var invariants: [String] { Words.words(Substring(section("INVARIANT"))) }
 
   /// Each constant the config sets, and its value as written, on one line: `Limit = 100`, `Orders
   /// = {A, B, C}`.
@@ -46,7 +47,7 @@ struct SpecConfig: Sendable {
     let assigned = values
     let constants = Set(assigned.map(\.name))
     var out: [String] = []
-    for word in assigned.flatMap({ one in SpecFiles.words(Substring(one.value)) })
+    for word in assigned.flatMap({ one in Words.words(Substring(one.value)) })
     where !constants.contains(word) && word != "TRUE" && word != "FALSE" && !out.contains(word) {
       out.append(word)
     }
@@ -57,7 +58,7 @@ struct SpecConfig: Sendable {
   /// `VARIABLES`, joined by commas.
   var variables: [String] {
     let text = Substring(sources)
-    let spans = SpecFiles.spans(text)
+    let spans = Words.spans(text)
     var out: [String] = []
     for (place, span) in spans.enumerated() where ["VARIABLE", "VARIABLES"].contains(text[span]) {
       for name in Self.listed(text, spans[place...]) where !out.contains(name) { out.append(name) }
@@ -81,7 +82,7 @@ struct SpecConfig: Sendable {
   /// The text of every section `keyword`, or its plural, starts, joined.
   private func section(_ keyword: String) -> String {
     let text = Substring(Self.uncommented(config))
-    let starts = SpecFiles.spans(text).filter { span in Self.keywords.contains(String(text[span])) }
+    let starts = Words.spans(text).filter { span in Self.keywords.contains(String(text[span])) }
     var out = ""
     for (place, start) in starts.enumerated() where Self.singular(text[start]) == keyword {
       let end = place + 1 < starts.count ? starts[place + 1].lowerBound : text.endIndex
@@ -140,7 +141,7 @@ struct Assigned: Equatable, Sendable {
     var rest = Substring(constants)
     while let equals = rest.firstIndex(of: "=") {
       let before = rest[..<equals].trimmingSuffix(\.isWhitespace)
-      let name = before.reversed().prefix(while: SpecFiles.inWord).reversed()
+      let name = before.reversed().prefix(while: Words.inWord).reversed()
       let after = rest[rest.index(after: equals)...].drop(while: \.isWhitespace)
       let value = Self.value(after)
       if !name.isEmpty, !value.isEmpty {

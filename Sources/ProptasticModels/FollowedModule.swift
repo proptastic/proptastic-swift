@@ -30,6 +30,9 @@ struct FollowedModule: Equatable {
   /// (decision 110).
   static let mostStates = 10_000
 
+  /// `mostStates` as a message says it.
+  static let mostStatesSaid = "10,000"
+
   /// The module and config TLC checks for `spec`, given the config it's checked with, which names
   /// its `INIT` and `NEXT`; or why the spec can't be followed.
   init(spec: String, config: String) throws(NotFollowable) {
@@ -74,7 +77,7 @@ struct FollowedModule: Equatable {
     let spec = String(name.dropLast("Followed".count))
     let module =
       "---- MODULE \(spec)Graph ----\n\\* Written by proptastic: spec \(spec)'s graph, dumped "
-      + "only up to \(grouped(Self.mostStates)) states.\nEXTENDS \(name)\n\nFollowedTLC == "
+      + "only up to \(Self.mostStatesSaid) states.\nEXTENDS \(name)\n\nFollowedTLC == "
       + "INSTANCE TLC\n\nFollowedStates == FollowedTLC!TLCGet(\"distinct\") <= "
       + "\(Self.mostStates)\n====\n"
     return FollowedModule(
@@ -92,11 +95,11 @@ struct FollowedModule: Equatable {
     let text = Array(config)
     let word = Array(keyword)
     for at in text.indices where text[at...].starts(with: word) {
-      if at > 0, SpecFiles.inWord(text[at - 1]) { continue }
+      if at > 0, Words.inWord(text[at - 1]) { continue }
       let after = at + word.count
       let start = text[after...].firstIndex { character in !character.isWhitespace } ?? text.count
       let end =
-        text[start...].firstIndex { character in !SpecFiles.inWord(character) }
+        text[start...].firstIndex { character in !Words.inWord(character) }
         ?? text.count
       guard start > after, end > start else { continue }
       return String(text[..<start]) + name + String(text[end...])
@@ -144,7 +147,7 @@ struct FollowedModule: Equatable {
   private static func configured(_ config: String, _ keyword: String) throws(NotFollowable)
     -> String
   {
-    let words = SpecFiles.words(Substring(Tokens.uncommented(config)))
+    let words = Words.words(Substring(Tokens.uncommented(config)))
     var named: String?
     for (one, next) in zip(words, words.dropFirst()) {
       guard one != "SPECIFICATION" else {
