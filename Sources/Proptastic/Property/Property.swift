@@ -148,7 +148,7 @@ public struct Property<each Value> {
     let reporting: Reporting
     let origin: Origin?
     let launch: Launch
-    let following: Following?
+    let following: (any Floor)?
   }
 
   /// `check(reporting:…)` as `asking` says, on the thread it's on: one of proptastic's own.
