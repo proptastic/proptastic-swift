@@ -10,6 +10,8 @@ struct Call: Equatable, Sendable {
 
 /// How a schedule ended before every thread was done.
 enum Ended: Equatable, Sendable {
+  /// No thread could go on, and some weren't done: what each waits for.
+  case deadlock(String)
   /// A thread didn't come back to a point: what the failure says of it.
   case stuck(String)
   /// proptastic's own: the steps ran differently on the same schedule.
@@ -22,13 +24,25 @@ enum Ended: Equatable, Sendable {
   case firstBroke(number: Int, invariant: Int)
 }
 
-/// One schedule's state: which thread runs, which are done, what they did, and how it ended. Only
-/// the thread holding the schedule's lock reads or changes it, and a point is a pick of which
-/// thread goes on, so the same picks are the same run, every time (decision 39).
+/// One schedule's state: which thread runs, which are done or waiting for a lock, what they did,
+/// and how it ended. Only the thread holding the schedule's lock reads or changes it, and a point
+/// is a pick of which thread goes on, so the same picks are the same run, every time (decision
+/// 39).
+///
+/// Swift can't unwind a thread, so one in the middle of a step when the schedule ends another way
+/// can't be stopped there. Each such thread finishes its step instead, one at a time, its turn
+/// coming round at each point, every lock it asks for given at once, as it's no longer judged;
+/// then the schedule's threads go back for the next. Only once a thread is stuck, running where
+/// proptastic can't take turns with it, are the others left waiting, with it, for good.
 struct Control: Sendable {
-  /// The thread whose turn it is.
+  /// The thread whose turn it is: once the schedule is over, to finish its step.
   var running: Int?
   var done: [Bool]
+  /// The lock each thread waits for, if any.
+  var waits: [(serial: UInt64, name: String)?]
+  /// Which threads are in the middle of a step.
+  var inStep: [Bool]
+  var locks = Locks()
   var events: [Move] = []
   var calls: [Call] = []
   /// When each step started and returned, in the order things happened.
@@ -39,31 +53,49 @@ struct Control: Sendable {
   /// step.
   var pausedAt = ""
   var over = false
+  /// Whether the threads still in a step are left waiting for good, as one is stuck.
+  var left = false
   var ended: Ended?
   var explorer: Explorer
 
   /// A schedule of `threads` threads, none begun, picked by `explorer`.
   init(threads: Int, explorer: Explorer) {
     done = Array(repeating: false, count: threads)
+    waits = Array(repeating: nil, count: threads)
+    inStep = done
     self.explorer = explorer
   }
 
   /// Picks the thread to go on, `from` the running one when it could go on too: a preemption if
-  /// it's another. With no thread to go on, the schedule is over.
+  /// it's another. With no thread to go on, the schedule is over: a deadlock if some aren't done.
   mutating func decide(from: Int?) {
     moves += 1
     let options = self.options(from)
-    guard !options.isEmpty else { return end(nil) }
+    guard !options.isEmpty else { return end(done.allSatisfy { $0 } ? nil : .deadlock(deadlock)) }
     guard let pick = explorer.pick(options.count, preempts: from != nil) else {
       return end(.error(differently))
     }
     run(options[pick], from: from)
   }
 
-  /// The threads that could go on: `from` first, when it's running and could.
+  /// The threads that could go on, neither done nor waiting for a lock: `from` first, when it's
+  /// running and could.
   func options(_ from: Int?) -> [Int] {
-    let others = done.indices.filter { thread in thread != from && !done[thread] }
+    let others = done.indices.filter { thread in
+      thread != from && !done[thread] && waits[thread] == nil
+    }
     return (from.map { [$0] } ?? []) + others
+  }
+
+  /// `deadlock: thread 1 holds "London", waits for "NewYork"; thread 2 holds "NewYork", waits for
+  /// "London"`.
+  var deadlock: String {
+    let waiting = waits.indices.compactMap { thread in
+      waits[thread].map { lock in
+        "thread \(thread + 1) holds \(locks.held(by: thread)), waits for \(lock.name)"
+      }
+    }
+    return "deadlock: " + waiting.joined(separator: "; ")
   }
 
   /// `next` goes on, saying where `from`, the thread that was running, paused, if it could have
@@ -83,17 +115,40 @@ struct Control: Sendable {
     return clock
   }
 
-  /// The thread left stuck, when the schedule ended with one.
-  var stuck: Int? {
-    guard case .stuck? = ended else { return nil }
-    return running
+  /// The threads left for good: the stuck one, and those in a step, waiting for good with it.
+  var leftBehind: Set<Int> {
+    guard left else { return [] }
+    let waiting = inStep.indices.filter { thread in inStep[thread] }
+    return Set(waiting + (running.map { [$0] } ?? []))
   }
 
-  /// The schedule is over, `why` if not every thread finished; said once.
+  /// Whether the schedule is over and its threads are out of their steps, or left.
+  var finished: Bool {
+    over && (left || !inStep.contains(true))
+  }
+
+  /// The schedule is over, `why` if not every thread finished; said once. The threads in a step
+  /// finish it one at a time, the first after the running one first, unless one is stuck.
   mutating func end(_ why: Ended?) {
     guard !over else { return }
     ended = why
     over = true
+    if case .stuck? = why {
+      left = true
+    } else {
+      handOn(after: running)
+    }
+  }
+
+  /// Once the schedule is over, the turn goes to the next thread still in a step after `thread`,
+  /// round to `thread` itself: none when no thread is.
+  mutating func handOn(after thread: Int?) {
+    moves += 1
+    let count = inStep.count
+    let start = (thread ?? count - 1) + 1
+    running = (start..<(start + count)).lazy.map { place in place % count }.first { next in
+      inStep[next]
+    }
   }
 }
 
@@ -124,8 +179,9 @@ struct Quiet: Equatable {
 func stuck(_ thread: Int, after wait: Duration) -> String {
   """
   thread \(thread + 1) didn't come back to proptastic in \(shownWait(wait)): it's waiting on \
-  something proptastic doesn't schedule (a lock, a semaphore, a sleep, another thread), or it \
-  never ends. It's left running, holding the state, as Swift can't stop a thread
+  something proptastic doesn't schedule (a lock not from ProptasticSync, a semaphore, a sleep, \
+  another thread), or it never ends. Take its locks from ProptasticSync. It's left running, \
+  holding the state, as Swift can't stop a thread
   """
 }
 

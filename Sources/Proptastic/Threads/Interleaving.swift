@@ -15,6 +15,8 @@ enum Move: Equatable, Sendable {
   case detail(thread: Int, text: String)
   /// How the thread's step ended: `skipped`, `threw TooMuch: 60 is too much`.
   case ended(thread: Int, text: String)
+  /// The thread took a lock, `locks`, or let it go, `unlocks`, named as the schedule names it.
+  case held(thread: Int, verb: String, lock: String)
 }
 
 /// What steps run on threads did, in the order they did it, as a failure shows it (decisions 39,
@@ -61,14 +63,15 @@ struct Interleaving: Equatable, Sendable {
     return lines.joined(separator: "\n")
   }
 
-  /// Each event as its column shows it, after its thread.
+  /// Each event as its column shows it, after its thread, the locks in as few lines as say them.
   private var cells: [(Int, String)] {
-    events.map { event in
+    compacted(events).map { event in
       switch event {
       case .started(let thread, let number):
         (thread, "\(number). \(threads[thread][number - 1].shown.flat)")
       case .detail(let thread, let text): (thread, detailed + text)
       case .ended(let thread, let text): (thread, answered + "→ " + text)
+      case .held(let thread, let verb, let lock): (thread, detailed + verb + " " + lock)
       }
     }
   }

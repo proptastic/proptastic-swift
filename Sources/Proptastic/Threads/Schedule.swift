@@ -1,4 +1,5 @@
 import Foundation
+@_spi(Points) import ProptasticSync
 
 /// How long a thread of steps may go without reaching a point before it's stuck: 10 seconds
 /// (decision 39), or shorter in proptastic's own tests of a stuck one.
@@ -48,25 +49,45 @@ final class Shared: @unchecked Sendable {
     }
   }
 
-  /// Waits for the schedule to end, in tenths of `wait`: ten in a row with no thread reaching a
-  /// point is a thread stuck, which ends it, waking the threads that wait for their turn.
+  /// Waits, in the middle of `me`'s step, until it's its turn: whether the schedule is still on.
+  /// Once it's over, the turn comes round to finish the step, unless the threads are left, when it
+  /// waits for good, as Swift can't unwind a thread.
+  func within(_ me: Int) -> Bool {
+    held {
+      while control.running != me || control.left { turn.wait() }
+      return !control.over
+    }
+  }
+
+  /// Waits for the schedule to end and its threads to finish their steps, in tenths of `wait`: ten
+  /// in a row with no thread reaching a point is a thread stuck, which ends it, or, once it's
+  /// over, leaves the threads still in a step, waking the threads that wait for their turn.
   func awaited(_ wait: Duration) {
     held {
       var quiet = Quiet(since: control.moves)
-      while !control.over {
+      while !control.finished {
         let woken = turn.wait(until: Date().addingTimeInterval(seconds(wait) / 10))
-        if quiet.forTheWholeWait(control.moves, timedOut: !woken), let running = control.running {
-          control.end(.stuck(stuck(running, after: wait)))
-        }
+        if quiet.forTheWholeWait(control.moves, timedOut: !woken) { control.leave(after: wait) }
       }
     }
   }
 }
 
-/// A thread taking one schedule's steps: the schedule, and which thread it is, from 0.
-struct Worker: Sendable {
+extension Control {
+  /// No thread came back to a point in `wait`: the running one is stuck, which ends the schedule
+  /// unless it was over, and the threads still in a step are left.
+  mutating func leave(after wait: Duration) {
+    if let running { end(.stuck(stuck(running, after: wait))) }
+    left = true
+  }
+}
+
+/// A thread taking one schedule's steps: the schedule, which thread it is, from 0, and the thread
+/// of proptastic's own it runs on. It's the points `ProptasticSync`'s types call on that thread.
+struct Worker: Points {
   let shared: Shared
   let thread: Int
+  let hand: Hand
 
   /// Its steps, in order, a point before each but the first, once it's its turn; then it's done.
   /// It stops at a point once the schedule is over.
@@ -86,10 +107,16 @@ struct Worker: Sendable {
   private func take(_ number: Int, _ job: Job) -> Bool {
     let start = shared.locked { control in
       control.events.append(.started(thread: thread, number: number))
+      control.inStep[thread] = true
       return control.tick()
     }
     let took = job.take()
     return shared.locked { control in
+      control.inStep[thread] = false
+      guard !control.over else {
+        control.handOn(after: thread)
+        return false
+      }
       if case .failed(let fault) = took {
         control.end(.failed(thread: thread, number: number, fault: fault))
         return false
@@ -105,6 +132,38 @@ struct Worker: Sendable {
   /// this one goes on, as none does once the schedule is over.
   func point() -> Bool {
     shared.decide(me: thread, from: thread)
+  }
+
+  var here: Bool { Thread.current === hand.thread }
+
+  func point(_ at: String) {
+    shared.locked { control in
+      guard !control.over else { return control.handOn(after: thread) }
+      control.pausedAt = at
+      control.decide(from: thread)
+    }
+    _ = shared.within(thread)
+  }
+
+  func lock(_ lock: LockName) -> Taken {
+    point(shared.locked { control in control.taking(lock) })
+    return taken(lock)
+  }
+
+  /// `lock`, once it's free, waiting while it isn't: `held`, or `over` once the schedule is.
+  private func taken(_ lock: LockName) -> Taken {
+    if let taken = shared.locked({ control in control.take(lock, by: thread) }) { return taken }
+    _ = shared.within(thread)
+    return taken(lock)
+  }
+
+  func tryLock(_ lock: LockName) -> Taken {
+    point(shared.locked { control in control.trying(lock) })
+    return shared.locked { control in control.tryTake(lock, by: thread) }
+  }
+
+  func unlock(_ lock: LockName) {
+    shared.locked { control in control.letGo(lock, by: thread) }
   }
 }
 

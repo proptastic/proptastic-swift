@@ -14,9 +14,11 @@ final class Hand: TaskExecutor, @unchecked Sendable {
   /// What it's to run, under its lock.
   private let queue = NSCondition()
   private var queued: [UnownedJob] = []
+  /// The thread it is: told apart from another by its identity.
+  private(set) var thread = Thread()
 
   init() {
-    let thread = Thread { [self] in serve() }
+    thread = Thread { [self] in serve() }
     thread.name = "proptastic"
     thread.start()
   }
@@ -66,10 +68,11 @@ final class Hands: Sendable {
     return kept + (kept.count..<count).map { _ in Hand() }
   }
 
-  /// The threads of a schedule that's over, kept for the next, but the one at `stuck`: a thread
-  /// that doesn't come back can't be stopped, so it's left running, and given nothing more.
-  func kept(_ hands: [Hand], stuck: Int?) {
-    let back = hands.indices.filter { index in index != stuck }.map { index in hands[index] }
+  /// The threads of a schedule that's over, kept for the next, but those `left`: a thread that
+  /// doesn't come back can't be stopped, so it's left running, and given nothing more, as are
+  /// those left waiting with it.
+  func kept(_ hands: [Hand], left: Set<Int>) {
+    let back = hands.indices.filter { index in !left.contains(index) }.map { index in hands[index] }
     idle.withLock { idle in idle += back }
   }
 }

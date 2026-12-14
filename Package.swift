@@ -19,6 +19,10 @@ let package = Package(
   platforms: [.macOS(.v15), .iOS(.v18)],
   products: [
     .library(name: "Proptastic", targets: ["Proptastic"]),
+    // The synchronisation the code under test imports in place of `Synchronization` under
+    // `#if PROPTASTIC`, so steps on threads switch inside it (E22): a product of its own, with no
+    // test framework in it, as code that isn't a test's depends on it.
+    .library(name: "ProptasticSync", targets: ["ProptasticSync"]),
     // The macros, `@Arbitrary` and `@StepBuilder`, in a product of their own: only a package that uses one builds
     // swift-syntax, so `Proptastic` itself builds without it (the Swift edition plan's Q9).
     .library(name: "ProptasticMacros", targets: ["ProptasticMacros"]),
@@ -39,7 +43,12 @@ let package = Package(
   targets: [
     .target(
       name: "Proptastic",
-      dependencies: ["ProptasticProbes", "ProptasticLoad"],
+      dependencies: ["ProptasticProbes", "ProptasticLoad", "ProptasticSync"],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // `Mutex` and the rest, which a schedule sees taken: what the code under test imports.
+    .target(
+      name: "ProptasticSync",
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // Identifiers with a check, drawn on the core's source.
@@ -103,7 +112,7 @@ let package = Package(
       name: "ProptasticTests",
       dependencies: [
         "Proptastic", "ProptasticIdentifiers", "ProptasticSerials", "ProptasticPaths",
-        "ProptasticInternet",
+        "ProptasticInternet", "ProptasticSync",
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
@@ -111,7 +120,7 @@ let package = Package(
     // (S10). Each starts few, each cheap, as mutastic runs a test against every mutant it reaches.
     .testTarget(
       name: "IntegrationTests",
-      dependencies: ["Proptastic"],
+      dependencies: ["Proptastic", "ProptasticSync"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // The probes in a build with sanitizer coverage, as `just probes` builds it: its tests are
