@@ -20,11 +20,18 @@ struct Ended {
   let signalled: Bool
 }
 
-/// The test binary, run for the running test alone, with `environment` on top of this process's.
-func runAgain(_ environment: [String: String]) throws -> Ended {
+/// The test binary, run for the running test alone, with `environment` on top of this process's:
+/// waited for on a thread of proptastic's own, as a wait for a process mustn't block a thread of
+/// Swift's cooperative pool.
+func runAgain(_ environment: [String: String]) async throws -> Ended {
+  let id = String(describing: try #require(Test.current).id)
+  return try await onAHand { Result { try ran(environment, id: id) } }.get()
+}
+
+/// The test binary, run for the test `id` alone, with `environment` on top of this process's.
+private func ran(_ environment: [String: String], id: String) throws -> Ended {
   let process = Process()
   process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
-  let id = String(describing: try #require(Test.current).id)
   process.arguments = childArguments(Array(CommandLine.arguments.dropFirst()), id: id)
   process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, given in
     given
@@ -97,7 +104,7 @@ func sentToTheProcess() -> Never {
     let files = [
       "PROPTASTIC_DIR": scratch().path, "PROPTASTIC_CORPUS": "off", "SWIFT_BACKTRACE": "enable=no",
     ]
-    let crash = try runAgain(files.merging([part: "crash"]) { _, given in given })
+    let crash = try await runAgain(files.merging([part: "crash"]) { _, given in given })
     #expect(crash.status == 70 && !crash.signalled)
     let named = """
       proptastic: aTrapIsNamedThenShrunkInChildProcessesOnTheNextRun() crashed (seed 0x5eed); \
@@ -107,7 +114,7 @@ func sentToTheProcess() -> Never {
       """
     let fatal = try #require(crash.said.range(of: "Fatal error: Index out of range"))
     #expect(crash.said[fatal.upperBound...].contains(named))
-    let next = try runAgain(files.merging([part: "next"]) { _, given in given })
+    let next = try await runAgain(files.merging([part: "next"]) { _, given in given })
     // Reported as any failure, and the run ends there: the test fails, the process doesn't crash.
     #expect(next.status == 1 && !next.signalled)
     #expect(next.said.contains("Fatal error: Index out of range"))
@@ -123,7 +130,7 @@ func sentToTheProcess() -> Never {
       endingWith70Or71()
       return await forAll(0...1).tries(1).check { _ in sentToTheProcess() }
     }
-    let raised = try runAgain([
+    let raised = try await runAgain([
       part: "raised", "PROPTASTIC_DIR": scratch().path, "PROPTASTIC_CORPUS": "off",
     ])
     #expect(raised.status == 71 && !raised.signalled)

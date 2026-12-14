@@ -51,26 +51,24 @@ struct StepSources {
     return made.map { lines in lines.joined(separator: "\n") }
   }
 
-  /// `deposit(to: D1, amount: D2)`: the step, each argument drawn from its domain, calling the
-  /// protocol's method on the state.
+  /// `deposit(to: D1, amount: D2)`: the step, each argument drawn from its domain, or from the
+  /// handles `@Handle` lists it among, calling the protocol's method on the state.
   func typedStep(_ step: StepMethod) -> [String] {
-    let arguments = step.arguments
-    let domains = arguments.indices.map { place in unused("D\(place + 1)", in: steps.words) }
-    let generics = domains.map { domain in "\(domain): Proptastic.IntoDomain" }
-    let wheres = zip(domains, arguments).map { domain, argument in
+    let drawn = step.arguments.filter { argument in argument.handle == nil }
+    let domains = drawn.indices.map { place in unused("D\(place + 1)", in: steps.words) }
+    let generics = domains.map { domain in "\(domain): Proptastic.Argument" }
+    let wheres = zip(domains, drawn).map { domain, argument in
       "\(domain).Value == \(argument.type)"
     }
-    let declared = zip(domains, arguments).map { domain, argument in declaration(argument, domain) }
-    let binding = unused("state", in: arguments.map(\.name))
+    let declared = zip(domains, drawn).map { domain, argument in declaration(argument, domain) }
+    let binding = unused("state", in: step.arguments.map(\.name))
     let taken =
       ["\(binding): inout \(state)"]
-      + arguments.map { argument in
-        "\(argument.name): \(argument.type)"
-      }
+      + step.arguments.map { argument in "\(argument.name): \(argument.type)" }
     let pin = "\(steps.name)Step.\(compound(step))"
-    let built = ["\"\(step.name)\"", "pinnedAs: \"\(pin)\""] + arguments.map(\.name)
+    let built = ["\"\(step.name)\"", "pinnedAs: \"\(pin)\""] + step.arguments.map(handed)
     return [
-      "/// The step `\(steps.name).\(compound(step))`, each argument drawn from its domain.",
+      "/// The step `\(steps.name).\(compound(step))`, each argument drawn from its domain or its handles.",
       "\(steps.access)func \(step.name)\(angled(generics))(\(declared.joined(separator: ", ")))"
         + " -> Self\(wheres.isEmpty ? "" : " where " + wheres.joined(separator: ", ")) {",
       "  Self(steps: self.steps.built(\(built.joined(separator: ", "))) {",
@@ -92,14 +90,31 @@ struct StepSources {
 
   /// `BankingStep`'s members: a function for each step that pins it.
   var pinsMembers: [String] {
-    steps.steps.map { step in
-      let declared = step.arguments.map { argument in declaration(argument, argument.type) }
-      let given = ["\"\(step.name)\""] + step.arguments.map(\.name)
-      return [
-        "/// The step `\(steps.name).\(compound(step))`, pinned.",
-        "\(steps.access)static func \(step.name)(\(declared.joined(separator: ", ")))"
-          + " -> Proptastic.Step {",
-        "  Proptastic.step(\(given.joined(separator: ", ")))",
+    steps.steps.map(pinFunction) + references
+  }
+
+  /// The function that pins `step`, a handle drawn as its reference, `BankingStep.account(1)`.
+  func pinFunction(_ step: StepMethod) -> String {
+    let declared = step.arguments.map { argument in
+      declaration(argument, argument.handle == nil ? argument.type : "Proptastic.KeptHandle")
+    }
+    let given = ["\"\(step.name)\""] + step.arguments.map(\.name)
+    return [
+      "/// The step `\(steps.name).\(compound(step))`, pinned.",
+      "\(steps.access)static func \(step.name)(\(declared.joined(separator: ", ")))"
+        + " -> Proptastic.Step {",
+      "  Proptastic.step(\(given.joined(separator: ", ")))",
+      "}",
+    ].joined(separator: "\n")
+  }
+
+  /// A reference for each name of handles, `account(1)`, in the order of their names.
+  var references: [String] {
+    Set(steps.steps.flatMap(\.handles).map(\.name)).sorted().map { name in
+      [
+        "/// The `number`th of the handles \"\(name)\" the run kept, from 1, as a pin names it.",
+        "\(steps.access)static func \(name)(_ number: Int) -> Proptastic.KeptHandle {",
+        "  Proptastic.handle(\"\(name)\", number)",
         "}",
       ].joined(separator: "\n")
     }
@@ -127,7 +142,16 @@ func call(_ step: StepMethod, on binding: String) -> String {
     argument.label.map { label in "\(label): \(argument.name)" } ?? argument.name
   }
   let called = "\(binding).\(step.name)(\(given.joined(separator: ", ")))"
-  return (step.returning ? "_ = " : "") + (step.throwing ? "try " : "") + called
+  let tried = (step.throwing ? "try " : "")
+  guard step.returned != nil else { return tried + called }
+  guard let kept = step.keeps else { return "_ = " + tried + called }
+  return tried + "Proptastic.handles(\"\(kept.name)\", of: \(kept.type).self).keep(\(called))"
+}
+
+/// How the typed method gives `argument` to the step: its domain, or the handles it's drawn from.
+func handed(_ argument: StepArgument) -> String {
+  guard let handle = argument.handle else { return argument.name }
+  return "Proptastic.handles(\"\(handle.name)\", of: \(argument.type).self)"
 }
 
 /// `<D1: Proptastic.IntoDomain, …>`, or nothing for no generics.

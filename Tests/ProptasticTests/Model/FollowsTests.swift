@@ -31,7 +31,12 @@ private var years: Property<UInt64> { forAll(Digits()) }
   @Test func aPassSaysWhatItFollowedHowOftenEachOutcomeCameUpAndHowSure() async throws {
     let (said, told) = await followed(years.seed(0x5eed).tries(20)) { year in year % 4 == 0 }
     #expect(said.isEmpty)
-    let claim = try #require(told.only)
+    // The model's claim, then the pass's own line, as any pass over few values has (decision 47).
+    #expect(told.count == 2)
+    let claim = try #require(told.first)
+    #expect(
+      told.last == "aPassSaysWhatItFollowedHowOftenEachOutcomeCameUpAndHowSure() passed 20 tries · "
+        + "this draws 10 values: .exhaustively() checks them all")
     let first = claim.split(separator: "\n")[0]
     #expect(
       first.hasPrefix(
