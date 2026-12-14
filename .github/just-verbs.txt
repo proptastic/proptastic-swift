@@ -9,6 +9,7 @@ fmt
 justfile-check
 lint
 merge
+models
 pin-contract
 probes
 rerun

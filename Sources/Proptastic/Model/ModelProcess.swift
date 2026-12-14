@@ -1,4 +1,5 @@
 import Foundation
+import ProptasticModels
 
 #if canImport(Glibc)
   import Glibc
@@ -130,16 +131,14 @@ extension Model {
       }
       return file
     }
-    let places = (environment["PATH"] ?? "").split(separator: ":").map { place in
-      URL(fileURLWithPath: String(place)).appendingPathComponent(executable)
+    guard let file = Executables.onPath(executable, environment) else {
+      throw ModelFailure(description: "no \(executable) on the PATH")
     }
-    guard let file = places.first(where: { FileManager.default.isExecutableFile(atPath: $0.path) })
-    else { throw ModelFailure(description: "no \(executable) on the PATH") }
     return file
   }
 
   /// `path` taken from the folder `root` when it's relative; as it is when it starts with `/`.
   static func path(_ path: String, from root: URL) -> URL {
-    path.hasPrefix("/") ? URL(fileURLWithPath: path) : root.appendingPathComponent(path)
+    PackageRoot.path(path, from: root)
   }
 }

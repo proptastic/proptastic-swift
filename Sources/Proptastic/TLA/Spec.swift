@@ -1,4 +1,5 @@
 import Foundation
+import ProptasticModels
 
 /// A TLA+ spec a stateful test follows, made by `spec(…)` (decision 34): every state TLC reached
 /// and every step between them, read from its `-dump dot,actionlabels` graph, what the steps' state
