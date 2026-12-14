@@ -131,10 +131,22 @@ public struct Property<each Value> {
   /// `check`, its reports going through `reporting`, its files kept by its package's `origin`;
   /// none without one, as proptastic's own tests leave none unless they ask. It reads its settings
   /// from `launch`, which in proptastic's own tests sets none unless they ask. A pass is held to
-  /// the model it's `following`, if any.
+  /// the model it's `following`, if any. It runs on a thread of proptastic's own, never one of
+  /// Swift's cooperative pool, as a try may block the thread it's on.
   func check(
     reporting: Reporting, keeping origin: Origin? = nil, launch: Launch = [:],
     following: Following? = nil, _ body: @escaping (repeat each Value) throws -> Void
+  ) async {
+    await onAHand {
+      await checked(
+        reporting: reporting, keeping: origin, launch: launch, following: following, body)
+    }
+  }
+
+  /// `check(reporting:…)`, on the thread it's on: one of proptastic's own.
+  private func checked(
+    reporting: Reporting, keeping origin: Origin?, launch: Launch,
+    following: Following?, _ body: @escaping (repeat each Value) throws -> Void
   ) async {
     if let refusal {
       reporting.say(refusal)
