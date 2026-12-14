@@ -62,10 +62,18 @@ struct Run {
   }
 
   /// Runs one try, `trying` where it's said, in a scope that keeps every issue the try records
-  /// from the test (S7), and says how it went. Under XCTest, where there's no such scope, a
-  /// `PropertyTestCase` keeps them (S9). A try said is written to the running file first, so
+  /// from the test (S7), and says how it went; what it said to `target` goes to `scores`, where
+  /// the run counts it. Under XCTest, where there's no such scope, a `PropertyTestCase` keeps
+  /// them (S9). A try said is written to the running file first, so
   /// should it trap, the next run replays it.
-  func attempt(_ trying: Trying? = nil, _ body: @escaping () throws -> Void) async -> Outcome {
+  func attempt(
+    _ trying: Trying? = nil, _ body: @escaping () throws -> Void, scoring scores: Scores? = nil
+  ) async -> Outcome {
+    await Scores.$current.withValue(scores) { await attempted(trying, body) }
+  }
+
+  /// One try, as `attempt` runs it, inside its scores' scope.
+  private func attempted(_ trying: Trying?, _ body: @escaping () throws -> Void) async -> Outcome {
     let tried = Tried(body)
     let watch = self.watch
     guard let test = tested.test else {

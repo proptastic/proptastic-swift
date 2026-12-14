@@ -5,6 +5,9 @@ enum JSON: Sendable {
   case null
   case bool(Bool)
   case number(Int)
+  /// A number that may have a fraction, written as Rust's `serde_json` writes an `f64`: `5.0`,
+  /// `0.1`, `1e21`; null where it isn't finite, as JSON has no infinity.
+  case decimal(Double)
   case string(String)
   case array([JSON])
   /// Its fields in the order they're written.
@@ -16,6 +19,8 @@ enum JSON: Sendable {
     case .null: "null"
     case .bool(let value): String(value)
     case .number(let value): String(value)
+    case .decimal(let value):
+      value.isFinite ? decimalText(value) : "null"
     case .string(let value): Self.quoted(value)
     case .array(let values): "[" + values.map(\.text).joined(separator: ",") + "]"
     case .object(let fields):
@@ -58,4 +63,11 @@ enum JSON: Sendable {
       return "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
     }.joined()
   }
+}
+
+/// A finite `value` as `serde_json` writes it: Swift's shortest digits, with its exponent's sign
+/// and leading zero dropped, `1e16` and `1e-5` for Swift's `1e+16` and `1e-05`.
+private func decimalText(_ value: Double) -> String {
+  value.description.replacingOccurrences(of: "e+", with: "e")
+    .replacingOccurrences(of: "e-0", with: "e-")
 }
