@@ -27,8 +27,9 @@ public protocol Points: Sendable {
   /// thread holds it, or `over` once the schedule is.
   func tryLock(_ lock: LockName) -> Taken
 
-  /// Lets `lock` go, so a thread waiting for it can go on.
-  func unlock(_ lock: LockName)
+  /// Lets `lock` go, so a thread waiting for it can go on: whether this thread held it on the
+  /// schedule, and so took the caller's own lock too.
+  func unlock(_ lock: LockName) -> Bool
 }
 
 /// Where the code under test finds the points of the schedule its thread takes steps on.

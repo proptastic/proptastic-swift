@@ -46,7 +46,9 @@ let package = Package(
       dependencies: ["ProptasticProbes", "ProptasticLoad", "ProptasticSync"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
-    // `Mutex` and the rest, which a schedule sees taken: what the code under test imports.
+    // `Mutex`, `Atomic` and an `OSAllocatedUnfairLock`-shaped lock, which a schedule sees taken:
+    // what the code under test imports. In the instrumented build too, as the core needs it; its
+    // counters never count as the code under test's, told by its module (`Mangled.proptastics`).
     .target(
       name: "ProptasticSync",
       swiftSettings: [.treatAllWarnings(as: .error)]

@@ -64,9 +64,14 @@ struct Locks: Sendable {
     holders[serial] = thread
   }
 
+  /// Whether `thread` holds the lock `serial`.
+  func holds(_ serial: UInt64, _ thread: Int) -> Bool {
+    holders[serial] == thread
+  }
+
   /// `thread` lets go of the lock `serial`: whether it held it.
   mutating func letGo(_ serial: UInt64, by thread: Int) -> Bool {
-    guard holders[serial] == thread else { return false }
+    guard holds(serial, thread) else { return false }
     holders[serial] = nil
     return true
   }
@@ -107,14 +112,16 @@ extension Control {
     return .held
   }
 
-  /// `thread` lets go of `lock`, and each thread waiting for it can go on to try again. Once the
-  /// schedule is over, nothing.
-  mutating func letGo(_ lock: LockName, by thread: Int) {
-    guard !over, locks.letGo(lock.serial, by: thread) else { return }
+  /// `thread` lets go of `lock`, and each thread waiting for it can go on to try again: whether
+  /// it held it. Once the schedule is over, nothing changes, and it held it if it did then.
+  mutating func letGo(_ lock: LockName, by thread: Int) -> Bool {
+    guard !over else { return locks.holds(lock.serial, thread) }
+    guard locks.letGo(lock.serial, by: thread) else { return false }
     for waiting in waits.indices where waits[waiting]?.serial == lock.serial {
       waits[waiting] = nil
     }
     events.append(.held(thread: thread, verb: "unlocks", lock: locks.named(lock)))
+    return true
   }
 
   /// What a thread taking `lock` does next, which a preemption at its point names: `takes

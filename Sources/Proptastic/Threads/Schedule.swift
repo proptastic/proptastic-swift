@@ -162,7 +162,7 @@ struct Worker: Points {
     return shared.locked { control in control.tryTake(lock, by: thread) }
   }
 
-  func unlock(_ lock: LockName) {
+  func unlock(_ lock: LockName) -> Bool {
     shared.locked { control in control.letGo(lock, by: thread) }
   }
 }
