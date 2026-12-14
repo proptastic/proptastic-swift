@@ -14,6 +14,8 @@ public enum Setting: String, CaseIterable, Sendable {
   case agent = "AGENT"
   case mutant = "MUTANT"
   case models = "MODELS"
+  case budget = "BUDGET"
+  case fuzzKeep = "FUZZ_KEEP"
 
   /// The variable that sets it: `PROPTASTIC_SEED`.
   public var variable: String { "PROPTASTIC_" + rawValue }
@@ -54,6 +56,12 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_MODELS`: where a model named without a path is, when it's set; else `models` in
   /// the package's root (decision 36).
   var models: String?
+  /// `PROPTASTIC_BUDGET`: the most time a property may spend trying, when it's set. A
+  /// coverage-guided search runs for it; the random tries don't read it yet.
+  var budget: Duration?
+  /// `PROPTASTIC_FUZZ_KEEP`: the most inputs a coverage-guided search keeps for a property in
+  /// `.proptastic/fuzz/`, 1,000 unless said; 0 keeps none (decision 99).
+  var fuzzKeep = 1_000
 
   /// Settings as given: none set, unless named.
   public init(seed: Seed? = nil, tries: Int? = nil, shrink: Bool = true) {
@@ -90,6 +98,46 @@ public struct Settings: Equatable, Sendable {
     agent = given(.agent).map { ["1", "true", "on"].contains($0.lowercased()) } ?? false
     mutant = given(.mutant)
     models = given(.models)
+    (budget, fuzzKeep) = try Self.searching(given(.budget), given(.fuzzKeep))
+  }
+
+  /// `PROPTASTIC_BUDGET`'s duration, nil when it's not said, and `PROPTASTIC_FUZZ_KEEP`'s count,
+  /// 1,000 when it's not said: what a search reads. Anything else is refused.
+  private static func searching(_ budget: String?, _ keep: String?) throws(SettingError) -> (
+    Duration?, Int
+  ) {
+    var duration: Duration?
+    if let budget {
+      guard let read = Self.duration(budget) else {
+        throw SettingError(
+          "proptastic: \(Setting.budget.variable) is \(budget), and takes a duration: 500ms, 2s, "
+            + "1m or 1h: the most time a property may spend trying")
+      }
+      duration = read
+    }
+    var count = 1_000
+    if let keep {
+      guard let read = Choices.number(Substring(keep)).flatMap(Int.init(exactly:)) else {
+        throw SettingError(
+          "proptastic: \(Setting.fuzzKeep.variable) is \(keep), and takes a whole number, 0 "
+            + "keeping none: the most inputs a search keeps for a property")
+      }
+      count = read
+    }
+    return (duration, count)
+  }
+
+  /// `500ms`, `2s`, `1m` or `1h`: ASCII digits and a unit; nil for anything else, or too long to
+  /// count in milliseconds.
+  static func duration(_ said: String) -> Duration? {
+    let units: [(suffix: String, milliseconds: Int64)] = [
+      ("ms", 1), ("s", 1_000), ("m", 60_000), ("h", 3_600_000),
+    ]
+    guard let unit = units.first(where: { said.hasSuffix($0.suffix) }),
+      let number = Choices.number(said.dropLast(unit.suffix.count)).flatMap(Int64.init(exactly:))
+    else { return nil }
+    let (milliseconds, overflow) = number.multipliedReportingOverflow(by: unit.milliseconds)
+    return overflow ? nil : .milliseconds(milliseconds)
   }
 
   /// `PROPTASTIC_COLOR`'s choice, `auto` when it's not said; any other word is refused.

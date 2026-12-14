@@ -11,6 +11,9 @@ struct Place: Equatable {
   /// The corpus's folder: `PROPTASTIC_CORPUS`, else `.proptastic/corpus` in the package's root;
   /// nil when `PROPTASTIC_CORPUS=off`.
   var corpus: URL?
+  /// The fuzz-only area, where a coverage-guided search keeps its inputs: `.proptastic/fuzz` in
+  /// the package's root (decision 56).
+  var fuzz: URL
 
   /// Where the files of a property whose `forAll(…)` is in the source file `filePath` go, under
   /// `settings`. A setting's relative path is taken from the package's root. With no
@@ -23,6 +26,7 @@ struct Place: Equatable {
     let path = { (said: String) in URL(fileURLWithPath: said, relativeTo: root).standardizedFileURL
     }
     dir = settings.dir.map(path) ?? root.appendingPathComponent(".build/proptastic")
+    fuzz = root.appendingPathComponent(FuzzArea.path)
     if settings.corpus?.lowercased() == "off" {
       corpus = nil
     } else {

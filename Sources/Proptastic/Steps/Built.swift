@@ -1,0 +1,85 @@
+/// Steps `@StepBuilder` made, `BankingSteps`: a typed method per step of a protocol, and the
+/// steps they add, which `forAll(…)` runs (decision 38, the `stepBuilder` binding, E12).
+@_documentation(visibility: internal)
+public protocol BuiltSteps {
+  /// The state the steps are taken on.
+  associatedtype State
+
+  /// The steps the typed methods added, with their preconditions and invariants.
+  var steps: Steps<State> { get }
+}
+
+/// Starts a stateful test of steps `@StepBuilder` made: `forAll(BankingSteps.steps { Bank() }
+/// .deposit(to: people(), amount: amounts()))`, then `.check()`, as `forAll(steps)` does.
+public func forAll<Built: BuiltSteps>(
+  _ built: Built, fileID: String = #fileID, filePath: String = #filePath, line: Int = #line
+) -> StatefulProperty<Built.State> {
+  forAll(built.steps, fileID: fileID, filePath: filePath, line: line)
+}
+
+extension Steps {
+  /// The step `name`, its arguments drawn from `arguments`, an `Argument` each, taken by `take`, and
+  /// pinned as a call of `pin`, the compound name of the pin function `@StepBuilder` made for it,
+  /// `BankingStep.deposit(to:amount:)`: what each of a step builder's typed methods adds. Made for
+  /// the macro's expansions, so it may change in any release.
+  @_documentation(visibility: internal)
+  public func built<each A: Argument>(
+    _ name: String, pinnedAs pin: String, _ arguments: repeat each A,
+    take: @escaping (inout S, repeat (each A).Value) throws -> Void
+  ) -> Self {
+    adding(StepName(name, pinnedAs: pin), repeat each arguments, take: take)
+  }
+}
+
+/// A step's name, and how its pin spells it: by its name, `step("deposit", "alice", 1 as Int64)`,
+/// or as the pin function `@StepBuilder` made for it, `BankingStep.deposit(to: "alice", amount: 1
+/// as Int64)`.
+struct StepName {
+  let name: String
+  /// The pin function that pins the step; nil for a step pinned by its name.
+  let pin: PinFunction?
+
+  /// The step `name`, pinned by its name.
+  init(_ name: String) {
+    self.name = name
+    pin = nil
+  }
+
+  /// The step `name`, pinned as a call of the compound name `pin`.
+  init(_ name: String, pinnedAs pin: String) {
+    self.name = name
+    self.pin = PinFunction(pin)
+  }
+
+  /// The step taking `arguments`, as a failure shows it and pins it.
+  func said(_ arguments: [Any]) -> Said {
+    guard let pin else { return Proptastic.said(name, arguments) }
+    let source = Writer().all(arguments).map { sources in
+      Spelled.items(open: pin.function + "(", items: pin.labeled(sources), close: ")")
+    }
+    return Said(shown: shownStep(name, arguments), source: source, byName: false)
+  }
+}
+
+/// A pin function `@StepBuilder` made, read from its compound name,
+/// `BankingStep.deposit(to:amount:)`: the function, and each argument's label, nil for none.
+struct PinFunction: Equatable {
+  let function: String
+  let labels: [String?]
+
+  /// The function the compound name `compound` names, and its labels.
+  init(_ compound: String) {
+    let open = compound.firstIndex(of: "(") ?? compound.endIndex
+    function = String(compound[..<open])
+    let inner = compound[open...].dropFirst().dropLast()
+    let written = inner.split(separator: ":", omittingEmptySubsequences: false).dropLast()
+    labels = written.map { label in label == "_" ? nil : String(label) }
+  }
+
+  /// `arguments`, each after its label: `to: "alice"`, or as it is where there's none.
+  func labeled(_ arguments: [Spelled]) -> [Spelled] {
+    zip(labels, arguments).map { label, argument in
+      label.map { label in .field(prefix: label + ": ", value: argument) } ?? argument
+    }
+  }
+}
