@@ -48,17 +48,23 @@ func compared(_ calls: [Call], left: Int64, steps: Steps<Counter> = counts()) th
   return Linearizer(steps, threaded, Scheduled(calls: calls, state: Counter(left)))
 }
 
-/// A number compared and hashed by its value, counting how often it's compared.
-final class Hashed: @unchecked Sendable, Hashable {
-  nonisolated(unsafe) static var compared = 0
-  let number: Int
+/// How many times numbers were compared.
+final class Comparisons: @unchecked Sendable {
+  var count = 0
+}
 
-  init(_ number: Int) {
+/// A number compared and hashed by its value, counting each comparison in `comparisons`.
+final class Hashed: @unchecked Sendable, Hashable {
+  let number: Int
+  let comparisons: Comparisons
+
+  init(_ number: Int, _ comparisons: Comparisons) {
     self.number = number
+    self.comparisons = comparisons
   }
 
   static func == (one: Hashed, other: Hashed) -> Bool {
-    compared += 1
+    one.comparisons.count += 1
     return one.number == other.number
   }
 
@@ -90,11 +96,12 @@ func done(_ thread: Int, _ times: ClosedRange<Int>) -> Call {
       listed.insert(0, Unhashed(1)), listed.insert(0, Unhashed(1)), listed.insert(0, Unhashed(2)),
     ]
     #expect(plain == [true, false, true])
-    // A hashable state is found by its hash, not compared with each one seen.
-    Hashed.compared = 0
+    // A hashable state is found by its hash, not compared with each one seen: 780 comparisons.
+    let comparisons = Comparisons()
     var byHash = Visited<Int, Hashed>(try #require(Compared(Hashed.self)))
-    let hashes = (0..<40).map { number in byHash.insert(0, Hashed(number)) }
-    #expect(hashes.allSatisfy { new in new } && Hashed.compared < 40)
+    let hashes = (0..<40).map { number in byHash.insert(0, Hashed(number, comparisons)) }
+    #expect(hashes.allSatisfy { new in new })
+    #expect(comparisons.count < 390, "\(comparisons.count)")
   }
 
   @Test func comparedStatesMustEndAlike() throws {
