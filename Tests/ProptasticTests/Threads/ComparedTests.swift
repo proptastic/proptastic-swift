@@ -91,6 +91,7 @@ func done(_ thread: Int, _ times: ClosedRange<Int>) -> Call {
     ]
     #expect(plain == [true, false, true])
     // A hashable state is found by its hash, not compared with each one seen.
+    Hashed.compared = 0
     var byHash = Visited<Int, Hashed>(try #require(Compared(Hashed.self)))
     let hashes = (0..<40).map { number in byHash.insert(0, Hashed(number)) }
     #expect(hashes.allSatisfy { new in new } && Hashed.compared < 40)
