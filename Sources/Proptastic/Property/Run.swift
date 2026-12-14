@@ -155,10 +155,13 @@ struct Reporting {
   let say: (String) -> Void
   /// Where a pass's lines go: the test's standard output.
   var tell: (String) -> Void = { line in print(line) }
+  /// Where a warning goes that leaves the run passing: stderr, or, in proptastic's own tests,
+  /// nowhere unless the test keeps it.
+  var warn: (String) -> Void = { _ in }
 
   /// Each report an issue of the running test, recorded at `origin`, where `forAll(…)` is: a
   /// failure of the XCTest case running, where one is, else a Swift Testing issue; each pass's
-  /// line printed.
+  /// line printed, and each warning written to stderr.
   static func issues(at origin: Origin) -> Reporting {
     let say = { (text: String) in
       if !recordedOnCase(text, at: origin) {
@@ -167,7 +170,9 @@ struct Reporting {
         Issue.record(Comment(rawValue: text), sourceLocation: place)
       }
     }
-    return Reporting(say: say, tell: { line in print(line) })
+    return Reporting(
+      say: say, tell: { line in print(line) },
+      warn: { warning in FileHandle.standardError.write(Data((warning + "\n").utf8)) })
   }
 }
 

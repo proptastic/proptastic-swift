@@ -37,6 +37,11 @@ public final class Source {
   var noting = false
   /// What `.writtenAs(…)` said of each value drawn, while noting.
   var notes: [Note] = []
+  /// The hints a value's leaves took, replayed for a law's later draws, then a near draw's hint
+  /// (decision 171): each for the first leaf drawn that has a neighbour of what it drew.
+  private var hints: [UInt64] = []
+  /// How many of `hints` leaves have taken.
+  private var hinted = 0
   /// For each choice an integer was drawn in alone, the range it was drawn from: how a search
   /// puts a number the code compared with into the choice that draws it (decision 71).
   var encodings: [Int: Whole] = [:]
@@ -58,6 +63,26 @@ public final class Source {
     Source(origin: .replay(choices, next: 0))
   }
 
+  /// Choices read back from `choices`, as `replay` reads them, with `hints` for the leaves that
+  /// have a neighbour of what they drew, in order.
+  static func replay(_ choices: [Choice], hints: [UInt64]) -> Source {
+    let source = replay(choices)
+    source.hints = hints
+    return source
+  }
+
+  /// The next hint, for a leaf that has a neighbour of what it drew, if one is left: which
+  /// neighbour it draws.
+  var hint: UInt64? { hinted < hints.count ? hints[hinted] : nil }
+
+  /// Says a leaf took the hint, drawing the neighbour it says.
+  func tookHint() {
+    hinted += 1
+  }
+
+  /// Whether leaves took every hint, the last too.
+  var tookEveryHint: Bool { hinted == hints.count }
+
   /// Choices read back from `choices`, as `replay` reads them, keeping each draw's span: what the
   /// shrinker's candidates are drawn from, so it can work on whole elements.
   static func spanned(_ choices: [Choice]) -> Source {
@@ -72,6 +97,11 @@ public final class Source {
 
   /// How many choices have been drawn: where the next draw's first choice goes.
   package var mark: Int { drawn.count }
+
+  /// The choices drawn from `mark` on.
+  func drawn(since mark: Int) -> [Choice] {
+    Array(drawn[mark...])
+  }
 
   /// Opens a span labelled `label` at `from`, the next choice unless said, inside the span open
   /// now: what `close` ends. A source that keeps no spans gives none, which closes as nothing.

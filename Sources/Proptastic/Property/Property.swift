@@ -57,6 +57,8 @@ public struct Property<each Value> {
   var shape = ""
   /// Whether every value runs in place of random tries: `.exhaustively()`.
   var exhaustive = false
+  /// The three-value examples, `.example(a, b, c)`, which only the laws take (decision 172).
+  var trios: [Trio<(repeat each Value)>] = []
   /// Whether its draw is a stateful test's steps, which name their own failure.
   var stateful = false
   /// The outcomes of the model it follows that `.unreachable(…)` says can't come up.
@@ -121,6 +123,12 @@ public struct Property<each Value> {
   ) async {
     if let refusal {
       reporting.say(refusal)
+      return
+    }
+    guard trios.isEmpty else {
+      reporting.say(
+        "an example of three values, .example(a, b, c), is for checkEquals() and checkOrdering(…): "
+          + ".check(…) draws one, pinned as .example(a)")
       return
     }
     let asked = Run.Asked(tries: tries, seed: seed)
