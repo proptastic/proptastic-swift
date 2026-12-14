@@ -4,7 +4,7 @@
 /// sorted by key. The code's values are written through `Codable`, as a model's JSON writes them,
 /// without a sum type's tag; they're compared by the spec's own value, so a TLA+ set is the same as
 /// an array holding its members, each once, in any order.
-indirect enum TLA: Equatable, Sendable {
+indirect enum TLA: Hashable, Sendable {
   /// A whole number, its digits.
   case number(String)
   /// A string, or a model value, by its text.
@@ -20,7 +20,7 @@ indirect enum TLA: Equatable, Sendable {
   case other(String)
 
   /// A function's or a record's key, as its text, and its value.
-  struct Entry: Equatable, Sendable {
+  struct Entry: Hashable, Sendable {
     let key: String
     let value: TLA
 
