@@ -74,11 +74,31 @@ import Testing
         "PROPTASTIC_SEED", "PROPTASTIC_TRIES", "PROPTASTIC_SHRINK", "PROPTASTIC_DIR",
         "PROPTASTIC_EVENTS", "PROPTASTIC_REPLAY", "PROPTASTIC_CORPUS", "PROPTASTIC_CORPUS_RECORD",
         "PROPTASTIC_COLOR", "PROPTASTIC_COMMANDS", "PROPTASTIC_AGENT", "PROPTASTIC_MUTANT",
+        "PROPTASTIC_REDRAWS",
         "PROPTASTIC_MODELS",
         "PROPTASTIC_BUDGET", "PROPTASTIC_FUZZ_KEEP", "PROPTASTIC_TLC",
       ])
     #expect(try Settings(environment: ["PROPTASTIC_TLC": "tlc.jar"]).tlc == "tlc.jar")
     #expect(try Settings(environment: [:]).tlc == nil)
+  }
+
+  @Test func redrawsAreTwentyUnlessSaidAndZeroTurnsThemOff() throws {
+    #expect(try Settings(environment: [:]).redraws == 20)
+    #expect(Settings().redraws == 20)
+    #expect(try Settings(environment: ["PROPTASTIC_REDRAWS": " 0 "]).redraws == 0)
+    #expect(
+      try Settings(environment: ["PROPTASTIC_REDRAWS": "4294967295"]).redraws == 4_294_967_295)
+  }
+
+  @Test(arguments: ["-1", "+5", "ten", "4294967296"])
+  func redrawsThatArentAWholeNumberAreRefused(said: String) {
+    #expect(
+      throws: SettingError(
+        "proptastic: PROPTASTIC_REDRAWS is \(said), and takes a whole number: how many times each "
+          + "value is drawn afresh, or 0 for none")
+    ) {
+      try Settings(environment: ["PROPTASTIC_REDRAWS": said])
+    }
   }
 
   @Test func theColourIsOneOfThreeAutoUnlessSaid() throws {
@@ -112,7 +132,8 @@ import Testing
 
   @Test(
     arguments: [
-      ("500ms", .milliseconds(500)), ("2s", .seconds(2)), ("1m", .seconds(60)),
+      ("500ms", .milliseconds(500)), ("1999ms", .milliseconds(1_999)), ("2s", .seconds(2)),
+      ("1m", .seconds(60)),
       ("1h", .seconds(3_600)), ("0s", .zero), ("2", nil), ("ms", nil), ("-1s", nil),
       ("1d", nil), ("01s", nil), ("9223372036854775807ms", .milliseconds(Int64.max)),
       ("9223372036854775807s", nil), ("18446744073709551615ms", nil),

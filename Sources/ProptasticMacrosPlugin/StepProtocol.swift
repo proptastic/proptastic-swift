@@ -15,8 +15,8 @@ struct StepProtocol {
   let access: String
   /// The steps that can be steps, in the order declared.
   let steps: [StepMethod]
-  /// Each method that can't be a step, and why.
-  let refusals: [(at: TokenSyntax, why: StepRefused)]
+  /// Each method, or handle, that can't be, and why.
+  let refusals: [Refusal]
 
   /// The protocol `declaration` declares; refused when it isn't one, it's generic, or it has no
   /// step to take.
@@ -32,17 +32,32 @@ struct StepProtocol {
     }
     var seen: Set<String> = []
     var steps: [StepMethod] = []
-    var refusals: [(at: TokenSyntax, why: StepRefused)] = []
+    var refusals: [Refusal] = []
     for method in methods where !Self.isStatic(method) {
       do {
         steps.append(
-          try StepMethod(method, of: name, taken: !seen.insert(method.name.text).inserted))
+          try Self.step(method, of: name, taken: !seen.insert(method.name.text).inserted))
       } catch {
-        refusals.append((method.name, error))
+        refusals.append(error)
       }
     }
     guard !(steps.isEmpty && refusals.isEmpty) else { throw StepRefused.noSteps(name) }
-    (self.steps, self.refusals) = (steps, refusals)
+    self.steps = steps
+    self.refusals = refusals + handleRefusals(of: steps.flatMap(\.handles), steps: seen)
+  }
+
+  /// The step `method` declares, its handles marked; refused at its name, or at a mark.
+  static func step(_ method: FunctionDeclSyntax, of protocolName: String, taken: Bool)
+    throws(Refusal) -> StepMethod
+  {
+    let marks = try HandleMark.marks(method.attributes)
+    let step: StepMethod
+    do {
+      step = try StepMethod(method, of: protocolName, taken: taken)
+    } catch {
+      throw Refusal(at: Syntax(method.name), why: error)
+    }
+    return try step.marked(by: marks)
   }
 
   /// Whether `method` is the type's, not the state's: `static` or `class`.
@@ -53,13 +68,16 @@ struct StepProtocol {
   }
 }
 
-/// A step: the method's name, its arguments, and whether it throws and returns something, which
-/// the step throws and drops.
+/// A step: the method's name, its arguments, whether it throws, and what it returns, which the
+/// step drops, or keeps as handles.
 struct StepMethod {
   let name: String
-  let arguments: [StepArgument]
+  var arguments: [StepArgument]
   let throwing: Bool
-  let returning: Bool
+  /// The type it returns, as written; nil when it returns nothing.
+  let returned: String?
+  /// The handles it keeps what it returns as, when `@Handle("account")` marks it.
+  var keeps: NamedHandle?
 
   /// The step `method` declares, of the protocol `protocolName`, or why it can't be one; `taken`
   /// when a step before it has its name.
@@ -76,7 +94,7 @@ struct StepMethod {
       try StepArgument(parameter, at: place, of: protocolName)
     }
     throwing = signature.effectSpecifiers?.throwsClause != nil
-    returning = signature.returnClause != nil
+    returned = signature.returnClause?.type.trimmedDescription
   }
 }
 
@@ -86,6 +104,9 @@ struct StepArgument {
   let label: String?
   let name: String
   let type: String
+  /// The handles it's drawn from, when `@Handle(…, on:)` lists it; nil for one drawn from a
+  /// domain.
+  var handle: NamedHandle?
 
   /// The argument `parameter`, at `place`, of a step of the protocol `protocolName`; refused
   /// when it can't be drawn.

@@ -39,7 +39,8 @@ struct Kept {
     place = Place(of: origin.filePath, under: run.settings)
     line = ManifestProperty(
       id: id, class: suites, method: run.name, signature: run.name, key: id, domains: shape,
-      seed: run.seed.description, seeded: run.seeded, tries: run.tries, budget: nil,
+      seed: run.seed.description, seeded: run.seeded, tries: run.tries,
+      budget: run.settings.budget.map(Budget.said),
       profile: "local", at: .init(path: origin.fileID, line: origin.line))
     corpus = place.corpus.map { Corpus(root: $0, key: id, shape: shape) }
     settings = run.settings

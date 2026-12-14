@@ -239,3 +239,78 @@ func passes() -> Steps<Account> {
     #expect(pool.count == 2)
   }
 }
+
+/// A counter that keeps what it last counted for each thread, and counts on from there: on one
+/// thread it counts as any counter does, but a thread that counted before counts on from its own
+/// last count, missing another thread's since.
+final class Cached: @unchecked Sendable {
+  private let lock = NSLock()
+  private var value = 0
+  private var last: [ObjectIdentifier: Int] = [:]
+
+  func add() -> Int {
+    lock.withLock {
+      let me = ObjectIdentifier(Thread.current)
+      value = (last[me] ?? value) + 1
+      last[me] = value
+      return value
+    }
+  }
+}
+
+@Suite struct ThreadsAnswersTests {
+  @Test func answersNoOrderGivesFailSayingWhatEachThreadSaw() async throws {
+    let counts = steps { Cached() }.step("add") { cached in record(cached.add()) }
+    let failure = try #require(await failures(forAll(counts).threads(2).tries(20)).first)
+    #expect(
+      failure.hasPrefix(
+        """
+        no order of the threads' steps, one at a time, gives what they saw
+          they saw:       thread 1: add() → 1, add() → 2
+                          thread 2: add() → 2
+          one at a time:  add() → 1, then add() → 2, then add() → 3
+          no two of the threads' steps overlapped
+
+        """), "\(failure)")
+    #expect(failure.contains("\n       → 2\n"), "\(failure)")
+    #expect(
+      failure.contains(".example(thread([step(\"add\"), step(\"add\")]), thread([step(\"add\")]))"))
+  }
+}
+
+/// A counter that keeps its last count for each thread, as `Cached` does, compared and shown by
+/// its count.
+final class Tallied: @unchecked Sendable, Equatable, CustomStringConvertible {
+  private let cached = Cached()
+  private let lock = NSLock()
+  private var count = 0
+
+  var description: String { "Tallied(\(lock.withLock { count }))" }
+
+  func add() {
+    let counted = cached.add()
+    lock.withLock { count = counted }
+  }
+
+  static func == (one: Tallied, other: Tallied) -> Bool {
+    one.description == other.description
+  }
+}
+
+@Suite struct ThreadsStatesTests {
+  @Test func aLostUpdateShowsInTheStateEvenWithNoAnswers() async throws {
+    let counts = steps { Tallied() }.step("add") { tallied in tallied.add() }
+    let failure = try #require(await failures(forAll(counts).threads(2).tries(20)).first)
+    #expect(
+      failure.hasPrefix(
+        """
+        no order of the threads' steps, one at a time, gives what they saw
+          they saw:          thread 1: add(), add()
+                             thread 2: add()
+          one at a time:     add(), then add(), then add(), and the state ends as Tallied(3)
+          the threads left:  Tallied(2)
+          no two of the threads' steps overlapped
+
+        """), "\(failure)")
+  }
+}
