@@ -50,6 +50,14 @@ public struct StatefulProperty<S> {
     return stateful
   }
 
+  /// Says where the example before it came from, `.via("issue 123")`: shown if it fails.
+  public func via(_ text: String) -> Self {
+    var stateful = self
+    stateful.property = property.via(text)
+    stateful.refusal = refusal ?? stateful.property.refusal
+    return stateful
+  }
+
   /// Runs it now: the examples, then the random tries, each on a new state. A try fails when an
   /// invariant breaks or a step fails, and the failure is recorded at the line of `forAll(…)`
   /// with the steps shrunk. `check` is `async` (S6): run it with `await` in an `async` test.
