@@ -30,8 +30,8 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
     steps = stateful.steps
     self.count = count
     let (steps, threads) = (stateful.steps, count)
-    property = Property<Threaded<S>>(refusal: nil, at: stateful.property.origin) { source in
-      source.draw(ThreadsDomain(steps: steps, count: threads), in: .draw)
+    property = Property<Threaded<S>>(refusal: nil, at: stateful.property.origin) { apart in
+      apart.next().draw(ThreadsDomain(steps: steps, count: threads), in: .draw)
     }
     property.names = [nil]
     property.shape = stateful.property.shape + ".threads(\(count))"
@@ -65,6 +65,14 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
     } catch {
       threaded.refusal = refusal ?? error.reason
     }
+    return threaded
+  }
+
+  /// Says where the example before it came from, `.via("issue 123")`: shown if it fails.
+  public func via(_ text: String) -> Self {
+    var threaded = self
+    threaded.property = property.via(text)
+    threaded.refusal = refusal ?? threaded.property.refusal
     return threaded
   }
 

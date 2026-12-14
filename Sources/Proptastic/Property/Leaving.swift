@@ -10,6 +10,8 @@ struct Failure {
   var shrunk = false
   /// Whether its input passed when it ran again.
   var flaky = false
+  /// The draws that fail whatever their value, by name (decision 60).
+  var failsForAny: [String] = []
   /// The seed the pin line falls back on where the input has no source form; nil for a pinned
   /// example, which has no pin line.
   var seed: Seed?
@@ -33,13 +35,16 @@ struct Failure {
   var assertion: String { trace?.line ?? message }
 
   /// The facts under the header, in order (decision 14): the counterexample, under `shrunk
-  /// counterexample` where it was shrunk, or a stateful test's `steps`; the pin line; then the
-  /// rerun line. Each value is broken to fit four spaces in from `width`, as it is when the facts
-  /// stack.
+  /// counterexample` where it was shrunk, or a stateful test's `steps`; the draws that fail
+  /// whatever their value; the pin line; then the rerun line. Each value is broken to fit four
+  /// spaces in from `width`, as it is when the facts stack.
   func facts(width: Int) -> [Fact] {
     let what = trace == nil ? "counterexample" : "steps"
     let value = trace?.text ?? counterexampleText(input.shown, width: width - 4)
     var facts = [Fact(key: shrunk ? "shrunk " + what : what, value: value)]
+    if !failsForAny.isEmpty {
+      facts.append(Fact(key: "fails for any", value: failsForAny.joined(separator: ", ")))
+    }
     if let seed { facts.append(pinned(seed, width: width - 4)) }
     if let rerun { facts.append(Fact(key: "rerun", value: rerun)) }
     return facts
@@ -103,29 +108,51 @@ struct Found {
   var searched = false
 }
 
-/// Where each random try's choices come from: the corpus's entries first, then the stream the
-/// seed keys on the test's name.
+/// Where each try's choices come from: the corpus's entries first, then every value where the
+/// property runs them all, else the stream the seed keys on the test's name.
 struct Sources {
   var stream: SplitMix64
   let entries: [Entry]
+  /// Every value's choices, where the property runs them all.
+  let every: [Choices]?
   /// How many tries to make: the corpus's entries are among the tries, or the tries alone when
-  /// there are none.
+  /// there are none; with every value, every entry and then every value.
   let limit: Int
   let seed: Seed
+  /// The climbs toward each `target` label's highest score.
+  var targeting: Targeting
 
-  /// The sources of `run`'s tries, drawn from `seed`, the run's own unless said.
-  init(_ run: Run, seed: Seed? = nil) {
+  /// The sources of `run`'s tries, drawn from `seed`, the run's own unless said, with `every`
+  /// value where the property runs them all.
+  init(_ run: Run, seed: Seed? = nil, every: [Choices]? = nil) {
     let seed = seed ?? run.seed
     stream = SplitMix64(seed: streamSeed(seed, name: run.name))
-    entries = run.kept?.entries() ?? []
-    limit = run.tries > 0 ? run.tries : entries.count
+    let entries = run.kept?.entries() ?? []
+    self.entries = entries
+    self.every = every
+    let random = run.tries > 0 ? run.tries : entries.count
+    limit = every.map { all in entries.count + all.count } ?? random
     self.seed = seed
+    targeting = Targeting(seed: seed)
   }
 
-  /// The next try's source, after the tries `count` says were made.
+  /// Whether a try is left after those `count` says were made: always, but where every value
+  /// runs, until every value has.
+  func more(after count: Count) -> Bool {
+    every.map { all in count.tried + count.discarded < entries.count + all.count } ?? true
+  }
+
+  /// The next try's source, after the tries `count` says were made, while there are `more`: from
+  /// a quarter of the way in, once a try has scored, a step of a `target` label's climb (decision
+  /// 177).
   mutating func next(after count: Count) -> Source {
     let made = count.tried + count.discarded
-    return made < entries.count ? .replay(entries[made].choices) : .random(stream.next())
+    if made < entries.count { return .replay(entries[made].choices) }
+    guard let every else {
+      let climbing = targeting.started && count.tried >= limit / 4
+      return climbing ? .replay(targeting.next()) : .random(stream.next())
+    }
+    return .replay(every[made - entries.count])
   }
 
   /// How many of the tries `count` says were made were the corpus's entries.
@@ -173,7 +200,8 @@ extension Run {
       ("seed", .string(found.seed.description)),
     ]
     let after: [(String, JSON)] = [
-      ("failsForAny", .array([])), ("assertion", .string(failure.assertion)),
+      ("failsForAny", .array(failure.failsForAny.map(JSON.string))),
+      ("assertion", .string(failure.assertion)),
       ("statistics", .object([])), ("durationMs", .number(milliseconds)),
       ("rendered", .string(failure.rendered(width: width))),
       ("pin", .optional(failure.pin?.flat)),
@@ -183,15 +211,18 @@ extension Run {
     kept.write("property-failed", counted + failure.said + after)
   }
 
-  /// Writes the event of a property that passed: its tries, corpus entries among them, and the
-  /// model it followed; or, where that model's outcomes say the pass would claim too much, fails.
-  func passed(_ count: Count, corpus: Int) {
-    var fields: [(String, JSON)] = [
-      ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
-      ("seed", .string(seed.description)), ("corpus", .number(corpus)),
-      ("profile", .string("local")), ("statistics", .object([])),
-      ("durationMs", .number(milliseconds)),
-    ]
+  /// Writes the event of a property that passed: its tries, corpus entries among them, each
+  /// `target` label's best score where any try scored, and the model it followed; or, where that
+  /// model's outcomes say the pass would claim too much, fails.
+  func passed(_ count: Count, corpus: Int, targets: [(label: String, score: Double)] = []) {
+    let scored = targets.map { best in (best.label, JSON.decimal(best.score)) }
+    let targeted: [(String, JSON)] = scored.isEmpty ? [] : [("targets", .object(scored))]
+    var fields: [(String, JSON)] =
+      [
+        ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
+        ("seed", .string(seed.description)), ("corpus", .number(corpus)),
+        ("profile", .string("local")), ("statistics", .object([])),
+      ] + targeted + [("durationMs", .number(milliseconds))]
     if let following {
       guard let followed = followed(following, random: count.tried - corpus) else { return }
       fields += followed

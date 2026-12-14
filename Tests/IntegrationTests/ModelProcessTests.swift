@@ -68,7 +68,11 @@ private final class Said: @unchecked Sendable {
     _ = try doubling("double.sh", in: root.appendingPathComponent("models"), hello: doublingHello)
     let said = await followed(command("sh", "models/double.sh"), in: root) { digit in digit * 2 }
     let claim = try #require(said.first)
-    #expect(said.count == 1)
+    // The model's claim, then the pass's own line, as any pass over few values has (decision 47).
+    #expect(said.count == 2)
+    #expect(
+      said.last?.hasSuffix(
+        " passed 20 tries · this draws 10 values: .exhaustively() checks them all") == true)
     #expect(claim.hasPrefix("followed model Doubling on 20 tries (command) · outcomes even "))
   }
 
