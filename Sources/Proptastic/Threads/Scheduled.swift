@@ -1,6 +1,7 @@
-/// What a schedule did: its events, the state the threads left, how it ended if not with every
-/// thread done, and the first steps it took, by their place among those drawn.
+/// What a schedule did: the steps the threads took, its events, the state they left, how it ended
+/// if not with every thread done, and the first steps it took, by their place among those drawn.
 struct Scheduled<S> {
+  var calls: [Call] = []
   var events: [Move] = []
   let state: S
   var ended: Ended?
@@ -29,6 +30,7 @@ extension Steps where S: AnyObject & Sendable {
     // Taken while the schedule is held, so a stuck thread that comes back later changes nothing.
     let control = shared.locked { control in control }
     pool.kept(taking, stuck: control.stuck)
+    scheduled.calls = control.calls
     scheduled.events = control.events
     scheduled.ended = control.ended
     return (scheduled, control.explorer)
