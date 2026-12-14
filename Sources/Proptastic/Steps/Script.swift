@@ -10,6 +10,9 @@ struct DrawnStep<S> {
   let kind: Int
   let said: Said
   let taking: Taking<S>
+  /// The step's name, and its arguments as drawn, which a spec the steps follow compares.
+  var name = ""
+  var arguments: [Any] = []
 
   /// Takes it on a state: one that awaits on a thread of proptastic's own, this one waiting.
   var take: (inout S) throws -> Void {

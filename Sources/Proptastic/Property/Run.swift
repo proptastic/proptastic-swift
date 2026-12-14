@@ -25,8 +25,8 @@ struct Run {
   var watch: Watch?
   /// How the test process was started, which says how its failures are printed.
   var launch: Launch = [:]
-  /// The model it follows, which a pass is held to; nil when it follows none.
-  var following: Following?
+  /// The model or the spec it follows, which a pass is held to; nil when it follows none.
+  var following: (any Floor)?
 
   /// What the property itself asked for, before the environment has its say.
   struct Asked {

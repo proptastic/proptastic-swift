@@ -1,0 +1,140 @@
+import Foundation
+import Testing
+
+@testable import Proptastic
+
+/// The package's root, where the fixtures are.
+private let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+  .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+/// The step `name` drawn with `arguments`, taking nothing.
+private func drawn(_ name: String, _ arguments: [Any] = []) -> DrawnStep<[String: Int]> {
+  DrawnStep(
+    kind: 0, said: said(name, arguments), taking: .returns { _ in }, name: name,
+    arguments: arguments)
+}
+
+/// Spec `name`'s runs being followed, its graph in the fixtures, the state its variables as they
+/// are, within the model while `within` says.
+private func following(
+  _ name: String, within: @escaping ([String: Int]) -> Bool = { _ in true }
+) throws -> SpecFollowing<[String: Int]> {
+  let followed = spec(
+    name, graph: "Fixtures/models/tla/\(name).dot", variables: { (state: [String: Int]) in state },
+    within: within)
+  return try followed.following(
+    in: root, models: root.appendingPathComponent("models"), unreachable: [])
+}
+
+/// A state whose variables can't be written once its count is 1 or more.
+private struct Odd: Encodable {
+  let count: Int
+
+  func encode(to encoder: any Encoder) throws {
+    if count >= 1 {
+      var items = encoder.unkeyedContainer()
+      try items.encode(count)
+    } else {
+      var members = encoder.container(keyedBy: Key.self)
+      try members.encode(count, forKey: .i)
+    }
+  }
+
+  private enum Key: CodingKey { case i }
+}
+
+@Suite struct SpecFollowingTests {
+  @Test func eachStepTakenCountsItsActionAndTheEdgeItTook() throws {
+    let counter = try following("Counter") { state in (state["i"] ?? 0) <= 2 }
+    try counter.started(["i": 0])
+    try counter.stepped(["i": 1], [], drawn("increment"))
+    try counter.stepped(["i": 2], [], drawn("increment"))
+    try counter.stepped(["i": 0], [], drawn("reset"))
+    try counter.stepped(["i": 1], [], drawn("increment"))
+    #expect(counter.taken == ["Increment": 3, "Reset": 1])
+    #expect(counter.reached.count == 4)
+    #expect(counter.changed == 4)
+    try counter.stepped(["i": 3], [], drawn("increment"))
+    try counter.stepped(["i": 0], [], drawn("reset"))
+    #expect(counter.left == 2)
+    #expect(counter.changed == 4)
+    #expect(counter.runs == 1)
+    #expect(counter.claim(random: 0, pointed: Pointed()).contains(" 4 of 19 edges reached) "))
+    #expect(counter.floor(seed: Seed(0x5eed), rerun: "swift test") == nil)
+    let never = try following("Counter")
+    #expect(
+      never.floor(seed: Seed(0x5eed), rerun: "swift test")?.hasSuffix(
+        "(seed 0x5eed), so following it said nothing of that step: widen the steps, or say why it "
+          + "can't with .unreachable(\"Increment\", \"…\")\n  rerun: swift test") ?? false)
+    try never.started(["i": 0])
+    #expect(throws: Left.self) { try never.stepped(["i": 5], [], drawn("increment")) }
+  }
+
+  @Test func whatWasAllowedIsTheSpecsStepForThoseArguments() throws {
+    let reserve = try following("Reserve")
+    try reserve.started(["position": 80, "reserved": 0])
+    #expect(throws: Left.self) {
+      try reserve.stepped(
+        ["position": 80, "reserved": 30], [said("reserve", ["A"])], drawn("reserve", ["A"]))
+    }
+    do {
+      try reserve.stepped(
+        ["position": 80, "reserved": 30], [said("reserve", ["A"])], drawn("reserve", ["A"]))
+    } catch {
+      #expect(
+        error.message.hasSuffix(
+          "step 1 is not one spec Reserve allows: reserve(\"A\")\n  allowed position = 80, reserved "
+            + "= 15\n  did     position = 80, reserved = 30\n  differs reserved 15 → 30"))
+      #expect(error.key == "spec Reserve")
+    }
+  }
+
+  @Test func theNearestStateTheSpecAllowedIsTheOneWithFewestDifferences() {
+    let did: TLAState = ["a": .number("1"), "b": .number("1")]
+    let detail = SpecFollowing<Int>.detail(
+      allowed: [
+        ["a": .number("2"), "b": .number("2")], did, ["a": .number("3"), "b": .number("1")],
+        ["a": .number("1"), "b": .number("4")],
+      ], before: [], did: did)
+    #expect(detail.hasSuffix("\n  differs a 3 → 1"))
+    #expect(
+      SpecFollowing<Int>.detail(allowed: [], before: [], did: did)
+        == "  allowed nothing: the spec has no such step here\n  did     a = 1, b = 1")
+  }
+
+  @Test func variablesThatCantBeWrittenPartWayEndTheRun() throws {
+    let followed = spec(
+      "Counter", graph: "Fixtures/models/tla/Counter.dot",
+      variables: { (count: Int) in Odd(count: count) }, within: { _ in true })
+    let counter = try followed.following(in: root, models: root, unreachable: [])
+    try counter.started(0)
+    #expect(throws: Left.self) {
+      try counter.stepped(
+        1, [],
+        DrawnStep(
+          kind: 0, said: said("increment", []), taking: .returns { _ in }, name: "increment"))
+    }
+  }
+
+  @Test func aStepWithNoNameOrArgumentsIsNoAction() {
+    let step = SpecStep(DrawnStep<Int>(kind: 0, said: said("", []), taking: .returns { _ in }))
+    #expect(step.action.isEmpty)
+    #expect(step.plain == [])
+  }
+
+  @Test func onlyOverHalfTheStepsLeavingIsWarnedOf() {
+    #expect(SpecFollowing<Int>.warned(50).isEmpty)
+    #expect(SpecFollowing<Int>.warned(51).hasPrefix("\n! most steps left the model"))
+  }
+
+  @Test func whatAFailureSaysLaterIsSaidOnceShown() {
+    let later = Later { "\n  keeps   invariant Within" }
+    #expect(later == later)
+    #expect(later != Later { "" })
+    let trace = Trace(taken: [], state: nil, ending: .spec(key: "spec S", more: later))
+    #expect(trace.later == "\n  keeps   invariant Within")
+    #expect(trace.key == "spec S")
+    #expect(trace.line == nil)
+    #expect(Trace(taken: [], state: nil, ending: .failed).later.isEmpty)
+  }
+}
