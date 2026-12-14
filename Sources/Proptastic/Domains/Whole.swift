@@ -68,10 +68,14 @@ struct Whole: Equatable {
     return whole
   }
 
-  /// One number's key.
+  /// One number's key. Drawn in one choice, the source keeps how this range turns a number into
+  /// it, for a search's dictionary.
   func draw(_ source: Source) -> UInt128 {
     let near = nearEnd().map { index in (index: index, chance: nearEndChance) }
-    return at(past(source.wide(bound, near: near, widths: widths())))
+    let mark = source.mark
+    let index = source.wide(bound, near: near, widths: widths())
+    if bound >> 64 == 0 { source.encodings[mark] = self }
+    return at(past(index))
   }
 
   /// The indices, as drawn, of the widths in range that are neither end nor left out, in the
@@ -132,7 +136,7 @@ struct Whole: Equatable {
   }
 
   /// The key of `number` in this range's type, nil for a negative number in an unsigned type.
-  private func key(of number: Int128) -> UInt128? {
+  func key(of number: Int128) -> UInt128? {
     if signed {
       return UInt128(bitPattern: number) ^ signBit
     }
