@@ -35,9 +35,9 @@ struct SanitizerCoverage: Probes {
   }
 
   func snapshot(into counts: inout [UInt8]) {
-    counts = Array(repeating: 0, count: counters)
-    _ = proptastic_probes_snapshot(&counts, counts.count)
-    attribution.leaveOut(&counts)
+    var all = Array(repeating: UInt8(0), count: counters)
+    _ = proptastic_probes_snapshot(&all, all.count)
+    counts = attribution.gathered(all)
   }
 
   func armCompares(_ armed: Bool) {
