@@ -1,0 +1,5 @@
+#!/bin/sh
+# A stand-in for Lean's lake in the tests: it runs `lake.sh` in the folder it's run in, with every
+# argument it was given. That script is only read, never run itself, so a test can write it while
+# another test starts a process: a file being written can't be run (ETXTBSY), but it can be read.
+. ./lake.sh
