@@ -42,11 +42,14 @@ public func forAll<D: IntoDomain>(
 /// checked.
 public struct Property<each Value> {
   let draw: (Source) -> (repeat each Value)
-  /// Why a domain it draws from has no values, where the domain could say before drawing.
-  let refusal: String?
+  /// Why it can't run: a domain it draws from has no values, where the domain could say before
+  /// drawing, or a `.via(…)` with no example before it.
+  var refusal: String?
   var tries: Int?
   var seed: Seed?
   var examples: [(repeat each Value)] = []
+  /// Where each example came from, as `.via(…)` said it, by the example's index.
+  var vias: [Int: String] = [:]
   /// Each draw's name, as `.named(…)` gave it, or nil.
   var names: [String?] = []
   /// Where its `forAll(…)` is called, which places its files and its failure.
@@ -85,6 +88,18 @@ public struct Property<each Value> {
   public func example(_ value: repeat each Value) -> Self {
     var property = self
     property.examples.append((repeat each value))
+    return property
+  }
+
+  /// Says where the example before it came from, `.via("issue 123")`: shown if it fails.
+  public func via(_ text: String) -> Self {
+    var property = self
+    if examples.isEmpty {
+      property.refusal =
+        refusal ?? "proptastic: .via(…) says where an example came from: put it after .example(…)"
+    } else {
+      property.vias[examples.count - 1] = text
+    }
     return property
   }
 
@@ -154,7 +169,8 @@ public struct Property<each Value> {
       let example = examples[index]
       let trying = Trying.example(index + 1)
       if case .failed(let fault) = await run.attempt(trying, { try body(repeat each example) }) {
-        let header = "\(run.name) failed on example \(index + 1) of \(examples.count)"
+        let via = vias[index].map { text in " (via \(Escaping.quoted(text)))" } ?? ""
+        let header = "\(run.name) failed on example \(index + 1) of \(examples.count)\(via)"
         let input = Input(values: drawn(repeat each example), names: names)
         run.failed(Failure(fault, header: header, input: input), example: index + 1)
         return false
