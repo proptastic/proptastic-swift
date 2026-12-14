@@ -1,4 +1,4 @@
-@_spi(Points) @testable import ProptasticSync
+@_spi(Points) import ProptasticSync
 import Testing
 
 @testable import Proptastic

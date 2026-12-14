@@ -34,13 +34,13 @@ func moves() -> Steps<Bank> {
 final class Halves: @unchecked Sendable {
   let lock = Proptastic.lock("count")
   let other = Proptastic.lock("other")
-  var count = 0
+  var added = 0
 
   func add() -> Int {
-    let read = lock.withLock { _ in count }
+    let read = lock.withLock { _ in added }
     return lock.withLock { _ in
-      count = read + 1
-      return count
+      added = read + 1
+      return added
     }
   }
 }
@@ -129,10 +129,10 @@ final class Halves: @unchecked Sendable {
     #expect(added.opened.wait(timeout: .now() + .milliseconds(300)) == .timedOut)
   }
 
-  @Test func aThreadWaitingForAStuckOnesLockIsLeftWithIt() throws {
-    let door = Door()
-    let added = Door()
-    let held = steps { Halves() }
+  /// A step that holds the count's lock, takes the other inside it, then waits at `door`; and one
+  /// that adds to the count, then opens `added`.
+  func holding(_ door: Door, _ added: Door) -> Steps<Halves> {
+    steps { Halves() }
       .step("hold") { halves in
         halves.lock.withLock { _ in
           halves.other.withLock { _ in }
@@ -143,6 +143,12 @@ final class Halves: @unchecked Sendable {
         _ = halves.add()
         added.opened.signal()
       }
+  }
+
+  @Test func aThreadWaitingForAStuckOnesLockIsLeftWithIt() throws {
+    let door = Door()
+    let added = Door()
+    let held = holding(door, added)
     let run = try held.pinned([thread([step("hold")]), thread([step("add")])], on: 2)
     // The schedule that goes on with thread 2 before thread 1 takes the other lock.
     var explorer = Explorer(bound: 1)
@@ -157,7 +163,8 @@ final class Halves: @unchecked Sendable {
       return
     }
     #expect(message.hasPrefix("thread 1 didn't come back"))
-    #expect(pool.count == 0)
+    let kept = pool.count
+    #expect(kept == 0)
     door.opened.signal()
     #expect(added.opened.wait(timeout: .now() + .milliseconds(300)) == .timedOut)
   }
@@ -172,7 +179,7 @@ final class Halves: @unchecked Sendable {
         }
         done.opened.wait()
       }
-      .invariant("never spawned") { halves in halves.count == 0 }
+      .invariant("never spawned") { halves in halves.added == 0 }
     let failure = try #require(
       await failures(forAll(spawns).threads(1).tries(0).example(thread([step("spawn")]))).first)
     #expect(failure.hasSuffix("    thread 1\n    1. spawn()"), "\(failure)")
