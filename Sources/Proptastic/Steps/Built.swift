@@ -18,14 +18,14 @@ public func forAll<Built: BuiltSteps>(
 }
 
 extension Steps {
-  /// The step `name`, its arguments drawn from `arguments`, a domain each, taken by `take`, and
+  /// The step `name`, its arguments drawn from `arguments`, an `Argument` each, taken by `take`, and
   /// pinned as a call of `pin`, the compound name of the pin function `@StepBuilder` made for it,
   /// `BankingStep.deposit(to:amount:)`: what each of a step builder's typed methods adds. Made for
   /// the macro's expansions, so it may change in any release.
   @_documentation(visibility: internal)
-  public func built<each D: IntoDomain>(
-    _ name: String, pinnedAs pin: String, _ arguments: repeat each D,
-    take: @escaping (inout S, repeat (each D).Value) throws -> Void
+  public func built<each A: Argument>(
+    _ name: String, pinnedAs pin: String, _ arguments: repeat each A,
+    take: @escaping (inout S, repeat (each A).Value) throws -> Void
   ) -> Self {
     adding(StepName(name, pinnedAs: pin), repeat each arguments, take: take)
   }

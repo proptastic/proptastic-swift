@@ -47,9 +47,9 @@ final class Hand: TaskExecutor, @unchecked Sendable {
 }
 
 /// The threads no schedule is using.
-final class Pool: Sendable {
+final class Hands: Sendable {
   /// The pool every property's schedules take their threads from.
-  static let shared = Pool()
+  static let shared = Hands()
 
   private let idle = Mutex<[Hand]>([])
 

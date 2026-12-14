@@ -59,6 +59,14 @@ import Testing
         "proptastic: an example of steps on threads is thread([…])s, after .threads(n)"
       ])
     #expect(await failures(forAll(steps { Tally() }).threads(2)).first?.contains("needs") == true)
+    let drawsFromState = steps { Tally() }
+      .step("drop", fromState { (tally: Tally) in 0...tally.total }) { tally, amount in
+        tally.add(-amount)
+      }
+    #expect(
+      await failures(forAll(drawsFromState).threads(2)) == [
+        "proptastic: steps on threads don't draw from handles or the state yet"
+      ])
   }
 
   @Test func aFirstStepThatFailsEndsTheRun() async throws {

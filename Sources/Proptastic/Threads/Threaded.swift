@@ -47,7 +47,7 @@ struct ThreadsDomain<S>: Domain {
       let step = source.open(.step, from: flag)
       let part = Int(source.choice(UInt64(count)))
       let pick = Int(source.choice(UInt64(steps.kinds.count - 1)))
-      let drawn = steps.kinds[pick].draw(source)
+      let drawn = steps.kinds[pick].draw(source, nil)
       source.close(step)
       if parts[part].count < longestPart { parts[part].append(drawn) }
     }
