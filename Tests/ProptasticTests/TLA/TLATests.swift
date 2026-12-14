@@ -37,10 +37,21 @@ private enum SpecPair: Encodable {
   }
 }
 
+/// A state that writes its variable twice.
+private struct SpecTwice: Encodable {
+  private enum Keys: CodingKey { case i }
+
+  func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: Keys.self)
+    try container.encode(1, forKey: .i)
+    try container.encode(2, forKey: .i)
+  }
+}
+
 /// An order of the test's own, saying its TLA+ value itself.
 private struct SpecOrder: Encodable, TLAValue {
   let id: Int
-  var tla: String { "[id |-> \(id), held |-> {}, open |-> TRUE]" }
+  var tla: String { "[id |-> \(id), held |-> {}, open |-> TRUE, kept |-> {<<\"s\">>}]" }
 }
 
 @Suite struct TLATests {
@@ -106,7 +117,8 @@ private struct SpecOrder: Encodable, TLAValue {
     #expect(try code(nil as UInt8?) == .other("null"))
     #expect(try code(1.5) == .other("1.5"))
     let order = TLA.map([
-      .init("held", .set([])), .init("id", .number("4")), .init("open", .bool(true)),
+      .init("held", .set([])), .init("id", .number("4")),
+      .init("kept", .set([.seq([.text("s")])])), .init("open", .bool(true)),
     ])
     #expect(try code(SpecOrder(id: 4)) == order)
     #expect(try code([SpecOrder(id: 4)]) == .seq([order]))
@@ -135,6 +147,10 @@ private struct SpecOrder: Encodable, TLAValue {
     #expect(
       try code(SpecPair.both)
         == .map([.init("first", .number("1")), .init("second", .number("2"))]))
+  }
+
+  @Test func aVariableWrittenTwiceIsItsLast() throws {
+    #expect(try TLA.state(of: SpecTwice()) == ["i": .number("2")])
   }
 
   @Test func aValueThatCantBeWrittenSaysWhy() {

@@ -21,6 +21,8 @@ final class SpecFollowing<S> {
   let name: String
   let version: String
   let graph: Graph
+  /// The invariants its config names, which a failure says the code's state keeps or breaks.
+  let invariants: Invariants
   let variables: (S) throws(NotTLA) -> TLAState
   let within: (S) -> Bool
   let unreachable: [Unreachable]
@@ -43,10 +45,14 @@ final class SpecFollowing<S> {
     let to: String
   }
 
-  init(_ spec: Spec<S>, graph: Graph, version: String, unreachable: [Unreachable]) {
+  init(
+    _ spec: Spec<S>, graph: Graph, version: String, invariants: Invariants,
+    unreachable: [Unreachable]
+  ) {
     name = spec.name
     self.version = version
     self.graph = graph
+    self.invariants = invariants
     variables = spec.variables
     within = spec.within
     self.unreachable = unreachable
@@ -93,7 +99,7 @@ final class SpecFollowing<S> {
     if allowed.isEmpty, !matching(at, projected, step: nil).isEmpty { return }
     let detail = Self.detail(
       allowed: shown(allowed, projected), before: shown(at, projected), did: projected)
-    throw notAllowed(steps, detail)
+    throw notAllowed(steps, detail, did: projected, step)
   }
 
   /// The step taken, from where the run was to `did`.
@@ -150,11 +156,20 @@ final class SpecFollowing<S> {
     ids.compactMap { id in graph.states[id]?.filter { name, _ in keys[name] != nil } }
   }
 
-  /// The failure of a step the spec doesn't allow: the step, then `detail`.
-  private func notAllowed(_ steps: [Said], _ detail: String) -> Left {
-    failing(
+  /// The failure of a step the spec doesn't allow, `step`, the last of `steps`: the step, then
+  /// `detail`, said now; then which invariants the code's state, `did`, keeps, said once it's shown.
+  private func notAllowed(_ steps: [Said], _ detail: String, did: TLAState, _ step: SpecStep)
+    -> Left
+  {
+    let invariants = self.invariants
+    let variables = graph.variables
+    let last = step.tla(models: invariants.config.modelValues)
+    let more = Later {
+      invariants.said(did, variables: variables, last: last).map { line in "\n" + line }.joined()
+    }
+    return failing(
       "does not follow \(named) (TLA+)\nstep \(steps.count) is not one spec \(name) allows: "
-        + "\(steps.last?.shown.flat ?? "")\n" + detail)
+        + "\(steps.last?.shown.flat ?? "")\n" + detail, more: more)
   }
 
   /// `allowed …`, `did …` and, nearest the state the code reached, `differs …`: what the spec
@@ -179,11 +194,24 @@ final class SpecFollowing<S> {
 struct SpecStep {
   let action: String
   let plain: [TLA]?
+  /// Its arguments as a failure shows them.
+  let shown: [String]
 
   init<S>(_ drawn: DrawnStep<S>) {
     action = drawn.name.prefix(1).uppercased() + drawn.name.dropFirst()
+    shown = drawn.arguments.map { argument in Proptastic.shown(argument).flat }
     let plain = drawn.arguments.compactMap(TLA.plain)
     self.plain = plain.count == drawn.arguments.count ? plain : nil
+  }
+
+  /// The step's `last` in TLA+, `<<"Reserve", A>>`: a string a model value of `models` written
+  /// bare; an argument with no plain kind as a failure shows it.
+  func tla(models: [String]) -> String {
+    var parts = ["\"\(action)\""]
+    for (place, shown) in shown.enumerated() {
+      parts.append(plain.flatMap { plain in try? plain[place].written(models: models) } ?? shown)
+    }
+    return "<<" + parts.joined(separator: ", ") + ">>"
   }
 
   /// Whether the spec's `last`, `<<"Reserve", A>>`, is this step's: its action, and each argument

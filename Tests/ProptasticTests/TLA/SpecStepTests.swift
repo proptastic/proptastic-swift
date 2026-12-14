@@ -30,6 +30,13 @@ private func drawn(_ name: String, _ arguments: [Any]) -> SpecStep {
     #expect(drawn("tick", []).isLast(try TLA.read(#"<<"Tick">>"#)))
   }
 
+  @Test func aStepsLastIsWrittenAsTLAWithModelValuesBare() {
+    #expect(drawn("reserve", ["A", 2]).tla(models: ["A"]) == #"<<"Reserve", A, 2>>"#)
+    #expect(drawn("reserve", ["A", 2]).tla(models: []) == #"<<"Reserve", "A", 2>>"#)
+    #expect(drawn("reserve", ["A", 2.5]).tla(models: ["A"]) == #"<<"Reserve", "A", 2.5>>"#)
+    #expect(drawn("tick", []).tla(models: []) == #"<<"Tick">>"#)
+  }
+
   @Test func aShareIsRoundedHalfUp() {
     #expect(SpecFollowing<Int>.share(0, of: 0) == 0)
     #expect(SpecFollowing<Int>.share(1, of: 2) == 50)

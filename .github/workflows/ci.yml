@@ -42,4 +42,8 @@ jobs:
       - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: just@1.59.0
+      # TLC, pinned by its checksum, and a Java to run it, for the tests that run TLC: they run
+      # where PROPTASTIC_TEST_TLC is given, and always in CI, so here they never skip.
+      - run: apt-get install -y -qq --no-install-recommends default-jre-headless > /dev/null
+      - run: echo "PROPTASTIC_TEST_TLC=$(sh scripts/tlc.sh "$RUNNER_TEMP/tlc")" >> "$GITHUB_ENV"
       - run: just ci

@@ -68,7 +68,7 @@ import Testing
     }
   }
 
-  @Test func eachSettingIsNamedByItsVariable() {
+  @Test func eachSettingIsNamedByItsVariable() throws {
     #expect(
       Setting.allCases.map(\.variable) == [
         "PROPTASTIC_SEED", "PROPTASTIC_TRIES", "PROPTASTIC_SHRINK", "PROPTASTIC_DIR",
@@ -76,8 +76,10 @@ import Testing
         "PROPTASTIC_COLOR", "PROPTASTIC_COMMANDS", "PROPTASTIC_AGENT", "PROPTASTIC_MUTANT",
         "PROPTASTIC_REDRAWS",
         "PROPTASTIC_MODELS",
-        "PROPTASTIC_BUDGET", "PROPTASTIC_FUZZ_KEEP",
+        "PROPTASTIC_BUDGET", "PROPTASTIC_FUZZ_KEEP", "PROPTASTIC_TLC",
       ])
+    #expect(try Settings(environment: ["PROPTASTIC_TLC": "tlc.jar"]).tlc == "tlc.jar")
+    #expect(try Settings(environment: [:]).tlc == nil)
   }
 
   @Test func redrawsAreTwentyUnlessSaidAndZeroTurnsThemOff() throws {
