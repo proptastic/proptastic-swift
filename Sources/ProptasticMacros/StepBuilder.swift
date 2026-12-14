@@ -24,6 +24,12 @@
 /// step by its name; named `steps`, `step`, `when` or `invariant`; generic; `async`; past six
 /// arguments; or with an argument that's variadic, `inout` or names `Self`. A protocol with
 /// primary associated types, or with no method, is refused.
+///
+/// `@Handle` marks handles on a method (decision 105): `@Handle("account") func open() -> Account`
+/// keeps what the step returns, and `@Handle("account", on: "from")` draws the parameter `from`
+/// from the handles, so the typed method takes no domain for it. `BankingStep` then holds a
+/// reference per name, `BankingStep.account(1)`, which a typed pin takes where the step drew a
+/// handle.
 @attached(peer, names: suffixed(Steps), suffixed(Step))
 public macro StepBuilder() =
   #externalMacro(module: "ProptasticMacrosPlugin", type: "StepBuilderMacro")
