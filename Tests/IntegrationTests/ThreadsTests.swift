@@ -1,0 +1,241 @@
+import Foundation
+import Testing
+
+@testable import Proptastic
+
+/// An account steps pay out of in two steps: `approve` checks the balance covers an amount and
+/// keeps it for the thread that asked, then `take` takes what that thread was approved for. Each
+/// step holds the account's lock, so no step sees another half done; but between the two, another
+/// thread may take what was approved.
+final class Account: @unchecked Sendable, CustomStringConvertible {
+  private let lock = NSLock()
+  private var balance: Int64
+  private var approved: [ObjectIdentifier: Int64] = [:]
+
+  init(_ balance: Int64 = 100) {
+    self.balance = balance
+  }
+
+  var left: Int64 { lock.withLock { balance } }
+  var description: String { "Account(\(left))" }
+
+  func approve(_ amount: Int64) {
+    lock.withLock { approved[ObjectIdentifier(Thread.current)] = balance >= amount ? amount : 0 }
+  }
+
+  func take() {
+    lock.withLock { balance -= approved.removeValue(forKey: ObjectIdentifier(Thread.current)) ?? 0 }
+  }
+
+  func deposit(_ amount: Int64) {
+    lock.withLock { balance += amount }
+  }
+}
+
+/// What a step approves, takes or deposits.
+func amounts() -> some Domain<Int64> {
+  integers(Int64.self).atLeast(1).atMost(100)
+}
+
+/// Approvals and takings from an account of 100, which mustn't be overdrawn.
+func approvals() -> Steps<Account> {
+  steps { Account() }
+    .step("approve", amounts()) { account, amount in account.approve(amount) }
+    .step("take") { account in account.take() }
+    .invariant("never overdrawn") { account in account.left >= 0 }
+}
+
+/// What `threaded`, seeded 0x5eed, reports.
+func failures<S>(_ threaded: ThreadedProperty<S>) async -> [String] {
+  let reports = Reports()
+  await threaded.seed(0x5eed).check(reporting: Reporting { text in reports.add(text) })
+  return reports.all
+}
+
+/// Reports, kept as they come.
+final class Reports: @unchecked Sendable {
+  private let lock = NSLock()
+  private var kept: [String] = []
+
+  func add(_ report: String) {
+    lock.withLock { kept.append(report) }
+  }
+
+  var all: [String] { lock.withLock { kept } }
+}
+
+@Suite struct ThreadsTests {
+  @Test func aRaceBetweenTwoStepsBreaksTheInvariantAndShrinksToAStepEach() async throws {
+    let failure = try #require(await failures(forAll(approvals()).threads(2).tries(100)).first)
+    #expect(
+      failure.hasPrefix(
+        """
+        invariant "never overdrawn" broke after the threads' steps
+
+        aRaceBetweenTwoStepsBreaksTheInvariantAndShrinksToAStepEach() failed after
+        """), "\(failure)")
+    #expect(
+      failure.hasSuffix(
+        """
+          shrunk steps:
+            thread 1        thread 2
+            1. approve(1)
+                            1. approve(100)
+                            2. take()
+            2. take()
+          pin it:
+            .example(
+                thread([step("approve", 1 as Int64), step("take")]),
+                thread([step("approve", 100 as Int64), step("take")]),
+            )
+            // typed pins come from @StepBuilder
+        """), "\(failure)")
+  }
+
+  @Test func aPinnedExampleRunsOnEverySchedule() async {
+    let pinned = forAll(approvals()).threads(2).tries(0)
+      .example(
+        thread([step("approve", 60 as Int64), step("take")]),
+        thread([step("approve", 60 as Int64), step("take")]))
+    let failure = await failures(pinned)
+    #expect(failure.first?.hasPrefix("invariant \"never overdrawn\" broke") == true, "\(failure)")
+  }
+}
+
+/// An error a step throws, saying what it is.
+struct TooMuch: Error, CustomStringConvertible {
+  let cents: Int64
+  var description: String { "\(cents) is too much" }
+}
+
+/// A door a step waits at until the test opens it.
+final class Door: @unchecked Sendable {
+  let opened = DispatchSemaphore(value: 0)
+}
+
+@Suite struct ThreadsEndingsTests {
+  @Test func aStepsOwnFailureNamesItsThread() async {
+    let picky = steps { Account() }
+      .step("withdraw", amounts()) { account, amount in
+        #expect(amount < 50)
+        account.deposit(-amount)
+      }
+    let failure = await failures(
+      forAll(picky).threads(2).tries(0)
+        .example(
+          thread([step("withdraw", 1 as Int64)]),
+          thread([step("withdraw", 1 as Int64), step("withdraw", 60 as Int64)])))
+    #expect(
+      failure.first?.hasPrefix(
+        """
+        Expectation failed: (amount → 60) < 50
+        step 2 of thread 2 failed: withdraw(60)
+
+        """) == true, "\(failure)")
+    // Thread 2 waits for its turn as thread 1's step fails, and stops there, given back.
+    let first = forAll(picky).threads(2).tries(0)
+      .example(thread([step("withdraw", 60 as Int64)]), thread([step("withdraw", 1 as Int64)]))
+    let once = await failures(first)
+    #expect(
+      once.first?.hasPrefix("Expectation failed: (amount → 60) < 50\nstep 1 of thread 1") == true)
+    #expect(await Stuck.$after.withValue(.seconds(2)) { await failures(first) } == once)
+  }
+
+  @Test func howAStepEndedIsShownUnderIt() async {
+    let deposits = steps { Account() }
+      .step("deposit", amounts()) { account, amount in
+        if amount > 50 { throw TooMuch(cents: amount) }
+        try assume(amount > 1)
+        account.deposit(amount)
+      }
+      .invariant("at most 100") { account in account.left <= 100 }
+    let failure = await failures(
+      forAll(deposits).threads(1).tries(0)
+        .example(
+          thread([
+            step("deposit", 60 as Int64), step("deposit", 1 as Int64), step("deposit", 2 as Int64),
+          ])))
+    #expect(
+      failure.first?.hasSuffix(
+        """
+          steps:
+            thread 1
+            1. deposit(60)
+               → threw TooMuch: 60 is too much
+            2. deposit(1)
+               → skipped
+            3. deposit(2)
+        """) == true, "\(failure)")
+  }
+
+  @Test func aThreadThatDoesntComeBackIsStuckAndLeftRunning() async {
+    let door = Door()
+    let waits = steps { Account() }.step("wait") { _ in door.opened.wait() }
+    let failure = await Stuck.$after.withValue(.milliseconds(300)) {
+      await failures(
+        forAll(waits).threads(2).tries(0).example(thread([step("wait")]), thread([step("wait")])))
+    }
+    door.opened.signal()
+    door.opened.signal()
+    #expect(
+      failure.first?.hasPrefix(
+        """
+        thread 1 didn't come back to proptastic in 300 ms: it's waiting on something proptastic \
+        doesn't schedule (a lock, a semaphore, a sleep, another thread), or it never ends. It's \
+        left running, holding the state, as Swift can't stop a thread
+
+        """) == true, "\(failure)")
+  }
+
+  @Test func aSeedGivesTheSameReportEveryTime() async {
+    let pinned = forAll(approvals()).threads(2).tries(0)
+      .example(
+        first([step("approve", 1 as Int64)]),
+        thread([step("approve", 60 as Int64), step("take")]),
+        thread([step("approve", 60 as Int64), step("take")]))
+    let first = await failures(pinned)
+    #expect(
+      first.first?.contains("    first\n    1. approve(1)\n    thread 1 ") == true, "\(first)")
+    #expect(await failures(pinned) == first)
+  }
+}
+
+/// Steps that do nothing: `pass`.
+func passes() -> Steps<Account> {
+  steps { Account() }.step("pass") { _ in }
+}
+
+@Suite struct ThreadsSchedulesTests {
+  /// The run `parts` pin of `steps` on `count` threads.
+  func pinned(_ steps: Steps<Account>, _ parts: [Part], on count: Int) throws -> Threaded<Account> {
+    try steps.pinned(parts, on: count)
+  }
+
+  @Test func eachBoundPlaysEveryScheduleWithinItAgain() throws {
+    let run = try pinned(passes(), [thread([step("pass")]), thread([step("pass")])], on: 2)
+    #expect(try passes().play(run) == 6)
+  }
+
+  @Test func aTryPlaysAtMostAThousandSchedules() throws {
+    let three = thread([step("pass"), step("pass"), step("pass")])
+    let run = try pinned(passes(), [three, three, three, three], on: 4)
+    #expect(try passes().play(run) == 1000)
+  }
+
+  @Test func aThreadIsKeptForTheNextScheduleButAStuckOne() {
+    let pool = Hands()
+    let hands = pool.hands(3)
+    pool.kept(hands, stuck: 1)
+    let again = pool.hands(1)
+    #expect(pool.count == 1 && again[0] === hands[2])
+    pool.kept([], stuck: nil)
+    #expect(pool.count == 1)
+  }
+
+  @Test func aScheduleGivesItsThreadsBack() throws {
+    let pool = Hands()
+    let run = try pinned(passes(), [thread([step("pass")]), thread([])], on: 2)
+    _ = passes().scheduled(run, Explorer(bound: 0), pool: pool)
+    #expect(pool.count == 2)
+  }
+}
