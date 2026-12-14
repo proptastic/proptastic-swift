@@ -39,11 +39,30 @@ func counts() -> Steps<Counter> {
   steps { Counter() }.step("add") { count in count.add() }
 }
 
-/// The search over `calls` of one `add` a thread of `counts()`, the threads leaving `left`.
-func compared(_ calls: [Call], left: Int64) throws -> Linearizer<Counter> {
-  let threaded = try counts().pinned(
+/// The search over `calls` of one `add` a thread of `steps`, the threads leaving `left`.
+func compared(_ calls: [Call], left: Int64, steps: Steps<Counter> = counts()) throws
+  -> Linearizer<Counter>
+{
+  let threaded = try steps.pinned(
     Array(repeating: thread([step("add")]), count: calls.count), on: calls.count)
-  return Linearizer(counts(), threaded, Scheduled(calls: calls, state: Counter(left)))
+  return Linearizer(steps, threaded, Scheduled(calls: calls, state: Counter(left)))
+}
+
+/// A number compared and hashed by its value, counting how often it's compared.
+final class Hashed: @unchecked Sendable, Hashable {
+  nonisolated(unsafe) static var compared = 0
+  let number: Int
+
+  init(_ number: Int) {
+    self.number = number
+  }
+
+  static func == (one: Hashed, other: Hashed) -> Bool {
+    compared += 1
+    return one.number == other.number
+  }
+
+  func hash(into hasher: inout Hasher) { hasher.combine(number) }
 }
 
 /// The first step of `thread`, from `start` to `end`, done.
@@ -71,6 +90,10 @@ func done(_ thread: Int, _ times: ClosedRange<Int>) -> Call {
       listed.insert(0, Unhashed(1)), listed.insert(0, Unhashed(1)), listed.insert(0, Unhashed(2)),
     ]
     #expect(plain == [true, false, true])
+    // A hashable state is found by its hash, not compared with each one seen.
+    var byHash = Visited<Int, Hashed>(try #require(Compared(Hashed.self)))
+    let hashes = (0..<40).map { number in byHash.insert(0, Hashed(number)) }
+    #expect(hashes.allSatisfy { new in new } && Hashed.compared < 40)
   }
 
   @Test func comparedStatesMustEndAlike() throws {
@@ -79,6 +102,20 @@ func done(_ thread: Int, _ times: ClosedRange<Int>) -> Call {
     #expect(closest?.call == nil && closest?.got == "count 1")
     #expect(lost.left == "count 0")
     #expect(try compared([done(0, 0...1)], left: 1).check() == nil)
+    let budgeted = try compared([done(0, 0...1)], left: 0)
+    budgeted.budget = 0
+    #expect(throws: Unsearchable.self) { try budgeted.check() }
+    let recording = steps { Counter() }.step("add") { counter in
+      counter.add()
+      record(counter.value)
+    }
+    let answered = { (thread: Int, times: ClosedRange<Int>, answer: Int64) in
+      Call(
+        thread: thread, number: 1, start: times.lowerBound, end: times.upperBound,
+        took: .answer(Answer(answer)))
+    }
+    let reordered = [answered(0, 0...3, 2), answered(1, 1...2, 1)]
+    #expect(try compared(reordered, left: 2, steps: recording).check() == nil)
   }
 
   @Test func aStateAlreadySearchedFromIsntSearchedAgain() throws {
