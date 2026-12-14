@@ -8,22 +8,20 @@ private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent
   .deletingLastPathComponent().deletingLastPathComponent()
   .appendingPathComponent("Fixtures/models/tla")
 
-/// A `java` in a `JAVA_HOME` of its own, a `sh` script whose lines are `body`: TLC's stand-in.
-private func javaHome(_ body: String) throws -> URL {
-  let home = scratch()
-  let bin = home.appendingPathComponent("bin")
-  try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
-  let java = bin.appendingPathComponent("java")
-  try Data(("#!/bin/sh\n" + body + "\n").utf8).write(to: java)
-  try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: java.path)
-  return home
+/// The `JAVA_HOME` whose `java` stands in for TLC's: it runs the script its `-cp` names.
+let standIn = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+  .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Fixtures/java")
+
+/// TLC's stand-in: `java` runs `sh` on the lines `body`, written as the jar.
+func standingIn(_ body: String) throws -> TLC {
+  let jar = scratch().appendingPathComponent("tlc.sh")
+  try Data((body + "\n").utf8).write(to: jar)
+  return TLC(jar: jar, environment: ["JAVA_HOME": standIn.path])
 }
 
-/// Spec Reserve's invariants, checked by the TLC `java` in `home` runs.
-private func reserve(_ home: URL) -> Invariants {
-  let tlc = TLC(jar: URL(fileURLWithPath: "/tla2tools.jar"), environment: ["JAVA_HOME": home.path])
-  return Invariants(
-    SpecConfig(SpecFiles(name: "Reserve", directory: fixtures)), tlc: tlc, mutant: false)
+/// Spec Reserve's invariants, checked by `tlc`.
+private func reserve(_ tlc: TLC) -> Invariants {
+  Invariants(SpecConfig(SpecFiles(name: "Reserve", directory: fixtures)), tlc: tlc, mutant: false)
 }
 
 /// A state of spec Reserve's, its position past the limit.
@@ -73,7 +71,7 @@ private let variables = ["last", "position", "reserved", "status"]
   @Test func tlcIsRunOnAModuleWhoseInitialStateIsTheCodesWithTheConfigsConstants() throws {
     let record = scratch()
     try FileManager.default.createDirectory(at: record, withIntermediateDirectories: true)
-    let home = try javaHome(
+    let tlc = try standingIn(
       """
       for argument; do last=$argument; done
       echo "$@" > '\(record.path)/arguments'
@@ -81,18 +79,18 @@ private let variables = ["last", "position", "reserved", "status"]
       echo '<<"Within", FALSE>>'
       echo '<<"Accounted", TRUE>>'
       """)
-    let said = reserve(home).said(past, variables: variables, last: "<<\"Reserve\", A>>")
+    let said = reserve(tlc).said(past, variables: variables, last: "<<\"Reserve\", A>>")
     #expect(
       said == [
         "  breaks  invariant Within: position <= Limit, with position = 110, Limit = 100",
         "  keeps   invariant Accounted",
       ])
-    try expectRan(in: record)
+    try expectRan(tlc, in: record)
   }
 
   /// That TLC was run as it should be, on the module it should be, from what `java` recorded in
   /// `record`.
-  private func expectRan(in record: URL) throws {
+  private func expectRan(_ tlc: TLC, in record: URL) throws {
     let read = { (name: String) in
       try String(contentsOf: record.appendingPathComponent(name), encoding: .utf8)
     }
@@ -100,7 +98,7 @@ private let variables = ["last", "position", "reserved", "status"]
     #expect(arguments.hasPrefix("-XX:+UseParallelGC -Djava.io.tmpdir=/"))
     #expect(
       arguments.contains(
-        " -DTLA-Library=\(fixtures.path) -cp /tla2tools.jar tlc2.TLC -deadlock -workers 1 "
+        " -DTLA-Library=\(fixtures.path) -cp \(tlc.jar.path) tlc2.TLC -deadlock -workers 1 "
           + "-metadir /"))
     #expect(arguments.hasSuffix("/states -config ReserveHolds.cfg ReserveHolds\n"))
     #expect(
@@ -134,11 +132,15 @@ private let variables = ["last", "position", "reserved", "status"]
   @Test func tlcThatCantStartOrSaysNothingIsSaid() throws {
     let nowhere = scratch()
     #expect(
-      try #require(reserve(nowhere).said(past, variables: variables, last: "").first)
-        .hasPrefix(
-          "  invariants Within, Accounted not checked: TLC said couldn't start "
-            + nowhere.appendingPathComponent("bin/java").path))
-    let quiet = try javaHome("echo 'Error: Unknown module'")
+      try #require(
+        reserve(TLC(jar: nowhere, environment: ["JAVA_HOME": nowhere.path])).said(
+          past, variables: variables, last: ""
+        ).first
+      )
+      .hasPrefix(
+        "  invariants Within, Accounted not checked: TLC said couldn't start "
+          + nowhere.appendingPathComponent("bin/java").path))
+    let quiet = try standingIn("echo 'Error: Unknown module'")
     #expect(
       reserve(quiet).said(past, variables: variables, last: "")
         == ["  invariants Within, Accounted not checked: TLC said Error: Unknown module"])
