@@ -54,18 +54,21 @@ final class Later: Equatable, Sendable {
 /// What a stateful test's run did up to its failure: the steps it took, in order, the last of them
 /// the one that failed or after which an invariant broke; the state's text after it, when the state
 /// has one (the `stateText` binding, E9); and how it ended. A skipped step isn't here, so the steps
-/// replay as listed.
+/// replay as listed. Steps on threads have their interleaving in place of the steps taken, which
+/// shows, pins and keys the failure.
 struct Trace: Equatable, Sendable {
   var taken: [Said]
   var state: String?
   var ending: StepEnding
+  var threads: Interleaving?
 
   /// What keys the bug, so shrinking keeps it: the name of the invariant that broke, or the spec
   /// the run left; nil for a step's own failure, which is that failure's bug.
   var key: String? {
+    if let threads { return threads.key }
     switch ending {
-    case .broke(let name), .spec(let name, _): name
-    case .failed, .threw: nil
+    case .broke(let name), .spec(let name, _): return name
+    case .failed, .threw: return nil
     }
   }
 
@@ -78,6 +81,7 @@ struct Trace: Equatable, Sendable {
   /// The line under a step's own failure, `step 3 failed: withdraw("alice", 1)`, or `threw` for
   /// one that threw; nil when an invariant broke, whose message says it all.
   var line: String? {
+    if let threads { return threads.line }
     let how: String
     switch ending {
     case .broke, .spec: return nil
@@ -90,6 +94,7 @@ struct Trace: Equatable, Sendable {
   /// The steps numbered, a line each, and the state after the last where there's a text for it:
   /// what a failure shows under `shrunk steps:`.
   var text: String {
+    if let threads { return threads.text }
     guard !taken.isEmpty else { return "(none: it failed at the start)" }
     var lines = taken.enumerated().map { place, said in "\(place + 1). \(said.shown.flat)" }
     if let state { lines[lines.count - 1] += "    ← " + state }
@@ -99,13 +104,14 @@ struct Trace: Equatable, Sendable {
   /// The pin line, `.example(step("deposit", "alice", 1 as Int64), …)`; nil when an argument has
   /// no source form.
   var source: Spelled? {
+    if let threads { return threads.source }
     let sources = taken.compactMap(\.source)
     guard sources.count == taken.count else { return nil }
     return .items(open: ".example(", items: sources, close: ")")
   }
 
   /// What the pin line notes: where typed pins come from, when it names a step by its name.
-  var note: String { taken.contains(where: \.byName) ? typedPins : "" }
+  var note: String { threads?.note ?? (taken.contains(where: \.byName) ? typedPins : "") }
 }
 
 /// The message of an invariant that broke after `taken`, or at the start when there are none:
