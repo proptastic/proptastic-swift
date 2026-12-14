@@ -18,8 +18,15 @@ import Foundation
 ///   name: "Models", dependencies: [.product(name: "ProptasticModels", package: "proptastic")])
 ///
 /// // Sources/Models/main.swift: `swift run Models`, before `swift test`.
+/// import Foundation
 /// import ProptasticModels
-/// try Models.build()
+///
+/// do {
+///   try Models.build()
+/// } catch {
+///   FileHandle.standardError.write(Data("\(error)\n".utf8))
+///   exit(1)
+/// }
 /// ```
 ///
 /// TLC is the setting `PROPTASTIC_TLC`, the path to TLA+'s `tla2tools.jar`, run with `java` from

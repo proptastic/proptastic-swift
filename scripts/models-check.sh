@@ -1,9 +1,10 @@
 #!/bin/sh
 # Builds a package's models as the docs say (E31): `swift run Models` in Fixtures/Models, whose
 # executable depends on ProptasticModels alone, so it starts on macOS, where an executable can't
-# load Testing or XCTest. Without TLC it must stop, saying to set PROPTASTIC_TLC. With TLC,
-# PROPTASTIC_TEST_TLC, as CI gives it, it must write models/tla/Counter.dot as the fixture's graph,
-# its test, `Models.check()`, must pass, and fail, naming the file, once the graph is changed.
+# load Testing or XCTest. Without TLC it must exit 1, saying to set PROPTASTIC_TLC, and not trap.
+# With TLC, PROPTASTIC_TEST_TLC, as CI gives it, it must write models/tla/Counter.dot as the
+# fixture's graph, its test, `Models.check()`, must pass, and fail, naming the file, once the graph
+# is changed.
 #
 #   sh scripts/models-check.sh
 #   PROPTASTIC_TEST_TLC=/path/to/tla2tools.jar sh scripts/models-check.sh
@@ -18,17 +19,16 @@ cp Fixtures/models/tla/Counter.tla Fixtures/models/tla/Counter.cfg "$sample/mode
 out=$work/out.txt
 unset PROPTASTIC_TLC PROPTASTIC_MODELS
 if [ -z "${PROPTASTIC_TEST_TLC:-}" ]; then
-  if (cd "$sample" && swift run Models > "$out" 2>&1); then
-    echo "swift run Models built the models with no TLC:" >&2
+  (cd "$sample" && swift build --product Models > "$out" 2>&1) || { cat "$out" >&2; exit 1; }
+  status=0
+  (cd "$sample" && swift run --skip-build Models > "$out" 2>&1) || status=$?
+  if [ "$status" -ne 1 ] || grep -qE "Fatal error|Illegal instruction|core dumped" "$out" \
+    || ! grep -q "proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check " "$out"; then
+    echo "swift run Models with no TLC exited $status, not 1, saying only to set PROPTASTIC_TLC:" >&2
     cat "$out" >&2
     exit 1
   fi
-  if ! grep -q "proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check " "$out"; then
-    echo "swift run Models didn't say to set PROPTASTIC_TLC:" >&2
-    cat "$out" >&2
-    exit 1
-  fi
-  echo "swift run Models ran, and said to set PROPTASTIC_TLC"
+  echo "swift run Models exited 1, saying to set PROPTASTIC_TLC"
   exit 0
 fi
 export PROPTASTIC_TLC="$PROPTASTIC_TEST_TLC"
