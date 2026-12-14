@@ -206,10 +206,11 @@ final class Blocked: @unchecked Sendable {
   }
 }
 
-/// Holds the calling thread for 40 ms: a blocking wait, which Darwin refuses to make directly from
+/// Holds the calling thread for 100 ms, longer than a tenth of the test's wait, so only a pick
+/// counted as progress keeps the schedule from being stuck: a blocking wait, which Darwin refuses to make directly from
 /// an async context, so a step that awaits calls this.
 func holdOn() {
-  Thread.sleep(forTimeInterval: 0.04)
+  Thread.sleep(forTimeInterval: 0.1)
 }
 
 /// A count of ticks, compared by its count.
@@ -272,7 +273,7 @@ final class Ticks: @unchecked Sendable, Equatable {
   @Test func aScheduleThatGoesOnLongerThanTheWaitIsntStuck() async {
     let sleeps = steps { Ticks() }
       .step("sleep") { ticks in
-        for _ in 0..<15 {
+        for _ in 0..<8 {
           holdOn()
           await Task.yield()
         }
