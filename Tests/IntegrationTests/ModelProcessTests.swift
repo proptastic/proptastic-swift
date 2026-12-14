@@ -146,7 +146,7 @@ private final class Said: @unchecked Sendable {
   @Test func aModelThatStopsIsSaidToHaveStopped() throws {
     let folder = scratch()
     let script = try doubling("double.sh", in: folder, hello: doublingHello)
-    let process = try ModelProcess(script, [], in: folder)
+    let process = try ModelProcess.started(script, [], in: folder)
     #expect(process.receive() == doublingHello)
     try process.send("[3]")
     #expect(process.receive() == #"{"outcome":"odd","answer":6}"#)
@@ -161,16 +161,54 @@ private final class Said: @unchecked Sendable {
     // Its input closed before it says hello, so once the hello is read, none reads the pipe,
     // whether or not its process has ended yet.
     let deaf = try script("deaf.sh", in: folder, "exec 0<&-; echo hello")
-    let process = try ModelProcess(deaf, [], in: folder)
+    let process = try ModelProcess.started(deaf, [], in: folder)
     #expect(process.receive() == "hello")
-    #expect(throws: ModelFailure.self) { try process.send("[1]") }
+    // A process another test starts at that moment holds a copy of the pipe until it runs its own
+    // program, so a write may still go through then: the write is refused by the last try.
+    let refused = (0..<10).contains { _ in
+      do {
+        try process.send("[1]")
+        Thread.sleep(forTimeInterval: 0.01)
+        return false
+      } catch {
+        return error is ModelFailure
+      }
+    }
+    #expect(refused)
     process.close()
   }
+
+  @Test func aModelWhoseProgramIsBusyIsStartedOnceItsFree() throws {
+    let folder = scratch()
+    let model = try script("busy.sh", in: folder, "echo hello")
+    let writing = try FileHandle(forWritingTo: model)
+    // Let go on a thread of its own: a queue of the shared pool may be busy for longer than the
+    // retries last on a loaded machine. Linux alone proves the retry: Darwin runs a program open
+    // for writing, so there this passes on the first try.
+    Thread.detachNewThread {
+      Thread.sleep(forTimeInterval: 0.06)
+      try? writing.close()
+    }
+    let process = try ModelProcess.started(model, [], in: folder)
+    #expect(process.receive() == "hello")
+    process.close()
+  }
+
+  // Linux refuses to run a program open for writing; Darwin runs it, so there it's never busy.
+  #if os(Linux)
+    @Test func aModelWhoseProgramStaysBusyIsntStarted() throws {
+      let folder = scratch()
+      let model = try script("held.sh", in: folder, "echo hello")
+      let writing = try FileHandle(forWritingTo: model)
+      defer { try? writing.close() }
+      #expect { try ModelProcess.started(model, [], in: folder) } throws: { error in busy(error) }
+    }
+  #endif
 
   @Test func aModelThatKeepsRunningPastItsInputIsStopped() throws {
     let folder = scratch()
     let lingering = try script("lingering.sh", in: folder, "echo hello; cat > /dev/null; sleep 30")
-    let process = try ModelProcess(lingering, [], in: folder)
+    let process = try ModelProcess.started(lingering, [], in: folder)
     #expect(process.receive() == "hello")
     #expect(!process.ended)
     process.close()
@@ -202,7 +240,7 @@ private final class Said: @unchecked Sendable {
     let folder = scratch()
     let script = folder.appendingPathComponent("crlf.sh")
     try executable(Data("#!/bin/sh\nprintf '{}\\r\\n\\377\\ntail'\n".utf8), at: script)
-    let process = try ModelProcess(script, [], in: folder)
+    let process = try ModelProcess.started(script, [], in: folder)
     #expect(process.receive() == "{}")
     #expect(process.receive() == "")
     #expect(process.receive() == "tail")

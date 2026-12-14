@@ -8,12 +8,25 @@ import Foundation
 /// SwiftPM has no task to run before the tests, and a build tool plugin runs on every build and
 /// mustn't need Java, so these run as a step of their own: `build()` from an executable of the
 /// package's own, run before the tests, and `check()` from a test, so `swift test` fails while a
-/// graph there isn't the one TLC dumps from its spec.
+/// graph there isn't the one TLC dumps from its spec. The executable depends on the product
+/// `ProptasticModels`, which links neither Testing nor XCTest: on macOS those are Xcode's, and an
+/// executable that links them can't start. A test reaches `Models` through `Proptastic`.
 ///
 /// ```swift
-/// // Sources/Models/main.swift, an executable target: `swift run Models`, before `swift test`.
-/// import Proptastic
-/// try Models.build()
+/// // Package.swift
+/// .executableTarget(
+///   name: "Models", dependencies: [.product(name: "ProptasticModels", package: "proptastic")])
+///
+/// // Sources/Models/main.swift: `swift run Models`, before `swift test`.
+/// import Foundation
+/// import ProptasticModels
+///
+/// do {
+///   try Models.build()
+/// } catch {
+///   FileHandle.standardError.write(Data("\(error)\n".utf8))
+///   exit(1)
+/// }
 /// ```
 ///
 /// TLC is the setting `PROPTASTIC_TLC`, the path to TLA+'s `tla2tools.jar`, run with `java` from
@@ -23,9 +36,9 @@ public enum Models {
   /// Writes each spec's state graph beside it, `models/tla/<M>.dot`, and builds the Lean models in
   /// `models/lean`, printing what it did. A spec with more than 10,000 states gets no graph, and any
   /// there is deleted, as a graph that big isn't worth committing. Without Lake it says how to
-  /// install it and builds no Lean model. It throws when a setting is refused, `PROPTASTIC_TLC`
-  /// isn't set and there's a spec to check, TLC can't check one, or `lake build` fails, saying
-  /// what went wrong. The models are those of the package `filePath` is in.
+  /// install it and builds no Lean model. It throws when `PROPTASTIC_TLC` isn't set and there's a
+  /// spec to check, TLC can't check one, or `lake build` fails, saying what went wrong. The models
+  /// are those of the package `filePath` is in.
   public static func build(filePath: String = #filePath) throws {
     for line in try built(filePath: filePath, ProcessInfo.processInfo.environment) { print(line) }
   }
@@ -67,20 +80,16 @@ struct ModelsPlace {
     self.tlc = tlc
   }
 
-  /// Where `environment`'s settings say the models are, from the root of the package `filePath`
-  /// is in.
-  init(filePath: String, _ environment: [String: String]) throws(ModelsFailure) {
-    let settings: Settings
-    do {
-      settings = try Settings(environment: environment)
-    } catch {
-      throw ModelsFailure(description: error.description)
-    }
-    let origin = Origin(fileID: "", filePath: filePath, line: 0)
-    let root = Property<Int>.root(of: origin)
-    models = Model.path(settings.models ?? "models", from: root)
-    tlc = settings.tlc.map { jar in
-      TLC(jar: Model.path(jar, from: root), environment: environment)
+  /// Where `environment`'s `PROPTASTIC_MODELS` says the models are, else `models`, from the root
+  /// of the package `filePath` is in (else the folder it runs in), and the TLC its
+  /// `PROPTASTIC_TLC` names.
+  init(filePath: String, _ environment: [String: String]) {
+    let current = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    let root = PackageRoot.above(URL(fileURLWithPath: filePath)) ?? current
+    let models = ModelSettings.given(ModelSettings.models, in: environment) ?? "models"
+    self.models = PackageRoot.path(models, from: root)
+    tlc = ModelSettings.given(ModelSettings.tlc, in: environment).map { jar in
+      TLC(jar: PackageRoot.path(jar, from: root), environment: environment)
     }
   }
 
@@ -126,7 +135,7 @@ struct ModelsPlace {
 
   /// Why spec `spec` has no graph: more states than a graph worth committing.
   func undumped(_ spec: String) -> String {
-    "proptastic: \(file(spec + ".tla").path) has more than \(grouped(FollowedModule.mostStates)) "
+    "proptastic: \(file(spec + ".tla").path) has more than \(FollowedModule.mostStatesSaid) "
       + "states, too many for a graph worth committing, so none is written: a test follows it by "
       + "TLC traces"
   }

@@ -1,4 +1,5 @@
 import Foundation
+import ProptasticModels
 
 /// A spec's files beside where its graph goes, `directory`: its module and each it extends there,
 /// and which version of the spec they are (decision 37).
@@ -29,7 +30,7 @@ struct SpecFiles {
     guard let rest = extends?.dropFirst("EXTENDS".count), rest.first?.isWhitespace ?? false else {
       return
     }
-    for other in Self.words(rest) { extended(other, into: &found) }
+    for other in Words.words(rest) { extended(other, into: &found) }
   }
 
   /// The spec's version (decision 37): a `\* version: X` comment line in its module, else `sha256:`
@@ -45,28 +46,6 @@ struct SpecFiles {
     }
     let config = FileManager.default.fileExists(atPath: self.config.path) ? [self.config] : []
     return LakeVersion.hash(directory, modules + config)
-  }
-
-  /// Each word of `text`, a letter or `_` then letters, digits and `_`.
-  static func words(_ text: Substring) -> [String] {
-    spans(text).map { span in String(text[span]) }
-  }
-
-  /// Where each word of `text` is.
-  static func spans(_ text: Substring) -> [Range<Substring.Index>] {
-    var out: [Range<Substring.Index>] = []
-    var rest = text
-    while let from = rest.firstIndex(where: inWord) {
-      let end = rest[from...].firstIndex { character in !inWord(character) } ?? rest.endIndex
-      if !rest[from].isNumber { out.append(from..<end) }
-      rest = rest[end...]
-    }
-    return out
-  }
-
-  /// Whether `character` is a letter, a digit or `_`, as a TLA+ name's are.
-  static func inWord(_ character: Character) -> Bool {
-    character.isLetter || character.isNumber || character == "_"
   }
 }
 

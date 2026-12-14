@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Proptastic
+@testable import ProptasticModels
 
 /// The spec fixtures' folder.
 private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

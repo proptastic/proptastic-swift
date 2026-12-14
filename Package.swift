@@ -23,6 +23,10 @@ let package = Package(
     // `#if PROPTASTIC`, so steps on threads switch inside it (E22): a product of its own, with no
     // test framework in it, as code that isn't a test's depends on it.
     .library(name: "ProptasticSync", targets: ["ProptasticSync"]),
+    // Building the models the tests follow (E31): `Models.build()`, run from an executable of the
+    // package's own before the tests. A product of its own that links neither Testing nor
+    // XCTest, which an ordinary executable can't load on macOS, where they're Xcode's.
+    .library(name: "ProptasticModels", targets: ["ProptasticModels"]),
     // The macros, `@Arbitrary` and `@StepBuilder`, in a product of their own: only a package that uses one builds
     // swift-syntax, so `Proptastic` itself builds without it (the Swift edition plan's Q9).
     .library(name: "ProptasticMacros", targets: ["ProptasticMacros"]),
@@ -43,12 +47,18 @@ let package = Package(
   targets: [
     .target(
       name: "Proptastic",
-      dependencies: ["ProptasticProbes", "ProptasticLoad", "ProptasticSync"],
+      dependencies: ["ProptasticProbes", "ProptasticLoad", "ProptasticSync", "ProptasticModels"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // `Mutex` and the rest, which a schedule sees taken: what the code under test imports.
     .target(
       name: "ProptasticSync",
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // Building the models: TLC run on the modules `Followed` writes, and Lake. Foundation only,
+    // never Testing or XCTest, so an executable that runs it runs anywhere.
+    .target(
+      name: "ProptasticModels",
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // Identifiers with a check, drawn on the core's source.
@@ -112,7 +122,7 @@ let package = Package(
       name: "ProptasticTests",
       dependencies: [
         "Proptastic", "ProptasticIdentifiers", "ProptasticSerials", "ProptasticPaths",
-        "ProptasticInternet", "ProptasticSync",
+        "ProptasticInternet", "ProptasticSync", "ProptasticModels",
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
@@ -120,7 +130,7 @@ let package = Package(
     // (S10). Each starts few, each cheap, as mutastic runs a test against every mutant it reaches.
     .testTarget(
       name: "IntegrationTests",
-      dependencies: ["Proptastic", "ProptasticSync"],
+      dependencies: ["Proptastic", "ProptasticSync", "ProptasticModels"],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // The probes in a build with sanitizer coverage, as `just probes` builds it: its tests are

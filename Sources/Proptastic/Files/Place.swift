@@ -1,4 +1,5 @@
 import Foundation
+import ProptasticModels
 
 /// Where a property's files go (the `files` binding, E4): proptastic's directory, for the manifest,
 /// the events and the counterexamples, and the corpus's folder. Both are found from the package's
@@ -36,13 +37,6 @@ struct Place: Equatable {
 
   /// The nearest folder above `file` that holds a `Package.swift`; nil when none does.
   static func package(above file: URL) -> URL? {
-    var folder = file.standardizedFileURL.deletingLastPathComponent()
-    while !FileManager.default.fileExists(
-      atPath: folder.appendingPathComponent("Package.swift").path)
-    {
-      guard folder.path != "/" else { return nil }
-      folder.deleteLastPathComponent()
-    }
-    return folder
+    PackageRoot.above(file)
   }
 }
