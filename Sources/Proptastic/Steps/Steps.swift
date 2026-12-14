@@ -39,10 +39,20 @@ public struct Steps<S> {
     _ name: String, _ arguments: repeat each D,
     take: @escaping (inout S, repeat (each D).Value) throws -> Void
   ) -> Self {
+    adding(StepName(name), repeat each arguments, take: take)
+  }
+
+  /// The step `name` names, as `adding` adds a step named by its name: what a step builder's
+  /// steps add, pinned as its pin functions.
+  func adding<each D: IntoDomain>(
+    _ name: StepName, _ arguments: repeat each D,
+    take: @escaping (inout S, repeat (each D).Value) throws -> Void
+  ) -> Self {
     var steps = self
-    if kinds.contains(where: { kind in kind.name == name }) {
+    if kinds.contains(where: { kind in kind.name == name.name }) {
       steps.refuse(
-        "there's a step called \(Escaping.quoted(name)) already: a pin names a step by its name")
+        "there's a step called \(Escaping.quoted(name.name)) already: a pin names a step by its "
+          + "name")
     }
     steps.kinds.append(Kind(name, index: kinds.count, repeat each arguments, take: take))
     return steps
@@ -95,22 +105,22 @@ struct Kind<S> {
   let takes: String
   var when: ((S) -> Bool)?
 
-  /// The step at `index`, named `name`, that draws its arguments from `arguments`, each in a span
-  /// of its own, and takes them as `take` does.
+  /// The step at `index`, named and pinned as `name` says, that draws its arguments from
+  /// `arguments`, each in a span of its own, and takes them as `take` does.
   init<each D: IntoDomain>(
-    _ name: String, index: Int, _ arguments: repeat each D,
+    _ name: StepName, index: Int, _ arguments: repeat each D,
     take: @escaping (inout S, repeat (each D).Value) throws -> Void
   ) {
     let made = { (values: (repeat (each D).Value)) in
       var parts: [Any] = []
       repeat parts.append(each values)
-      return DrawnStep<S>(kind: index, said: said(name, parts)) { state in
+      return DrawnStep<S>(kind: index, said: name.said(parts)) { state in
         try take(&state, repeat each values)
       }
     }
     var types: [String] = []
     repeat types.append(String(describing: (each D).Value.self))
-    self.name = name
+    self.name = name.name
     takes = "(" + types.joined(separator: ", ") + ")"
     draw = { source in made((repeat source.draw(each arguments, in: .argument))) }
     pinned = { given in values(given, repeat (each D).Value.self).map(made) }
@@ -128,8 +138,12 @@ func said(_ name: String, _ arguments: [Any]) -> Said {
   let source = Writer().all(arguments).map { sources in
     Spelled.items(open: "step(", items: [.text(Escaping.quoted(name))] + sources, close: ")")
   }
-  return Said(
-    shown: .items(open: name + "(", items: arguments.map(shown), close: ")"), source: source)
+  return Said(shown: shownStep(name, arguments), source: source)
+}
+
+/// A named step as a failure shows it, however it's pinned: `deposit("alice", 1)`.
+func shownStep(_ name: String, _ arguments: [Any]) -> Spelled {
+  .items(open: name + "(", items: arguments.map(shown), close: ")")
 }
 
 /// `given`, a pin's arguments, as values of `types`, one each; nil when there are more or fewer,
