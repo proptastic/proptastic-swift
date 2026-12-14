@@ -1,0 +1,90 @@
+/// What the pin of steps named by their names notes: typed pins come from the step builder (the
+/// `stepBuilder` binding, E12).
+let typedPins = "typed pins come from @StepBuilder"
+
+/// One step as a failure shows it: for people, `withdraw("alice", 1)`, and as the source that pins
+/// it, `step("withdraw", "alice", 1)`, nil when an argument has no source form.
+struct Said: Equatable, Sendable {
+  let shown: Spelled
+  let source: Spelled?
+  /// Whether its pin names the step by its name, `step("withdraw", …)`, so the pin line notes
+  /// where typed pins come from; a step `@StepBuilder` made pins as its own call.
+  var byName = true
+}
+
+/// How a stateful test's run ended (decision 32).
+enum StepEnding: Equatable, Sendable {
+  /// The invariant of this name didn't hold, at the start or after the last step.
+  case broke(String)
+  /// The last step recorded an issue, as a failed `#expect` does.
+  case failed
+  /// The last step threw (the `threw` binding, E11).
+  case threw
+}
+
+/// What a stateful test's run did up to its failure: the steps it took, in order, the last of them
+/// the one that failed or after which an invariant broke; the state's text after it, when the state
+/// has one (the `stateText` binding, E9); and how it ended. A skipped step isn't here, so the steps
+/// replay as listed.
+struct Trace: Equatable, Sendable {
+  var taken: [Said]
+  var state: String?
+  var ending: StepEnding
+
+  /// What keys the bug, so shrinking keeps it: the name of the invariant that broke; nil for a
+  /// step's own failure, which is that failure's bug.
+  var key: String? {
+    guard case .broke(let name) = ending else { return nil }
+    return name
+  }
+
+  /// The line under a step's own failure, `step 3 failed: withdraw("alice", 1)`, or `threw` for
+  /// one that threw; nil when an invariant broke, whose message says it all.
+  var line: String? {
+    let how: String
+    switch ending {
+    case .broke: return nil
+    case .failed: how = "failed"
+    case .threw: how = "threw"
+    }
+    return "step \(taken.count) \(how): \(taken[taken.count - 1].shown.flat)"
+  }
+
+  /// The steps numbered, a line each, and the state after the last where there's a text for it:
+  /// what a failure shows under `shrunk steps:`.
+  var text: String {
+    guard !taken.isEmpty else { return "(none: it failed at the start)" }
+    var lines = taken.enumerated().map { place, said in "\(place + 1). \(said.shown.flat)" }
+    if let state { lines[lines.count - 1] += "    ← " + state }
+    return lines.joined(separator: "\n")
+  }
+
+  /// The pin line, `.example(step("deposit", "alice", 1 as Int64), …)`; nil when an argument has
+  /// no source form.
+  var source: Spelled? {
+    let sources = taken.compactMap(\.source)
+    guard sources.count == taken.count else { return nil }
+    return .items(open: ".example(", items: sources, close: ")")
+  }
+
+  /// What the pin line notes: where typed pins come from, when it names a step by its name.
+  var note: String { taken.contains(where: \.byName) ? typedPins : "" }
+}
+
+/// The message of an invariant that broke after `taken`, or at the start when there are none:
+/// `invariant "money is conserved" broke after step 3: withdraw("alice", 1)`.
+func broke(_ invariant: String, after taken: [Said]) -> String {
+  let name = Escaping.quoted(invariant)
+  guard let last = taken.last else { return "invariant \(name) broke at the start" }
+  return "invariant \(name) broke after step \(taken.count): \(last.shown.flat)"
+}
+
+/// `state`'s text, where its type says it, by `CustomStringConvertible` or
+/// `CustomDebugStringConvertible`, with what can't be seen escaped; nil for any other state, as
+/// `dump`'s text holds addresses that change from run to run (the `stateText` binding, E9).
+func stateText(_ state: Any) -> String? {
+  guard state is CustomStringConvertible || state is CustomDebugStringConvertible else {
+    return nil
+  }
+  return Escaping.visible(String(describing: state))
+}

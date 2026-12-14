@@ -42,6 +42,9 @@ public final class Source {
   private var hints: [UInt64] = []
   /// How many of `hints` leaves have taken.
   private var hinted = 0
+  /// For each choice an integer was drawn in alone, the range it was drawn from: how a search
+  /// puts a number the code compared with into the choice that draws it (decision 71).
+  var encodings: [Int: Whole] = [:]
 
   /// Fresh choices from `seed`: the same seed draws the same choices.
   static func random(_ seed: UInt64) -> Source {
@@ -93,7 +96,7 @@ public final class Source {
   }
 
   /// How many choices have been drawn: where the next draw's first choice goes.
-  var mark: Int { drawn.count }
+  package var mark: Int { drawn.count }
 
   /// The choices drawn from `mark` on.
   func drawn(since mark: Int) -> [Choice] {
@@ -102,17 +105,17 @@ public final class Source {
 
   /// Opens a span labelled `label` at `from`, the next choice unless said, inside the span open
   /// now: what `close` ends. A source that keeps no spans gives none, which closes as nothing.
-  func open(_ label: Label, from: Int? = nil) -> Int? {
+  package func open(_ label: Label, from: Int? = nil) -> Int? {
     recorder?.open(label, from: from ?? mark)
   }
 
   /// Ends `span`, which `open` gave, after the last choice drawn.
-  func close(_ span: Int?) {
+  package func close(_ span: Int?) {
     if let span { recorder?.close(span, at: mark) }
   }
 
   /// A value of `domain` in a span labelled `label`, from `from`, the next choice unless said.
-  func draw<D: IntoDomain>(_ domain: D, in label: Label, from: Int? = nil) -> D.Value {
+  package func draw<D: IntoDomain>(_ domain: D, in label: Label, from: Int? = nil) -> D.Value {
     let span = open(label, from: from)
     defer { close(span) }
     return draw(domain)
@@ -121,7 +124,7 @@ public final class Source {
   /// Says that the edge drawn from `mark` on is what its domain's plain path draws from
   /// `drawing`, which `checked` gave: so shrinking orders it by that value, and can go on from
   /// there to a smaller one.
-  func plainly(from mark: Int, _ drawing: [Choice]?) {
+  package func plainly(from mark: Int, _ drawing: [Choice]?) {
     if let drawing {
       plainly.said(from: mark, to: self.mark, drawing)
     }
@@ -138,7 +141,7 @@ public final class Source {
   /// The choices `domain` draws `value` from, each with its bound, if `from` draws it, as `same`
   /// tells values apart: checked by drawing it, so choices that draw anything else, or none, say
   /// nothing. Nil while this source is itself checking.
-  func checked<D: Domain>(
+  package func checked<D: Domain>(
     _ domain: D, draws value: D.Value, from: [UInt64]?, same: (D.Value, D.Value) -> Bool
   ) -> [Choice]? {
     guard let from, !checking else { return nil }
@@ -157,7 +160,7 @@ public final class Source {
   }
 
   /// Discards this try, `by` saying what rejected it; the first said is kept.
-  func reject(by: String) {
+  package func reject(by: String) {
     rejected = rejected ?? by
   }
 
@@ -180,7 +183,7 @@ public final class Source {
 
   /// A choice in `0...bound`. Drawn at random it is the bound one time in 16; else up to 3, up to
   /// 255, or any, each a third of the rest.
-  func choice(_ bound: UInt64) -> UInt64 {
+  package func choice(_ bound: UInt64) -> UInt64 {
     if let value = writtenAhead(bound) {
       return record(value, bound)
     }
@@ -198,7 +201,7 @@ public final class Source {
   /// A choice in `0...bound` that, drawn at random, is as likely to be any one as another: for
   /// picking among equals, where leaning to small ones would weigh the first more. It's kept as
   /// any choice is, so it replays and shrinks the same way.
-  func even(_ bound: UInt64) -> UInt64 {
+  package func even(_ bound: UInt64) -> UInt64 {
     let value: UInt64
     switch origin {
     case .random(var random):
@@ -227,7 +230,7 @@ public final class Source {
   }
 
   /// A choice of 0 or 1, kept as `1/1` or `0/1`: drawn at random, true with chance `chance`.
-  func flag(_ chance: Double) -> Bool {
+  package func flag(_ chance: Double) -> Bool {
     if let value = writtenAhead(1) {
       return record(value, 1) == 1
     }
@@ -288,7 +291,7 @@ public final class Source {
   /// `flag`, it's kept with itself as its bound, `0/0` or `1/1`: a replay and the shrinker read it
   /// as a flag, but turning each choice up to its bound never turns a `0/0`, so each value is run
   /// once, by the plain path (Java's `edge`).
-  func edge(_ chance: Double) -> Bool {
+  package func edge(_ chance: Double) -> Bool {
     let value: UInt64
     switch origin {
     case .random(var random):

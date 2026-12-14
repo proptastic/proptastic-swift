@@ -50,4 +50,16 @@ import Testing
     #expect(!thrown("left: 3", "E").same(issue("left: 3", at: nil)))
     #expect(!issue("left: 3", at: nil).same(thrown("left: 3", "E")))
   }
+
+  /// A trap at `place`, saying `message`.
+  func trap(_ message: String, at place: String) -> Fault {
+    Fault(message: message, kind: .trapped(at: place))
+  }
+
+  @Test func aTrapIsTheSameAsATrapAtTheSamePlaceOnly() {
+    #expect(trap("A.swift:1: Fatal error", at: "A.swift:1").same(trap("other", at: "A.swift:1")))
+    #expect(!trap("A.swift:1: Fatal error", at: "A.swift:1").same(trap("same", at: "A.swift:2")))
+    #expect(!trap("left: 3", at: "A.swift:1").same(issue("left: 3", at: "A.swift:1")))
+    #expect(!trap("left: 3", at: "E").same(thrown("left: 3", "E")))
+  }
 }

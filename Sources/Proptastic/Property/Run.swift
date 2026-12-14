@@ -4,7 +4,7 @@ import Testing
 /// One run of a property inside the running test: its name, seed and tries, settled before the
 /// first try, and how each try is run and judged.
 struct Run {
-  let test: Test
+  let tested: Tested
   let name: String
   let seed: Seed
   let tries: Int
@@ -18,6 +18,9 @@ struct Run {
   /// What it leaves for the CLI and the next run; nil in proptastic's own tests, which leave
   /// nothing.
   var kept: Kept?
+  /// Its running file, written before each try so a try that traps is named and replayed (S10);
+  /// nil when it keeps none.
+  var watch: Watch?
   /// How the test process was started, which says how its failures are printed.
   var launch: Launch = [:]
 
@@ -27,14 +30,16 @@ struct Run {
     var seed: Seed?
   }
 
-  /// The run inside `test`, or nil when it can't start, having said why through `reporting`: no
+  /// The run inside `tested`, or nil when it can't start, having said why through `reporting`: no
   /// running test to key the stream on and report to, or a setting `launch` gives that can't be
   /// read.
-  static func starting(_ asked: Asked, in test: Test?, launch: Launch, reporting: Reporting)
+  static func starting(_ asked: Asked, in tested: Tested?, launch: Launch, reporting: Reporting)
     -> Run?
   {
-    guard let test else {
-      reporting.say("proptastic: check found no running test: run it inside a Swift Testing @Test")
+    guard let tested else {
+      reporting.say(
+        "proptastic: check found no running test: run it inside a Swift Testing @Test or an "
+          + "XCTest method")
       return nil
     }
     let settings: Settings
@@ -46,7 +51,7 @@ struct Run {
     }
     let seed = asked.seed ?? settings.seed ?? Seed(.random(in: .min ... .max))
     var run = Run(
-      test: test, name: test.name, seed: seed, tries: settings.tries ?? asked.tries ?? 100,
+      tested: tested, name: tested.name, seed: seed, tries: settings.tries ?? asked.tries ?? 100,
       reporting: reporting)
     run.settings = settings
     run.launch = launch
@@ -54,21 +59,40 @@ struct Run {
     return run
   }
 
-  /// Runs one try, in a scope that keeps every issue the try records from the test (S7), and
-  /// says how it went; what it said to `target` goes to `scores`, where the run counts it.
-  func attempt(_ body: @escaping () throws -> Void, scoring scores: Scores? = nil) async
-    -> Outcome
-  {
+  /// Runs one try, `trying` where it's said, in a scope that keeps every issue the try records
+  /// from the test (S7), and says how it went; what it said to `target` goes to `scores`, where
+  /// the run counts it. Under XCTest, where there's no such scope, a `PropertyTestCase` keeps
+  /// them (S9). A try said is written to the running file first, so
+  /// should it trap, the next run replays it.
+  func attempt(
+    _ trying: Trying? = nil, _ body: @escaping () throws -> Void, scoring scores: Scores? = nil
+  ) async -> Outcome {
+    await Scores.$current.withValue(scores) { await attempted(trying, body) }
+  }
+
+  /// One try, as `attempt` runs it, inside its scores' scope.
+  private func attempted(_ trying: Trying?, _ body: @escaping () throws -> Void) async -> Outcome {
     let tried = Tried(body)
+    let watch = self.watch
+    guard let test = tested.test else {
+      Self.watched(trying, by: watch, tried.runUnderXCTest)
+      return tried.outcome
+    }
     let scope = IssueHandlingTrait.compactMapIssues { issue in
       tried.record(issue)
       return nil
     }
     // The scope rethrows only what the try threw, which `tried` has kept already.
-    await Scores.$current.withValue(scores) {
-      try? await scope.provideScope(for: test, testCase: Test.Case.current) { tried.run() }
+    try? await scope.provideScope(for: test, testCase: Test.Case.current) {
+      Self.watched(trying, by: watch, tried.run)
     }
     return tried.outcome
+  }
+
+  /// Runs `body`, written to `watch`'s running file as `trying` first where both are said.
+  private static func watched(_ trying: Trying?, by watch: Watch?, _ body: () -> Void) {
+    guard let watch, let trying else { return body() }
+    watch.around(trying, body)
   }
 
   /// Records `failure`, once, at the property's line: the check's message, then proptastic's
@@ -97,7 +121,7 @@ struct Run {
   /// test's own `.seed(…)` wins over the variable, or where the host can't be told.
   func rerun(from seed: Seed) -> String? {
     guard seeded != "chain" else { return nil }
-    return Rerun.line(test.id, seed: seed, launch: launch, commands: settings.commands)
+    return Rerun.line(tested.id, seed: seed, launch: launch, commands: settings.commands)
   }
 
   /// Records that the run gave up: too many tries discarded for the checks it made.
@@ -134,12 +158,19 @@ struct Reporting {
   /// nowhere unless the test keeps it.
   var warn: (String) -> Void = { _ in }
 
-  /// Each report an issue of the running test, recorded at `sourceLocation`; each pass's line
-  /// printed, and each warning written to stderr.
-  static func issues(at sourceLocation: SourceLocation) -> Reporting {
-    Reporting(
-      say: { text in Issue.record(Comment(rawValue: text), sourceLocation: sourceLocation) },
-      tell: { line in print(line) },
+  /// Each report an issue of the running test, recorded at `origin`, where `forAll(…)` is: a
+  /// failure of the XCTest case running, where one is, else a Swift Testing issue; each pass's
+  /// line printed, and each warning written to stderr.
+  static func issues(at origin: Origin) -> Reporting {
+    let say = { (text: String) in
+      if !recordedOnCase(text, at: origin) {
+        let place = SourceLocation(
+          fileID: origin.fileID, filePath: origin.filePath, line: origin.line, column: 1)
+        Issue.record(Comment(rawValue: text), sourceLocation: place)
+      }
+    }
+    return Reporting(
+      say: say, tell: { line in print(line) },
       warn: { warning in FileHandle.standardError.write(Data((warning + "\n").utf8)) })
   }
 }
@@ -156,41 +187,65 @@ enum Outcome: Equatable {
 /// One try's check, and what it threw and recorded. Shared with the issue scope's handler, which
 /// Swift Testing calls on the try's own task, so a lock keeps it whole.
 final class Tried: @unchecked Sendable {
+  /// The try running on this task, so a stateful test's steps can tell which issues are their own;
+  /// one that checks nothing outside any try.
+  @TaskLocal static var current = Tried {}
+
   private let body: () throws -> Void
   private let lock = NSLock()
   private var thrown: (any Error)?
-  private var issues: [String] = []
-  /// Where the first issue was recorded, where Swift Testing knows.
-  private var place: String?
+  /// Each issue recorded: what it said, and where, where Swift Testing knows.
+  private var issues: [(said: String, at: String?)] = []
 
   init(_ body: @escaping () throws -> Void) {
     self.body = body
   }
 
   func run() {
-    do { try body() } catch { lock.withLock { thrown = error } }
-  }
-
-  func record(_ issue: Issue) {
-    let said = ([String(describing: issue.kind)] + issue.comments.map(\.rawValue))
-    let at = issue.sourceLocation.map { at in "\(at.fileID):\(at.line):\(at.column)" }
-    lock.withLock {
-      place = issues.isEmpty ? at : place
-      issues.append(said.joined(separator: "\n"))
+    Tried.$current.withValue(self) {
+      do { try body() } catch { lock.withLock { thrown = error } }
     }
   }
 
-  /// Failed when it recorded an issue or threw anything but `assume`'s discard; an issue's own
-  /// words win over the error `#require` throws beside it.
+  /// Records `issue`, what it says followed by `adding`, where that's said.
+  func record(_ issue: Issue, adding: String? = nil) {
+    let said = [String(describing: issue.kind)] + issue.comments.map(\.rawValue) + [adding]
+    let at = issue.sourceLocation.map { at in "\(at.fileID):\(at.line):\(at.column)" }
+    record(said.compactMap { $0 }.joined(separator: "\n"), at: at)
+  }
+
+  /// Records an issue that says `said`, recorded at `place`, where that's known.
+  func record(_ said: String, at place: String?) {
+    lock.withLock { issues.append((said: said, at: place)) }
+  }
+
+  /// How many issues it has recorded so far.
+  var recorded: Int { lock.withLock { issues.count } }
+
+  /// The failure the issues recorded after the first `count` say, if any were.
+  func fault(since count: Int) -> Fault? {
+    lock.withLock { issued(since: count) }
+  }
+
+  /// Failed when a stateful test's run failed, recorded an issue, or threw anything but `assume`'s
+  /// discard; a run's failure holds its steps, and an issue's own words win over the error
+  /// `#require` throws beside it.
   var outcome: Outcome {
     lock.withLock {
-      if !issues.isEmpty {
-        return .failed(Fault(message: issues.joined(separator: "\n"), kind: .issue(at: place)))
-      }
+      if let traced = thrown as? Traced { return .failed(traced.fault) }
+      if let fault = issued(since: 0) { return .failed(fault) }
       guard let thrown else { return .passed }
       if thrown is Discarded { return .discarded }
       let type = String(reflecting: Swift.type(of: thrown))
       return .failed(Fault(message: String(describing: thrown), kind: .thrown(type: type)))
     }
+  }
+
+  /// The failure the issues after the first `count` say, at the place of the first; the lock held.
+  private func issued(since count: Int) -> Fault? {
+    guard issues.count > count else { return nil }
+    let since = issues[count...]
+    return Fault(
+      message: since.map(\.said).joined(separator: "\n"), kind: .issue(at: issues[count].at))
   }
 }
