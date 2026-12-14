@@ -14,6 +14,9 @@ final class ModelProcess: ModelLines {
   private let output: FileHandle
   /// What the model has written past the last line read.
   private var unread: [UInt8] = []
+  /// Whether the model's output has ended: it can answer nothing more, so it has stopped,
+  /// though its process may not have ended yet.
+  private var silent = false
 
   /// `executable`, a file, started with `arguments` in `folder`; or why it couldn't be.
   init(_ executable: URL, _ arguments: [String], in folder: URL) throws {
@@ -37,6 +40,8 @@ final class ModelProcess: ModelLines {
   }
 
   func send(_ line: String) throws(ModelFailure) {
+    // A write races the process's end once its output has: refused at once, the same each run.
+    guard !silent else { throw ModelFailure(description: "its output ended") }
     do {
       try input.write(contentsOf: Array((line + "\n").utf8))
     } catch {
@@ -47,7 +52,10 @@ final class ModelProcess: ModelLines {
   func receive() -> String? {
     while !unread.contains(UInt8(ascii: "\n")) {
       let read = output.availableData
-      guard !read.isEmpty else { return unread.isEmpty ? nil : taken() }
+      guard !read.isEmpty else {
+        silent = true
+        return unread.isEmpty ? nil : taken()
+      }
       unread += read
     }
     return taken()

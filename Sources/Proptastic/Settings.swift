@@ -74,19 +74,7 @@ public struct Settings: Equatable, Sendable {
   /// can't be read is an error saying what was given and what to write instead.
   public init(environment: [String: String]) throws(SettingError) {
     let given = { (setting: Setting) in Self.given(setting, in: environment) }
-    if let said = given(.seed) {
-      guard let seed = Seed(parsing: said) else {
-        throw SettingError(Seed.refusal(of: said, where: Setting.seed.variable))
-      }
-      self.seed = seed
-    }
-    if let said = given(.tries) {
-      guard let tries = Int(said), tries >= 0 else {
-        throw SettingError(
-          "proptastic: \(Setting.tries.variable) is \(said), which isn't a whole number of tries.")
-      }
-      self.tries = tries
-    }
+    (seed, tries) = try Self.started(given(.seed), given(.tries))
     shrink = given(.shrink)?.lowercased() != "false"
     dir = given(.dir)
     events = given(.events)?.lowercased() != "false"
@@ -99,6 +87,28 @@ public struct Settings: Equatable, Sendable {
     mutant = given(.mutant)
     models = given(.models)
     (budget, fuzzKeep) = try Self.searching(given(.budget), given(.fuzzKeep))
+  }
+
+  /// `PROPTASTIC_SEED`'s seed and `PROPTASTIC_TRIES`' count, each nil when it's not said: how
+  /// the tries start. Anything else is refused, saying what was given and what to write instead.
+  private static func started(_ seed: String?, _ tries: String?) throws(SettingError) -> (
+    Seed?, Int?
+  ) {
+    var started: (seed: Seed?, tries: Int?) = (nil, nil)
+    if let seed {
+      guard let read = Seed(parsing: seed) else {
+        throw SettingError(Seed.refusal(of: seed, where: Setting.seed.variable))
+      }
+      started.seed = read
+    }
+    if let tries {
+      guard let read = Int(tries), read >= 0 else {
+        throw SettingError(
+          "proptastic: \(Setting.tries.variable) is \(tries), which isn't a whole number of tries.")
+      }
+      started.tries = read
+    }
+    return started
   }
 
   /// `PROPTASTIC_BUDGET`'s duration, nil when it's not said, and `PROPTASTIC_FUZZ_KEEP`'s count,
