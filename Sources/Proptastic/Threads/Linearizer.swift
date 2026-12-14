@@ -84,7 +84,8 @@ final class Linearizer<S> {
   private func placed(_ next: Int, _ done: UInt64, _ order: inout [Int]) throws(Unsearchable)
     -> Bool
   {
-    guard done & (1 << next) == 0, mayGoNext(next, done), try fits(next, done | (1 << next), order) else {
+    guard done & (1 << next) == 0, mayGoNext(next, done), try fits(next, done | (1 << next), order)
+    else {
       return false
     }
     order.append(next)
@@ -169,7 +170,6 @@ final class Linearizer<S> {
     let call = calls[index]
     return run.threads[call.thread][call.number - 1].said.shown.flat
   }
-
 
   /// The state the threads left, as a failure shows it where states are compared.
   var left: String? {

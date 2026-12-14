@@ -62,12 +62,14 @@ func done(_ thread: Int, _ times: ClosedRange<Int>) -> Call {
   }
 
   @Test func aStateIsVisitedOnceAtAKeyByItsHashElseItsEquality() throws {
-    var hashed = Visited<Int, Counter>(Compared(Counter.self))
+    var hashed = Visited<Int, Counter>(try #require(Compared(Counter.self)))
     let firstVisits = [hashed.insert(0, Counter(1)), hashed.insert(0, Counter(1))]
     let more = [hashed.insert(1, Counter(1)), hashed.insert(0, Counter(2))]
     #expect(firstVisits == [true, false] && more == [true, true])
-    var listed = Visited<Int, Unhashed>(Compared(Unhashed.self))
-    let plain = [listed.insert(0, Unhashed(1)), listed.insert(0, Unhashed(1)), listed.insert(0, Unhashed(2))]
+    var listed = Visited<Int, Unhashed>(try #require(Compared(Unhashed.self)))
+    let plain = [
+      listed.insert(0, Unhashed(1)), listed.insert(0, Unhashed(1)), listed.insert(0, Unhashed(2)),
+    ]
     #expect(plain == [true, false, true])
   }
 
@@ -84,7 +86,10 @@ func done(_ thread: Int, _ times: ClosedRange<Int>) -> Call {
     let lost = try compared(calls, left: 1)
     let closest = try lost.check()
     #expect(closest?.fitted.count == 3 && closest?.got == "count 3")
-    #expect(lost.tried == [OrderTried(fitted: ["add()", "add()", "add()"], stopped: "count 3", ended: true)])
+    #expect(
+      lost.tried == [
+        OrderTried(fitted: ["add()", "add()", "add()"], stopped: "count 3", ended: true)
+      ])
     #expect(lost.taken == 15)
   }
 
@@ -102,8 +107,12 @@ func done(_ thread: Int, _ times: ClosedRange<Int>) -> Call {
   }
 
   @Test func howAnOrderEndedReadsAfterItsSteps() {
-    let text = { (order: OrderTried) in pieces(order).map { piece in piece.before + piece.text }.joined() }
-    #expect(text(OrderTried(fitted: [], stopped: "Purse(2)", ended: true)) == "the state ends as Purse(2)")
+    let text = { (order: OrderTried) in
+      pieces(order).map { piece in piece.before + piece.text }.joined()
+    }
+    #expect(
+      text(OrderTried(fitted: [], stopped: "Purse(2)", ended: true)) == "the state ends as Purse(2)"
+    )
     #expect(
       text(OrderTried(fitted: ["pay(1)"], stopped: "Purse(2)", ended: true))
         == "pay(1), and the state ends as Purse(2)")
