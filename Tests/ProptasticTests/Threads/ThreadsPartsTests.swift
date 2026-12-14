@@ -224,6 +224,8 @@ func said(_ text: String) -> Said {
     shown.first = []
     shown.threads = [[said("a")], []]
     #expect(shown.note == typedPins)
+    shown.threads = [[Said(shown: .text("a"), source: .text("a"), byName: false)], []]
+    #expect(shown.note.isEmpty)
     let empty = Interleaving(events: [], first: [], threads: [[], []], line: nil, key: nil)
     #expect(empty.source?.flat == ".example(thread([]), thread([]))")
     #expect(empty.note.isEmpty)
