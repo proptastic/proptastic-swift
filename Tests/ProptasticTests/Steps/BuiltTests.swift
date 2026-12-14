@@ -80,4 +80,17 @@ func typedPurse() -> PurseSteps {
     let labeled = PinFunction("BankingStep.move(_:to:)").labeled([.text("1"), .text("2")])
     #expect(labeled == [.text("1"), .field(prefix: "to: ", value: .text("2"))])
   }
+
+  @Test func aTypedPinTakesAHandleByItsStepBuildersReference() throws {
+    #expect(PinFunction("BankingStep.reset()").owner == "BankingStep")
+    #expect(PinFunction("reset()").owner.isEmpty)
+    let name = StepName("move", pinnedAs: "BankingStep.move(_:to:)")
+    let said = name.said([handle("account", 2), 5 as Int64])
+    #expect(said.shown.flat == "move(account2, 5)")
+    let source = try #require(said.source)
+    #expect(source.flat == "BankingStep.move(BankingStep.account(2), to: 5 as Int64)")
+    #expect(
+      StepName("move").said([handle("account", 2)]).source?.flat
+        == "step(\"move\", handle(\"account\", 2))")
+  }
 }
