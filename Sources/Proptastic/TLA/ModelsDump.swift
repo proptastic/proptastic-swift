@@ -18,14 +18,14 @@ extension ModelsPlace {
         throw ModelsFailure(description: "proptastic: couldn't read \(file(name).path): \(error)")
       }
     }
+    let source = try read(spec + ".tla")
+    let config = try read(spec + ".cfg")
     let followed: FollowedModule
     do {
-      followed = try FollowedModule(spec: try read(spec + ".tla"), config: try read(spec + ".cfg"))
-    } catch let refused as NotFollowable {
-      throw ModelsFailure(
-        description: "proptastic: \(file(spec).path).tla can't be followed: \(refused.reason)")
+      followed = try FollowedModule(spec: source, config: config)
     } catch {
-      throw error as? ModelsFailure ?? ModelsFailure(description: String(describing: error))
+      throw ModelsFailure(
+        description: "proptastic: \(file(spec).path).tla can't be followed: \(error.reason)")
     }
     return try dump(spec, [followed, followed.graph], tlc, into: work)
   }
