@@ -21,8 +21,8 @@
   /// still work there.
   open class PropertyTestCase: XCTestCase {
     #if canImport(Darwin)
-      /// An issue recorded inside a try goes to that try, which fails; any other, to XCTest. Not
-      /// yet run on a Mac.
+      /// An issue recorded inside a try goes to that try, which fails; any other, to XCTest. Apple's
+      /// XCTest calls this on the main thread, where a try runs on a Mac.
       override open func record(_ issue: XCTIssue) {
         let location = issue.sourceCodeContext.location
         let place = location.map { place in "\(place.fileURL.path):\(place.lineNumber)" }
