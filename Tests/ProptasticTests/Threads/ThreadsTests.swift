@@ -71,6 +71,25 @@ import Testing
     #expect(ahead.lent == nil && lent.lent != nil)
   }
 
+  @Test func aStepOnAThreadWhosePreconditionFailsWhereItsDrawnIsLeftOff() throws {
+    let source = Source.replay(
+      try Choices(parsing: "1/1 0/1 1/1 1/1 1/1 1/1 1/1 1/1 0/1 0/99 0/1"))
+    var parts = RunParts<Tally>(count: 1)
+    let drawing = StepDrawing(state: Tally(), pool: Pool())
+    let drew = (0..<4).map { _ in
+      switch parts.drawn(tallies(), from: source, on: drawing) {
+      case .stopped: "stopped"
+      case .left: "left"
+      case .kept(let step, let part): "\(part): \(step.said.shown.flat)"
+      }
+    }
+    #expect(drew == ["0: drop()", "left", "1: add(1)", "stopped"])
+    #expect(parts.parts.map(\.count) == [1, 1])
+    // A first step so drawn takes nothing, should its precondition hold where it's taken.
+    var tally = Tally()
+    #expect(throws: Discarded.self) { try tallies().skipped(1).take(&tally) }
+  }
+
   @Test func aRunDrawsAtMostFiveStepsAPartAndNoFlagPastThem() throws {
     let one = steps { Tally() }.step("drop") { tally in tally.add(-1) }
     let flags = Array(repeating: "1/1 0/1 0/0", count: 15).joined(separator: " ")
