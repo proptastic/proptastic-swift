@@ -7,8 +7,10 @@ import Testing
 /// Under SwiftPM, `swift test --filter '<Module>.<Suite>/<test>\('`: Swift Testing matches the
 /// filter, a regex, against the test's whole id, so it's anchored at the name's `(`; an XCTest
 /// method's, `swift test --filter '<Module>.<Class>/<method>$'`, anchored at its end. Under
-/// `xcodebuild`, `xcodebuild test … -only-testing:'<Target>/<Suite>/<test>()'`, the scheme and
-/// destination left for the reader, as the test can't know them, and each setting written
+/// `xcodebuild`, `xcodebuild test -scheme <scheme> -destination 'id=<device>'
+/// -only-testing:'<Target>/<Suite>/<test>()'`, the scheme and the run destination's id as
+/// xcodebuild tells the test them, with `-testPlan` where the plan isn't the scheme's own; `…`
+/// for the reader to fill in where it doesn't tell them. Each setting is written
 /// `TEST_RUNNER_PROPTASTIC_…`, as only those reach a test there (S12). Each comes after the
 /// seed's variable. With `PROPTASTIC_COMMANDS=proptastic`, which the CLI sets on every run it
 /// starts, it's the CLI's on any host, `proptastic run --only='<id>' --seed=0x…`. Where the host
@@ -63,9 +65,23 @@ enum Rerun {
     case .xcodebuild:
       let only = ([test.moduleName] + test.nameComponents).joined(separator: "/")
       let variables = shaped.map { "TEST_RUNNER_" + $0.written }.joined()
-      return "TEST_RUNNER_PROPTASTIC_SEED=\(seed) \(variables)xcodebuild test … "
-        + "-only-testing:\(quoted(only))"
+      return "TEST_RUNNER_PROPTASTIC_SEED=\(seed) \(variables)xcodebuild test "
+        + "\(scheme(launch.environment)) -only-testing:\(quoted(only))"
     }
+  }
+
+  /// What `xcodebuild test` is told to build and where to run, as xcodebuild tells the test in
+  /// `environment`: the scheme, the test plan where it isn't named for the scheme, and the run
+  /// destination by its device's id; `…` where it doesn't say the scheme and the device. Run where
+  /// xcodebuild ran, as SwiftPM's line is run in the package.
+  static func scheme(_ environment: [String: String]) -> String {
+    guard let scheme = environment["XCODE_SCHEME_NAME"], !scheme.isEmpty,
+      let device = environment["RUN_DESTINATION_DEVICE_UDID"], !device.isEmpty
+    else { return "…" }
+    let plan = environment["XCODE_TEST_PLAN_NAME"].flatMap { plan in
+      plan.isEmpty || plan == scheme ? nil : " -testPlan \(shell(plan))"
+    }
+    return "-scheme \(shell(scheme))\(plan ?? "") -destination \(shell("id=" + device))"
   }
 
   /// `test`'s id as a regex `--filter` matches it by alone, any character a regex reads as syntax

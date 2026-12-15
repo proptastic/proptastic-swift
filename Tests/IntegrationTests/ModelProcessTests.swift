@@ -70,6 +70,33 @@ private final class Said: @unchecked Sendable {
   var all: [String] { lock.withLock { kept } }
 }
 
+/// An `sh` script that ends at once, leaving behind a process of its own that runs while `flag`
+/// is there, 20 seconds at most, and ignores SIGTERM, as stopping a model sends it: what it holds
+/// open of its parent's, as Foundation's way of hearing of its parent's end on Linux, stays open
+/// as long.
+private func leavingBehind(_ flag: URL) -> String {
+  """
+  trap '' TERM
+  touch "\(flag.path)"
+  i=0
+  while [ -e "\(flag.path)" ] && [ $i -lt 200 ]; do sleep 0.1; i=$((i + 1)); done \
+    < /dev/null > /dev/null 2>&1 &
+  """
+}
+
+/// Whether Foundation hears within `seconds` that a process it started, `script` in `sh`, has
+/// ended, once its end is seen without Foundation.
+private func foundationHears(_ script: String, within seconds: TimeInterval) throws -> Bool {
+  let probe = Process()
+  probe.executableURL = URL(fileURLWithPath: "/bin/sh")
+  probe.arguments = ["-c", script]
+  try probe.run()
+  try #require(ChildEnd.awaited(probe.processIdentifier, for: 10))
+  let deadline = Date(timeIntervalSinceNow: seconds)
+  while probe.isRunning && Date() < deadline { usleep(10_000) }
+  return !probe.isRunning
+}
+
 /// The integration tier: each test starts a model, a process of its own.
 @Suite struct ModelProcessTests {
   @Test func aCommandModelIsFollowedFromThePackagesRoot() async throws {
@@ -209,9 +236,88 @@ private final class Said: @unchecked Sendable {
     let folder = scratch()
     let lingering = try script("lingering.sh", in: folder, "echo hello; cat > /dev/null; sleep 30")
     let process = try ModelProcess.started(lingering, [], in: folder)
+    process.limit = 30
     #expect(process.receive() == "hello")
     #expect(!process.ended)
-    process.close()
+    let start = Date()
+    // Stopped, it ends at once: it isn't killed, nor kept waiting for its limit.
+    #expect(process.close() == nil)
+    #expect(Date().timeIntervalSince(start) < 10)
+    #expect(process.ended)
+  }
+
+  @Test func aModelThatIgnoresBeingStoppedIsKilledAtItsLimit() throws {
+    let folder = scratch()
+    // It ignores SIGTERM, as does what it starts, which holds its output open.
+    let stubborn = try script(
+      "stubborn.sh", in: folder, "trap '' TERM; echo hello; sleep 30 & wait")
+    let process = try ModelProcess.started(stubborn, [], in: folder)
+    process.limit = 2
+    #expect(process.receive() == "hello")
+    let start = Date()
+    let warning = process.close()
+    let waited = Date().timeIntervalSince(start)
+    #expect(
+      warning
+        == "proptastic: the model \(stubborn.path) didn't end within 2 seconds of being stopped, "
+        + "so it was killed")
+    #expect(waited >= 2 && waited < 10)
+    // Its output ends at once: what it started was killed with it, as its process group.
+    #expect(process.receive() == nil)
+    #expect(Date().timeIntervalSince(start) < 10)
+  }
+
+  @Test func aModelKilledAtItsLimitIsWarnedOf() async throws {
+    let folder = scratch()
+    let model = try doubling("double.sh", in: folder, hello: doublingHello)
+    let stubborn = try script(
+      "stubborn.sh", in: folder, "trap '' TERM; sh \"\(model.path)\"; sleep 30")
+    let warned = Said()
+    let reporting = Reporting(say: { _ in }, tell: { _ in }, warn: { text in warned.add(text) })
+    let starting = { (_: Settings) throws(ModelFailure) -> ModelSession in
+      let process: ModelProcess
+      do {
+        process = try ModelProcess.started(stubborn, [], in: folder)
+      } catch {
+        throw ModelFailure(description: String(describing: error))
+      }
+      process.limit = 1
+      return try ModelSession(kind: "command", over: process)
+    }
+    let digits = forAll(Digit()).seed(0x5eed).tries(5)
+    await digits.follows(reporting: reporting, starting: starting) { digit in digit * 2 }
+    #expect(
+      warned.all == [
+        "proptastic: the model \(stubborn.path) didn't end within 1 seconds of being stopped, so "
+          + "it was killed"
+      ])
+  }
+
+  /// The hang this guards against: a model that had ended, while Foundation hadn't heard it
+  /// had, kept `close` waiting for good. On Linux, Foundation hears of a child's end once every
+  /// process holding what the child was started with has let go, so a model leaving a process
+  /// behind has ended long before Foundation hears; on a Mac it hears at once, so there this
+  /// proves nothing, and says so as a known issue.
+  @Test func aModelThatEndedIsClosedThoughFoundationHasntHeard() throws {
+    let folder = scratch()
+    let probeFlag = folder.appendingPathComponent("probe")
+    let modelFlag = folder.appendingPathComponent("model")
+    defer {
+      try? FileManager.default.removeItem(at: probeFlag)
+      try? FileManager.default.removeItem(at: modelFlag)
+    }
+    if try foundationHears(leavingBehind(probeFlag), within: 1) {
+      withKnownIssue("Foundation heard at once that a process leaving one behind ended") {
+        Issue.record("this platform's Foundation can't be kept from hearing: nothing is tested")
+      }
+    }
+    let model = try script("leaving.sh", in: folder, "echo hello; " + leavingBehind(modelFlag))
+    let process = try ModelProcess.started(model, [], in: folder)
+    process.limit = 30
+    #expect(process.receive() == "hello")
+    let start = Date()
+    #expect(process.close() == nil)
+    #expect(Date().timeIntervalSince(start) < 10)
     #expect(process.ended)
   }
 
