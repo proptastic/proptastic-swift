@@ -47,7 +47,7 @@ public struct Mutex<Value: ~Copyable>: ~Copyable, @unchecked Sendable {
     _ body: (inout sending Value) throws(E) -> sending Result
   ) throws(E) -> sending Result {
     guard let points = Scheduling.current else { return try guarded(body) }
-    defer { points.unlock(name) }
+    defer { _ = points.unlock(name) }
     guard points.lock(name) == .held else { return try body(&storage.value) }
     return try guarded(body)
   }
@@ -66,7 +66,7 @@ public struct Mutex<Value: ~Copyable>: ~Copyable, @unchecked Sendable {
     case .busy: return nil
     case .over: return try body(&storage.value)
     case .held:
-      defer { points.unlock(name) }
+      defer { _ = points.unlock(name) }
       return try guarded(body)
     }
   }
@@ -80,7 +80,7 @@ public struct Mutex<Value: ~Copyable>: ~Copyable, @unchecked Sendable {
 }
 
 /// What a lock guards.
-private final class Storage<Value: ~Copyable>: @unchecked Sendable {
+final class Storage<Value: ~Copyable>: @unchecked Sendable {
   var value: Value
 
   init(_ value: consuming Value) {

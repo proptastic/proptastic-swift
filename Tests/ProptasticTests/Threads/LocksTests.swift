@@ -53,14 +53,14 @@ import Testing
     #expect(control.take(london, by: 1) == nil)
     #expect(control.options(nil) == [0])
     #expect(control.running == 0 && control.moves == 1)
-    control.letGo(london, by: 1)
+    _ = control.letGo(london, by: 1)
     #expect(control.options(nil) == [0])
     var other = Control(threads: 3, explorer: Explorer(bound: 0))
     _ = (other.take(london, by: 0), other.take(paris, by: 2))
     _ = (other.take(paris, by: 1), other.take(london, by: 0))
-    other.letGo(london, by: 0)
+    _ = other.letGo(london, by: 0)
     #expect(other.waits[1]?.name == "\"Paris\"")
-    control.letGo(london, by: 0)
+    _ = control.letGo(london, by: 0)
     #expect(control.options(nil) == [0, 1])
     #expect(control.take(london, by: 1) == .held)
     #expect(
@@ -103,7 +103,7 @@ import Testing
     control.end(.error("over"))
     #expect(control.take(london, by: 1) == .over)
     #expect(control.tryTake(london, by: 1) == .over)
-    control.letGo(london, by: 0)
+    _ = control.letGo(london, by: 0)
     #expect(control.events == [.held(thread: 0, verb: "locks", lock: "\"London\"")])
   }
 
@@ -143,6 +143,20 @@ import Testing
     draining.running = nil
     draining.leave(after: .seconds(1))
     #expect(draining.ended == .error("over") && draining.leftBehind == [0, 1])
+  }
+}
+
+@Suite struct LetGoTests {
+  @Test func onceOverALetGoSaysWhetherTheThreadHeldItThen() {
+    let london = LockName(.given("London"))
+    let paris = LockName(.given("Paris"))
+    var control = Control(threads: 2, explorer: Explorer(bound: 0))
+    _ = control.take(london, by: 0)
+    let notHeld = control.letGo(paris, by: 0)
+    control.end(.error("over"))
+    let held = control.letGo(london, by: 0)
+    let byAnother = control.letGo(london, by: 1)
+    #expect(!notHeld && held && !byAnother)
   }
 }
 
@@ -213,6 +227,7 @@ import Testing
 final class Scripted: Points, @unchecked Sendable {
   var here = true
   var taken: Taken = .held
+  var unlocks = true
   var told: [String] = []
 
   func point(_ at: String) { told.append(at) }
@@ -224,7 +239,10 @@ final class Scripted: Points, @unchecked Sendable {
     told.append("try")
     return taken
   }
-  func unlock(_ lock: LockName) { told.append("unlock") }
+  func unlock(_ lock: LockName) -> Bool {
+    told.append("unlock")
+    return unlocks
+  }
 }
 
 @Suite struct MutexTests {
