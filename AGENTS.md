@@ -54,7 +54,11 @@ spec, not taste. SwiftLint (`.swiftlint.yml`) holds the limits the formatter can
    carries a comment above it saying why the rule is wrong there; blanket disables are refused.
 8. Name and structure carefully; let the formatter handle whitespace.
 9. Boundaries are asserted in tests, not described in comments.
-10. A test that skips when its inputs are missing has checked nothing.
+10. A test that skips when its inputs are missing has checked nothing. Let the everyday task skip;
+    make CI run one that fails. A test of a real tool too slow or heavy for every machine, TLC
+    (`RealTLCTests`), runs where its variable gives the tool and always in CI, which fails it
+    without one; elsewhere it's reported skipped, saying how to give it, and stand-ins cover the
+    same code for coverage and mutation.
 11. A line should read as a sentence. Name locals for what they hold, in words: no single
     letters but a loop index. A closure's parameters are words too, and in a check they're what
     the failure prints (`xs = [0, 0]`), so name them as the reader should see them.

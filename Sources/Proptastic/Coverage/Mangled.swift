@@ -3,7 +3,9 @@
 /// own modules count, never proptastic's (decision 165, E22).
 enum Mangled {
   /// proptastic's own modules, whose code never counts.
-  static let proptastics: Set<String> = ["Proptastic", "ProptasticProbes", "ProptasticSync"]
+  static let proptastics: Set<String> = [
+    "Proptastic", "ProptasticModels", "ProptasticProbes", "ProptasticSync",
+  ]
 
   /// The module that holds the function named `symbol`; nil when it isn't a Swift name, or its
   /// context isn't a module of its own, as the standard library's (`$ss…`, `$sSa…`) and C's

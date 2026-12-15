@@ -64,6 +64,9 @@ public struct Property<each Value> {
   var trios: [Trio<(repeat each Value)>] = []
   /// Whether its draw is a stateful test's steps, which name their own failure.
   var stateful = false
+  /// What a pass counts its tries as, which its event's `howSure` says: a stateful test's are
+  /// runs.
+  var unit = HowSure.Unit.tries
   /// The outcomes of the model it follows that `.unreachable(…)` says can't come up.
   var unreachable: [Unreachable] = []
 
@@ -176,6 +179,7 @@ public struct Property<each Value> {
     }
     run.kept = asking.origin.map { Kept(run, at: $0, shape: shape) }
     run.following = asking.following
+    run.unit = unit
     guard await crashPasses(&run, launch.environment) else { return }
     await triesRun(run, body)
     run.watch?.finish()
@@ -183,7 +187,9 @@ public struct Property<each Value> {
 
   /// Runs `run`'s tries: the examples, then the counterexample the last run saved, then the
   /// random tries, each only while those before it pass.
-  private func triesRun(_ run: Run, _ body: @escaping (repeat each Value) throws -> Void) async {
+  private func triesRun(_ asked: Run, _ body: @escaping (repeat each Value) throws -> Void) async {
+    var run = asked
+    run.saved = run.kept?.saved()
     let armed: Search.Armed?
     do {
       armed = try run.armed()
@@ -201,7 +207,7 @@ public struct Property<each Value> {
     }
   }
 
-  private func examplesPass(
+  func examplesPass(
     _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
   ) async -> Bool {
     for index in examples.indices {
@@ -228,11 +234,11 @@ public struct Property<each Value> {
       }
     }
     var sources = Sources(run, every: every)
-    guard let count = await tried(&sources, run, body) else { return }
+    guard let count = await tried(&sources, run, body),
+      await laterPasses(sources.ran, run, body)
+    else { return }
     let ranOut = run.ranOut(count, sources)
-    run.passed(
-      count, corpus: sources.fromCorpus(after: count), targets: sources.targeting.bests,
-      ranOut: ranOut)
+    run.passed(count, sources, ranOut: ranOut)
     // A pass its budget cut short tried fewer than it meant to: its budget's line says what ran.
     if ranOut == nil, let line = passLine(run, count, every: every) { run.tell(line) }
   }
@@ -254,7 +260,7 @@ public struct Property<each Value> {
       let trying = Trying.random(seed: run.seed, index: count.tried + count.discarded)
       let attempt = Attempt(source: source, trying: trying)
       switch await climbing(&sources.targeting, run, attempt, { try body(repeat each input) }) {
-      case .passed: count.tried += 1
+      case .passed: sources.passed(&count, on: source)
       case .discarded(let by):
         guard count.discard(by: by, of: sources.limit) else {
           run.giveUp(count)
@@ -262,8 +268,8 @@ public struct Property<each Value> {
         }
       case .failed(let fault):
         let found = sources.found(after: count, on: source)
-        await failed(
-          Caught(found: found, fault: fault, values: drawn(repeat each input)), run, body)
+        let caught = Caught(found: found, fault: fault, values: drawn(repeat each input))
+        await failed(caught, after: sources.ran, run, body)
         return nil
       }
     }

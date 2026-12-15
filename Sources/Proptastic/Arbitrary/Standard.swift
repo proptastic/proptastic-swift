@@ -1,6 +1,7 @@
 // The standard library's types by type, each drawn as its word draws it: the integers as
 // `integers(T.self)`, `Float` as `floats()`, `Double` as `doubles()`, `Bool` as `booleans()`, an
 // `Optional` as `optionals(…)`, and `Array`, `Set` and `Dictionary` as `lists`, `sets` and `maps`.
+// A `Character` has no word of its own (decision 88): it's drawn as one character of `strings()`.
 
 extension Arbitrary where Self: FixedWidthInteger {
   /// Every value, as `integers(T.self)` draws it.
@@ -40,6 +41,14 @@ extension Bool: Arbitrary {
   /// `false` or `true`, as `booleans()` draws it.
   public static func arbitrary(from source: Source, byType: ByType) -> Bool {
     source.draw(booleans())
+  }
+}
+
+extension Character: Arbitrary {
+  /// One character as `strings()` draws each, one choice in strings' order, `a` the simplest; at
+  /// random, an edge character one time in four (E26).
+  public static func arbitrary(from source: Source, byType: ByType) -> Character {
+    source.draw(CodePoints.all)
   }
 }
 

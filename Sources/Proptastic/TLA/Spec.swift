@@ -25,6 +25,12 @@ public struct Spec<S> {
 /// whether the state is within the constants TLC checked the spec with: a step to one that isn't
 /// left the model, and the rest of its run is counted, not checked.
 ///
+/// A spec past 10,000 states has no graph (decision 110). With none, but `Reserve.tla` and
+/// `Reserve.cfg` beside where it goes, the steps are followed by TLC traces: each run's steps are
+/// kept, and once the runs are done each distinct step goes to TLC, `PROPTASTIC_TLC`, once, at the
+/// config's constants. `variables` must then give every variable the spec declares, and only those,
+/// and a number past TLC's 32-bit integers has left the model.
+///
 /// ```swift
 /// struct Counted: Encodable { let i: Int }
 /// let counter = steps { 0 }
@@ -74,11 +80,11 @@ extension StatefulProperty {
     launch: Launch = [:]
   ) async {
     if let refusal { return reporting.say(refusal) }
-    let following: SpecFollowing<S>
+    let following: any SpecRoute<S>
     do throws(ModelFailure) {
       let settings = (try? Settings(environment: launch.environment)) ?? Settings()
       let root = Property<Script<S>>.root(of: property.origin)
-      following = try spec.following(
+      following = try spec.route(
         in: root, settings: settings, environment: launch.environment, unreachable: unreachable)
     } catch {
       return reporting.say(error.description)
@@ -91,7 +97,40 @@ extension StatefulProperty {
   }
 }
 
+/// How one property's runs follow a spec: checked as they go, by its graph, or by TLC once they
+/// ran, by TLC traces (decision 110).
+protocol SpecRoute<State>: Floor {
+  associatedtype State
+  /// What watches the steps for it.
+  var watching: Watching<State> { get }
+}
+
+extension SpecFollowing: SpecRoute {}
+extension SpecTraces: SpecRoute {}
+
 extension Spec {
+  /// One property's runs following the spec, as `following` says, by its graph when it has one;
+  /// with none, but its module and config beside where it goes, by TLC traces (decision 110).
+  func route(
+    in root: URL, settings: Settings, environment: [String: String], unreachable: [Unreachable]
+  ) throws(ModelFailure) -> any SpecRoute<S> {
+    let file = graphFile(in: root, settings: settings)
+    let files = SpecFiles(name: name, directory: file.deletingLastPathComponent())
+    guard !FileManager.default.fileExists(atPath: file.path),
+      FileManager.default.fileExists(atPath: files.config.path),
+      let module = try? String(contentsOf: files.module, encoding: .utf8)
+    else {
+      return try following(
+        in: root, settings: settings, environment: environment, unreachable: unreachable)
+    }
+    let traced = try TracedSpec(files, module: module)
+    try SpecActions.refuse(unreachable, of: name, traced.followed.actions)
+    let invariants = Self.invariants(files, root: root, settings: settings, environment)
+    return SpecTraces(
+      self, traced: traced, version: files.version(graph: file), invariants: invariants,
+      unreachable: unreachable)
+  }
+
   /// One property's runs following the spec, its graph read from where `settings` say models are,
   /// or the path from the package's root `root` it was given, its invariants checked by the TLC
   /// they name, run in `environment`; the actions `unreachable` names left out, each with why; or
@@ -99,23 +138,32 @@ extension Spec {
   func following(
     in root: URL, settings: Settings, environment: [String: String], unreachable: [Unreachable]
   ) throws(ModelFailure) -> SpecFollowing<S> {
-    let models = Model.path(settings.models ?? "models", from: root)
-    let file =
-      graph.map { graph in Model.path(graph, from: root) }
-      ?? models.appendingPathComponent("tla/\(name).dot")
+    let file = graphFile(in: root, settings: settings)
     let read = try Graph.read(name, at: file)
-    if let unknown = unreachable.first(where: { said in !read.actions.contains(said.outcome) }) {
-      throw ModelFailure(
-        description: "proptastic: spec \(name) has no action \(unknown.outcome): it has "
-          + read.actions.joined(separator: ", "))
-    }
+    try SpecActions.refuse(unreachable, of: name, read.actions)
     let files = SpecFiles(name: name, directory: file.deletingLastPathComponent())
-    let tlc = settings.tlc.map { jar in
-      TLC(jar: Model.path(jar, from: root), environment: environment)
-    }
-    let invariants = Invariants(SpecConfig(files), tlc: tlc, mutant: settings.mutant != nil)
+    let invariants = Self.invariants(files, root: root, settings: settings, environment)
     return SpecFollowing(
       self, graph: read, version: files.version(graph: file), invariants: invariants,
       unreachable: unreachable)
+  }
+
+  /// Where its graph goes: where `settings` say models are, or the path from the package's root
+  /// `root` it was given.
+  private func graphFile(in root: URL, settings: Settings) -> URL {
+    let models = Model.path(settings.models ?? "models", from: root)
+    return graph.map { graph in Model.path(graph, from: root) }
+      ?? models.appendingPathComponent("tla/\(name).dot")
+  }
+
+  /// The invariants spec `files`' config names, checked by the TLC `settings` name, its path from
+  /// the package's root `root`, run in `environment`.
+  private static func invariants(
+    _ files: SpecFiles, root: URL, settings: Settings, _ environment: [String: String]
+  ) -> Invariants {
+    let tlc = settings.tlc.map { jar in
+      TLC(jar: Model.path(jar, from: root), environment: environment)
+    }
+    return Invariants(SpecConfig(files), tlc: tlc, mutant: settings.mutant != nil)
   }
 }

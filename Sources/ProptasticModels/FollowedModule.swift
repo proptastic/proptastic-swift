@@ -8,15 +8,15 @@
 ///
 /// The spec's `Next` must be actions joined by `\/`, each perhaps under `\E`: `\E o \in Orders :
 /// Reserve(o) \/ Execute(o)`. Any other shape is refused, saying where.
-struct FollowedModule: Equatable {
+package struct FollowedModule: Equatable {
   /// The module's name, `<Spec>Followed`.
-  let name: String
-  let module: String
-  let config: String
+  package let name: String
+  package let module: String
+  package let config: String
   /// Whether proptastic added `last`.
   let added: Bool
   /// The actions `last` names, in the order `Next` has them: none when the spec keeps it itself.
-  let actions: [String]
+  package let actions: [String]
 
   /// The names proptastic adds: to the module TLC checks, the one it dumps the graph of, and the
   /// one it judges a property's steps by when there's no graph.
@@ -35,7 +35,7 @@ struct FollowedModule: Equatable {
 
   /// The module and config TLC checks for `spec`, given the config it's checked with, which names
   /// its `INIT` and `NEXT`; or why the spec can't be followed.
-  init(spec: String, config: String) throws(NotFollowable) {
+  package init(spec: String, config: String) throws(NotFollowable) {
     let source = Tokens.uncommented(spec)
     let tokens = Tokens.of(source)
     let module = try Self.moduleName(tokens)
@@ -83,6 +83,12 @@ struct FollowedModule: Equatable {
     return FollowedModule(
       name: spec + "Graph", module: module, config: config + "INVARIANT FollowedStates\n",
       added: added, actions: actions)
+  }
+
+  /// The operator its config names after `keyword`, `NEXT FollowedNext`: what judges a step of
+  /// the spec's, and its initial states.
+  package func configured(_ keyword: String) throws(NotFollowable) -> String {
+    try Self.configured(config, keyword)
   }
 
   private static func header(_ name: String, _ module: String) -> String {

@@ -24,7 +24,7 @@ import Testing
 
   @Test(arguments: [
     "$s10Proptastic4SeedV5values6UInt64Vvg", "$s16ProptasticProbes1fyyF",
-    "$s14ProptasticSync5MutexV8withLockyq_q_xzq_YKXEq_YKlF",
+    "$s14ProptasticSync5MutexV8withLockyq_q_xzq_YKXEq_YKlF", "$s16ProptasticModels1fyyF",
     "$s6Reader5parseyxxlF10Proptastic4SeedV_Tg5", "10Proptastic",
   ])
   func proptasticsOwnCodeIsToldByItsModules(symbol: String) {
