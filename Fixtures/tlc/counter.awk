@@ -65,7 +65,7 @@ function allowed(  at, before, did, name, action) {
     if (lines[at] ~ /traced' = "allowed"/) action = quoted(substr(lines[at], index(lines[at], "last'")))
   }
   if (enabled(action, before))
-    printf "<<\"proptastic allowed\", [%s |-> %d]>>\n", name, action == "Reset" ? 0 : before + 1
+    printf "<<\"proptastic allowed\", [%s |-> %d]>>\n", name, (action == "Reset" ? 0 : before + 1)
   for (at = 1; at <= count; at++)
-    if (lines[at] ~ /PrintT\(<<"[A-Za-z]+", /) printf "<<\"%s\", %s>>\n", quoted(lines[at]), did <= most ? "TRUE" : "FALSE"
+    if (lines[at] ~ /PrintT\(<<"[A-Za-z]+", /) printf "<<\"%s\", %s>>\n", quoted(lines[at]), (did <= most ? "TRUE" : "FALSE")
 }
