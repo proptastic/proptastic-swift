@@ -61,7 +61,6 @@ jobs:
       - run: swift --version
       - run: swift test --filter 'PropertyTestCaseTests|ReportedOnCaseTests|PlainCaseTests|TestedTests'
 
-
   # Whether the change can move what the docs' Swift prints on a Mac: the docs, the library, its
   # manifest, the recipes, or this workflow. A push to main always runs it. The paths come from
   # the API, so nothing is checked out.
