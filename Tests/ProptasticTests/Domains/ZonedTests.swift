@@ -73,6 +73,25 @@ private func only(_ wall: Date, in zone: TimeZone) -> InZones<Elements<TimeZone>
         + "zone: TimeZone(identifier: \"Europe/London\")!)")
   }
 
+  /// Foundation gives the names `UTC` and `GMT` the zone of offset zero, equal to `offsets()`'s,
+  /// so a zoned value in one is equal to, and shows as, one at that offset: `Z`, as Java shows
+  /// `ZoneOffset.UTC`. Etc/UTC is a region, shown with its name as Java's `ZoneId` is.
+  @Test func utcShowsAsTheOffsetZeroAndEtcUTCByItsName() throws {
+    let anchor = Date(timeIntervalSinceReferenceDate: 0)
+    let zero = ZonedDateTime(date: anchor, zone: try #require(TimeZone(secondsFromGMT: 0)))
+    for name in ["UTC", "GMT"] {
+      let named = ZonedDateTime(date: anchor, zone: try region(name))
+      #expect(named == zero && named.description == "2001-01-01T00:00Z", "\(name)")
+    }
+    #expect(zero.description == "2001-01-01T00:00Z")
+    let etc = ZonedDateTime(date: anchor, zone: try region("Etc/UTC"))
+    #expect(etc != zero && etc.description == "2001-01-01T00:00Z[Etc/UTC]")
+    let fixed = ZonedDateTime(date: anchor, zone: try #require(TimeZone(secondsFromGMT: 19_800)))
+    #expect(fixed.description == "2001-01-01T05:30+05:30")
+    let london = ZonedDateTime(date: anchor, zone: try region("Europe/London"))
+    #expect(london.description == "2001-01-01T00:00Z[Europe/London]")
+  }
+
   @Test func aRefusedRangeIsSaid() {
     let late = moment(2050, 1, 1)
     #expect(refusal(dateTimes().atLeast(late).atMost(moment(2040, 1, 1)).inZones(offsets())) != nil)

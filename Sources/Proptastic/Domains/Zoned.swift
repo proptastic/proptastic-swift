@@ -26,7 +26,9 @@ public struct ZonedDateTime: Hashable, Sendable, CustomStringConvertible {
     return isFixed ? placed : placed + "[\(zone.identifier)]"
   }
 
-  /// Whether its zone is a fixed offset, as `offsets()` draws, not a region's rules.
+  /// Whether its zone is a fixed offset, as `offsets()` draws, not a region's rules. Foundation
+  /// reads the names `UTC` and `GMT` as the offset zero, as Java's `ZoneOffset.UTC` is, on every
+  /// platform, so they show `Z` with no name; the region zone is `Etc/UTC`, `Z[Etc/UTC]`.
   var isFixed: Bool {
     TimeZone(secondsFromGMT: zone.secondsFromGMT()) == zone
   }
