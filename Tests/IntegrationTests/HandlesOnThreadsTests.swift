@@ -137,6 +137,7 @@ func vaultSteps() -> Steps<Vaults> {
     #expect(thrown && counted.count == 0 && run.first.count == 2)
     #expect(
       source.typed.spans.text
-        == "draw[0,8){steps[0,8){step[0,4){argument[3,4)} step[4,7)}}", "\(source.typed.spans.text)")
+        == "draw[0,8){steps[0,8){step[0,4){argument[3,4)} step[4,7)}}", "\(source.typed.spans.text)"
+    )
   }
 }

@@ -61,6 +61,16 @@ import Testing
     #expect(await failures(forAll(steps { Tally() }).threads(2)).first?.contains("needs") == true)
   }
 
+  @Test func onlyARunWhoseStepsDrawFromWhatItDidIsLeftToItsFirstSchedule() {
+    let ahead = forAll(tallies()).threads(1).property.draw(.random(1))
+    let dropping = steps { Tally() }
+      .step("drop", fromState { (tally: Tally) in 0...tally.total }) { tally, amount in
+        tally.add(-amount)
+      }
+    let lent = forAll(dropping).threads(1).property.draw(.random(1))
+    #expect(ahead.lent == nil && lent.lent != nil)
+  }
+
   @Test func aRunDrawsAtMostFiveStepsAPartAndNoFlagPastThem() throws {
     let one = steps { Tally() }.step("drop") { tally in tally.add(-1) }
     let flags = Array(repeating: "1/1 0/1 0/0", count: 15).joined(separator: " ")
@@ -101,6 +111,7 @@ import Testing
       .example(
         first([
           step("drop"), step("add", 50 as Int64), step("add", 50 as Int64), step("add", 1 as Int64),
+          step("add", 1 as Int64),
         ]),
         thread([]))
     let failure = try #require(await failures(pinned).first)
