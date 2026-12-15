@@ -6,14 +6,25 @@ struct Watching<S> {
   /// Whether the last of the steps taken, the step drawn, which reached the state, is one the spec
   /// allows, or what the run fails with.
   let step: (S, [Said], DrawnStep<S>) throws(Left) -> Void
+  /// Whether the run, ended with no step failing, followed the spec, where its steps are judged
+  /// once it ends; or what it fails with.
+  var end: () throws(Left) -> Void = {}
 }
 
 /// What a run that left the spec it follows fails with: its message, what keys the bug, and what it
-/// says once it's shown.
+/// says once it's shown; and, for a step judged after the run went on, the steps up to it and the
+/// state it reached.
 struct Left: Error {
   let message: String
   let key: String
   let more: Later
+  var through: Through?
+
+  /// The steps a run took up to the step that left the spec, and the state's text after it.
+  struct Through {
+    let taken: [Said]
+    let state: String?
+  }
 }
 
 /// One property's runs following a spec: the spec, and what they reached of it.
@@ -78,7 +89,7 @@ final class SpecFollowing<S> {
     at = matching(graph.initial, projected, step: nil)
     guard at.isEmpty else { return }
     throw failing(
-      "the state steps start from, \(Self.plainly(projected)), isn't "
+      "the state steps start from, \(TLA.plainly(projected)), isn't "
         + "one of spec \(name)'s initial states")
   }
 
@@ -97,7 +108,7 @@ final class SpecFollowing<S> {
     guard did.isEmpty else { return took(step, to: did) }
     // The spec has no such step here, and the code did nothing.
     if allowed.isEmpty, !matching(at, projected, step: nil).isEmpty { return }
-    let detail = Self.detail(
+    let detail = TLA.detail(
       allowed: shown(allowed, projected), before: shown(at, projected), did: projected)
     throw notAllowed(steps, detail, did: projected, step)
   }
@@ -108,11 +119,6 @@ final class SpecFollowing<S> {
     at = did
     taken[step.action, default: 0] += 1
     changed += 1
-  }
-
-  /// `{i=0, j=1}`: a state, for people.
-  static func plainly(_ state: TLAState) -> String {
-    TLA.sorted(state.map { name, value in TLA.Entry(name, value) }).plainly
   }
 
   /// The state's variables, or why the run can't go on.
@@ -171,22 +177,6 @@ final class SpecFollowing<S> {
       "does not follow \(named) (TLA+)\nstep \(steps.count) is not one spec \(name) allows: "
         + "\(steps.last?.shown.flat ?? "")\n" + detail, more: more)
   }
-
-  /// `allowed …`, `did …` and, nearest the state the code reached, `differs …`: what the spec
-  /// allowed from where the run was, what the code did, and what differs; with nothing allowed,
-  /// what `changed` from the state before the step.
-  static func detail(allowed: [TLAState], before: [TLAState], did: TLAState) -> String {
-    let said =
-      allowed.isEmpty
-      ? "nothing: the spec has no such step here"
-      : allowed.map(TLA.variables).joined(separator: " or ")
-    let (label, nearest) = allowed.isEmpty ? ("changed", before) : ("differs", allowed)
-    let found = nearest.map { spec in TLA.differences(from: spec, to: did) }
-      .filter { found in !found.isEmpty }
-      .min { one, other in one.count < other.count }
-    let differs = found.map { found in "\n  \(label) " + found.joined(separator: " · ") } ?? ""
-    return "  allowed \(said)\n  did     \(TLA.variables(did))\(differs)"
-  }
 }
 
 /// A step as the spec names it: its action, `reserve` as `Reserve`, and its arguments as plain
@@ -202,6 +192,12 @@ struct SpecStep {
     shown = drawn.arguments.map { argument in Proptastic.shown(argument).flat }
     let plain = drawn.arguments.compactMap(TLA.plain)
     self.plain = plain.count == drawn.arguments.count ? plain : nil
+  }
+
+  /// The step's `last` as a value, `<<"Reserve", "A">>`: an argument with no plain kind as a
+  /// failure shows it, which TLA+ has no value of.
+  var last: TLA {
+    .seq([.text(action)] + (plain ?? shown.map(TLA.other)))
   }
 
   /// The step's `last` in TLA+, `<<"Reserve", A>>`: a string a model value of `models` written
@@ -223,5 +219,28 @@ struct SpecStep {
     let arguments = said.dropFirst()
     return named == action && arguments.count == plain.count
       && zip(arguments, plain).allSatisfy(TLA.isArgument)
+  }
+}
+
+extension TLA {
+  /// `{i=0, j=1}`: a state, for people.
+  static func plainly(_ state: TLAState) -> String {
+    TLA.sorted(state.map { name, value in TLA.Entry(name, value) }).plainly
+  }
+
+  /// `allowed …`, `did …` and, nearest the state the code reached, `differs …`: what the spec
+  /// allowed from where the run was, what the code did, and what differs; with nothing allowed,
+  /// what `changed` from the state before the step.
+  static func detail(allowed: [TLAState], before: [TLAState], did: TLAState) -> String {
+    let said =
+      allowed.isEmpty
+      ? "nothing: the spec has no such step here"
+      : allowed.map(TLA.variables).joined(separator: " or ")
+    let (label, nearest) = allowed.isEmpty ? ("changed", before) : ("differs", allowed)
+    let found = nearest.map { spec in TLA.differences(from: spec, to: did) }
+      .filter { found in !found.isEmpty }
+      .min { one, other in one.count < other.count }
+    let differs = found.map { found in "\n  \(label) " + found.joined(separator: " · ") } ?? ""
+    return "  allowed \(said)\n  did     \(TLA.variables(did))\(differs)"
   }
 }

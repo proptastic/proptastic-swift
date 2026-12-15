@@ -27,6 +27,10 @@ struct Run {
   var launch: Launch = [:]
   /// The model or the spec it follows, which a pass is held to; nil when it follows none.
   var following: (any Floor)?
+  /// What a pass counts its tries as: tries, runs, or runs on threads.
+  var unit = HowSure.Unit.tries
+  /// The counterexample its last run saved, replayed first; nil when none was, or it keeps none.
+  var saved: Counterexample?
 
   /// What the property itself asked for, before the environment has its say.
   struct Asked {
