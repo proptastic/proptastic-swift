@@ -38,11 +38,9 @@ final class Turns: @unchecked Sendable {
   func take() async {
     await withCheckedContinuation { (turn: CheckedContinuation<Void, Never>) in
       lock.withLock {
-        guard free == 0 else {
-          free -= 1
-          return turn.resume()
-        }
-        waiting.append(turn)
+        guard free > 0 else { return waiting.append(turn) }
+        free -= 1
+        turn.resume()
       }
     }
   }
