@@ -18,12 +18,17 @@ final class ModelProcess: ModelLines {
   /// Whether the model's output has ended: it can answer nothing more, so it has stopped,
   /// though its process may not have ended yet.
   private var silent = false
+  /// The model as it was started: its program and arguments.
+  private let command: String
+  /// How long, in seconds, a model may take to end once it's stopped, before it's killed.
+  var limit: TimeInterval = 10
 
   /// `executable`, a file, started with `arguments` in `folder`; or why it couldn't be.
   init(_ executable: URL, _ arguments: [String], in folder: URL) throws {
     // A model that stops before reading its line would end the test with SIGPIPE: the write
     // fails instead, and the model is said to have stopped.
     signal(SIGPIPE, SIG_IGN)
+    command = ([executable.path] + arguments).joined(separator: " ")
     process = Process()
     process.executableURL = executable
     process.arguments = arguments
@@ -71,15 +76,25 @@ final class ModelProcess: ModelLines {
     return String(bytes: trimmed, encoding: .utf8) ?? ""
   }
 
-  /// Whether the model's process has ended.
-  var ended: Bool { !process.isRunning }
+  /// Whether the model's process has ended, whether or not Foundation has heard it has.
+  var ended: Bool { ChildEnd.seen(process.processIdentifier) }
 
-  /// Ends the model's input, so a model reading its lines to the end stops, then stops it.
-  func close() {
+  /// Ends the model's input, so a model reading its lines to the end stops, then stops it, and
+  /// waits for it to end, `limit` at most: past that, it's killed, and what's returned says so.
+  /// Its end is looked for, not waited on through Foundation, which may never hear of it while
+  /// dispatch is short of threads.
+  @discardableResult
+  func close() -> String? {
     try? input.close()
     // Foundation's own `terminate` signals a process only while it runs.
     process.terminate()
-    process.waitUntilExit()
+    let pid = process.processIdentifier
+    guard !ChildEnd.awaited(pid, for: limit) else { return nil }
+    // Foundation starts a child as the leader of a process group of its own, so what the model
+    // started is killed with it, and nothing it started holds its output open.
+    kill(-pid, SIGKILL)
+    return "proptastic: the model \(command) didn't end within \(grouped(Int(limit))) seconds of "
+      + "being stopped, so it was killed"
   }
 }
 

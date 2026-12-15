@@ -70,6 +70,28 @@ private final class Said: @unchecked Sendable {
   var all: [String] { lock.withLock { kept } }
 }
 
+/// Dispatch's global queues, every quality of service, each given more blocked work than it has
+/// threads, until `release`.
+private final class Starved: Sendable {
+  private let held = DispatchSemaphore(value: 0)
+  private static let blocked = 300
+  private static let services: [DispatchQoS.QoSClass] = [
+    .userInteractive, .userInitiated, .default, .utility, .background,
+  ]
+
+  init() {
+    for service in Self.services {
+      for _ in 0..<Self.blocked {
+        DispatchQueue.global(qos: service).async { [held] in held.wait() }
+      }
+    }
+  }
+
+  func release() {
+    for _ in 0..<(Self.services.count * Self.blocked) { held.signal() }
+  }
+}
+
 /// The integration tier: each test starts a model, a process of its own.
 @Suite struct ModelProcessTests {
   @Test func aCommandModelIsFollowedFromThePackagesRoot() async throws {
@@ -209,9 +231,76 @@ private final class Said: @unchecked Sendable {
     let folder = scratch()
     let lingering = try script("lingering.sh", in: folder, "echo hello; cat > /dev/null; sleep 30")
     let process = try ModelProcess.started(lingering, [], in: folder)
+    process.limit = 30
     #expect(process.receive() == "hello")
     #expect(!process.ended)
-    process.close()
+    let start = Date()
+    // Stopped, it ends at once: it isn't killed, nor kept waiting for its limit.
+    #expect(process.close() == nil)
+    #expect(Date().timeIntervalSince(start) < 10)
+    #expect(process.ended)
+  }
+
+  @Test func aModelThatIgnoresBeingStoppedIsKilledAtItsLimit() throws {
+    let folder = scratch()
+    // It ignores SIGTERM, as does what it starts, which holds its output open.
+    let stubborn = try script(
+      "stubborn.sh", in: folder, "trap '' TERM; echo hello; sleep 30 & wait")
+    let process = try ModelProcess.started(stubborn, [], in: folder)
+    process.limit = 2
+    #expect(process.receive() == "hello")
+    let start = Date()
+    let warning = process.close()
+    let waited = Date().timeIntervalSince(start)
+    #expect(
+      warning
+        == "proptastic: the model \(stubborn.path) didn't end within 2 seconds of being stopped, "
+        + "so it was killed")
+    #expect(waited >= 2 && waited < 10)
+    // Its output ends at once: what it started was killed with it, as its process group.
+    #expect(process.receive() == nil)
+    #expect(Date().timeIntervalSince(start) < 10)
+  }
+
+  @Test func aModelKilledAtItsLimitIsWarnedOf() async throws {
+    let folder = scratch()
+    let model = try doubling("double.sh", in: folder, hello: doublingHello)
+    let stubborn = try script(
+      "stubborn.sh", in: folder, "trap '' TERM; sh \"\(model.path)\"; sleep 30")
+    let warned = Said()
+    let reporting = Reporting(say: { _ in }, tell: { _ in }, warn: { text in warned.add(text) })
+    let starting = { (_: Settings) throws(ModelFailure) -> ModelSession in
+      let process: ModelProcess
+      do {
+        process = try ModelProcess.started(stubborn, [], in: folder)
+      } catch {
+        throw ModelFailure(description: String(describing: error))
+      }
+      process.limit = 1
+      return try ModelSession(kind: "command", over: process)
+    }
+    let digits = forAll(Digit()).seed(0x5eed).tries(5)
+    await digits.follows(reporting: reporting, starting: starting) { digit in digit * 2 }
+    #expect(
+      warned.all == [
+        "proptastic: the model \(stubborn.path) didn't end within 1 seconds of being stopped, so "
+          + "it was killed"
+      ])
+  }
+
+  /// The hang this guards against: a model that had ended, while Foundation, which hears of a
+  /// child's end through dispatch, had no thread to hear it on, kept `close` waiting for good.
+  @Test func aModelIsClosedWhileDispatchHasNoThreadToSpare() throws {
+    let folder = scratch()
+    let ending = try script("ending.sh", in: folder, "echo hello; cat > /dev/null")
+    let process = try ModelProcess.started(ending, [], in: folder)
+    process.limit = 30
+    #expect(process.receive() == "hello")
+    let starved = Starved()
+    defer { starved.release() }
+    let start = Date()
+    #expect(process.close() == nil)
+    #expect(Date().timeIntervalSince(start) < 10)
     #expect(process.ended)
   }
 
