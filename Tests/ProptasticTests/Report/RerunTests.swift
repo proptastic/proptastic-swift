@@ -71,6 +71,34 @@ func rerun(
         + "-only-testing:'ProptasticTests/Ledger/keepsBalance()'")
   }
 
+  @Test func underXcodebuildTheLineNamesTheSchemeAndDeviceXcodebuildSays() throws {
+    let xcode = [
+      "XCTestConfigurationFilePath": "", "XCODE_SCHEME_NAME": "rerun-Package",
+      "XCODE_TEST_PLAN_NAME": "rerun-Package", "RUN_DESTINATION_DEVICE_UDID": "0000-1A",
+    ]
+    let only = "-only-testing:'ProptasticTests/Ledger/keepsBalance()'"
+    #expect(
+      rerun(try testID("Ledger", "keepsBalance()"), xcode, arguments: ["/x/xctest"])
+        == "TEST_RUNNER_PROPTASTIC_SEED=0x5eed xcodebuild test -scheme rerun-Package "
+        + "-destination 'id=0000-1A' \(only)")
+    let planned = xcode.merging(["XCODE_TEST_PLAN_NAME": "Nightly Plan"]) { _, given in given }
+    #expect(
+      Rerun.scheme(planned)
+        == "-scheme rerun-Package -testPlan 'Nightly Plan' -destination 'id=0000-1A'")
+    #expect(
+      Rerun.scheme(xcode.merging(["XCODE_TEST_PLAN_NAME": ""]) { _, given in given })
+        == "-scheme rerun-Package -destination 'id=0000-1A'")
+  }
+
+  @Test(arguments: ["XCODE_SCHEME_NAME", "RUN_DESTINATION_DEVICE_UDID"])
+  func underXcodebuildWithoutTheSchemeOrDeviceTheReaderFillsThemIn(unsaid: String) {
+    var xcode = ["XCODE_SCHEME_NAME": "S", "RUN_DESTINATION_DEVICE_UDID": "D"]
+    xcode[unsaid] = ""
+    #expect(Rerun.scheme(xcode) == "…")
+    xcode[unsaid] = nil
+    #expect(Rerun.scheme(xcode) == "…")
+  }
+
   @Test func theCLIsLineTakesTheTriesAndProfileAsOptions() throws {
     let cli = [
       "commands": "proptastic", "PROPTASTIC_TRIES": "20000", "PROPTASTIC_PROFILE": "pr",

@@ -5,8 +5,10 @@ protocol ModelLines: AnyObject {
   func send(_ line: String) throws(ModelFailure)
   /// The next line the model wrote, without its line break; nil when it stopped without one.
   func receive() -> String?
-  /// Stops the model, once the property is done with it.
-  func close()
+  /// Stops the model, once the property is done with it: nil, or a warning when it had to be
+  /// killed.
+  @discardableResult
+  func close() -> String?
 }
 
 /// Something wrong with a model, as a property's failure says it: it stopped, said an error or
@@ -111,8 +113,9 @@ final class ModelSession {
     return ModelAnswer(outcome: answer["outcome"]?.text ?? "", answer: answer["answer"] ?? .null)
   }
 
-  /// Stops the model.
-  func close() {
+  /// Stops the model: nil, or a warning when it had to be killed.
+  @discardableResult
+  func close() -> String? {
     lines.close()
   }
 }
