@@ -5,6 +5,8 @@ check
 ci
 contract
 coverage
+docs
+docs-output
 fmt
 justfile-check
 lint

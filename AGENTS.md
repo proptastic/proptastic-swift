@@ -23,12 +23,22 @@ just test --filter SeedTests  # one suite's tests
 just coverage      # the tests measured, held to the line-coverage floor (100%)
 just probes        # the coverage probes' tests, in a build with sanitizer coverage
 just pin-contract  # copy proptastic's contract at main (or a commit) and pin it
+just docs          # the docs' Swift compiled and run, each capture held to its run
+just docs-output   # write the docs' captures and docs/swift.json again
 ```
 
 The library builds with Swift 6.2 and later (Brian, 12 Dec 2026), for macOS 15, iOS 18 and
 Linux. On Linux without a toolchain, use the image CI runs in:
 `docker run --rm -v "$PWD":/w -w /w swift:6.2-noble swift test`. SwiftLint isn't part of the
 toolchain: `scripts/swiftlint.sh` fetches the pinned version and checks its checksum.
+
+The Swift proptastic's docs site shows lives in `docs/`, a package of its own that depends on
+this one by path: each snippet is code between `// snippet: <name>` and `// end snippet` that its
+tests compile and run, and each capture what a property there printed, held exactly
+(`docs/output/`). A property that fails on purpose runs only in the child process its capture is
+taken in. `docs/swift.json` gathers both, and proptastic pins it (`scripts/pin-swift.sh` there),
+so a page never shows Swift that doesn't build and run. CI runs it on Linux and on a Mac, as a
+capture must be the same on both: where one differs, say why in the pull request, never mask it.
 
 mutastic runs on this code from its first pull request (`.github/workflows/mutants.yml`): each
 pull request's changed lines, failing on a miss that isn't in `.mutastic/baseline.yaml`, and every

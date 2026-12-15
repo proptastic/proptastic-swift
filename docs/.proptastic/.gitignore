@@ -1,0 +1,6 @@
+# Written by proptastic when it made this folder. It's yours: edit or delete it.
+# fuzz/ holds the inputs a search kept to start the next one from: a cache.
+# corpus/ is a cache too, so it isn't committed: machines each grow their own.
+# Remove its line to commit it. proposals.yaml is meant to be seen by git.
+fuzz/
+corpus/

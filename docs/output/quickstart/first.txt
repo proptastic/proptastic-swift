@@ -1,0 +1,7 @@
+✘ Test sortKeepsSize() recorded an issue at SortTests.swift:20:1: Issue recorded
+↳ Expectation failed: (sort(xs).count → 1) == (xs.count → 2)
+  
+  sortKeepsSize() failed after 4 tries (seed 0x5eed)
+    shrunk counterexample: [0, 0]
+                   pin it: .example([0, 0])
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'SortTests.SortTests/sortKeepsSize\('

@@ -30,12 +30,12 @@ build:
 # Formats the code
 [group('check')]
 fmt:
-    swift format format --in-place --recursive Package.swift Sources Tests
+    swift format format --in-place --recursive Package.swift Sources Tests docs/Package.swift docs/Sources docs/Tests
 
 # Checks the format and every lint, as errors, without the tests
 [group('check')]
 lint:
-    swift format lint --strict --recursive Package.swift Sources Tests
+    swift format lint --strict --recursive Package.swift Sources Tests docs/Package.swift docs/Sources docs/Tests
     "$(sh scripts/swiftlint.sh .build/tools)" lint --quiet
 
 # Runs the tests, or those the arguments pick: just test --filter SeedTests
@@ -43,9 +43,10 @@ lint:
 test *args:
     swift test "$@"
 
-# Everything a pull request needs to pass: the format, the lints, the contract's pin and the tests
+# Everything a pull request needs to pass: the format, the lints, the contract's pin, the tests
+# and the docs' code
 [group('check')]
-check: lint contract test
+check: lint contract test docs
 
 # Runs the tests measured, and fails below the coverage floor: set where the code was, then held
 [group('check')]
@@ -58,9 +59,9 @@ probes:
     sh scripts/probes.sh
 
 # What CI runs on every pull request: the checks, with the tests measured, the probes, a rerun
-# line run, and a package's models built
+# line run, a package's models built, and the docs' code
 [group('ci')]
-ci: lint contract coverage probes rerun models
+ci: lint contract coverage probes rerun models docs
 
 # Runs the rerun line a failing property prints, and checks it runs that one test again
 [group('ci')]
@@ -72,6 +73,21 @@ rerun:
 [group('ci')]
 models:
     sh scripts/models-check.sh
+
+# Runs the code proptastic's docs show for Swift (docs/): every snippet compiled and run, every
+# capture held to what its property prints now, and docs/swift.json to both
+[group('docs')]
+[working-directory('docs')]
+docs:
+    swift test
+
+# Writes the docs' captures again, then docs/swift.json, the snippets and captures proptastic's
+# docs site pins (its scripts/pin-swift.sh), gathered last
+[group('docs')]
+[working-directory('docs')]
+docs-output:
+    PROPTASTIC_DOCS_WRITE=1 swift test --skip ExportTests
+    PROPTASTIC_DOCS_WRITE=1 swift test --filter ExportTests
 
 # Checks the contract's copy is the pinned file, and runs the contract's tests
 [group('contract')]
