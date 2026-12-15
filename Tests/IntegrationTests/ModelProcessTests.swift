@@ -70,26 +70,31 @@ private final class Said: @unchecked Sendable {
   var all: [String] { lock.withLock { kept } }
 }
 
-/// Dispatch's global queues, every quality of service, each given more blocked work than it has
-/// threads, until `release`.
-private final class Starved: Sendable {
-  private let held = DispatchSemaphore(value: 0)
-  private static let blocked = 300
-  private static let services: [DispatchQoS.QoSClass] = [
-    .userInteractive, .userInitiated, .default, .utility, .background,
-  ]
+/// An `sh` script that ends at once, leaving behind a process of its own that runs while `flag`
+/// is there, 20 seconds at most, and ignores SIGTERM, as stopping a model sends it: what it holds
+/// open of its parent's, as Foundation's way of hearing of its parent's end on Linux, stays open
+/// as long.
+private func leavingBehind(_ flag: URL) -> String {
+  """
+  trap '' TERM
+  touch "\(flag.path)"
+  i=0
+  while [ -e "\(flag.path)" ] && [ $i -lt 200 ]; do sleep 0.1; i=$((i + 1)); done \
+    < /dev/null > /dev/null 2>&1 &
+  """
+}
 
-  init() {
-    for service in Self.services {
-      for _ in 0..<Self.blocked {
-        DispatchQueue.global(qos: service).async { [held] in held.wait() }
-      }
-    }
-  }
-
-  func release() {
-    for _ in 0..<(Self.services.count * Self.blocked) { held.signal() }
-  }
+/// Whether Foundation hears within `seconds` that a process it started, `script` in `sh`, has
+/// ended, once its end is seen without Foundation.
+private func foundationHears(_ script: String, within seconds: TimeInterval) throws -> Bool {
+  let probe = Process()
+  probe.executableURL = URL(fileURLWithPath: "/bin/sh")
+  probe.arguments = ["-c", script]
+  try probe.run()
+  try #require(ChildEnd.awaited(probe.processIdentifier, for: 10))
+  let deadline = Date(timeIntervalSinceNow: seconds)
+  while probe.isRunning && Date() < deadline { usleep(10_000) }
+  return !probe.isRunning
 }
 
 /// The integration tier: each test starts a model, a process of its own.
@@ -288,16 +293,28 @@ private final class Starved: Sendable {
       ])
   }
 
-  /// The hang this guards against: a model that had ended, while Foundation, which hears of a
-  /// child's end through dispatch, had no thread to hear it on, kept `close` waiting for good.
-  @Test func aModelIsClosedWhileDispatchHasNoThreadToSpare() throws {
+  /// The hang this guards against: a model that had ended, while Foundation hadn't heard it
+  /// had, kept `close` waiting for good. On Linux, Foundation hears of a child's end once every
+  /// process holding what the child was started with has let go, so a model leaving a process
+  /// behind has ended long before Foundation hears; on a Mac it hears at once, so there this
+  /// proves nothing, and says so as a known issue.
+  @Test func aModelThatEndedIsClosedThoughFoundationHasntHeard() throws {
     let folder = scratch()
-    let ending = try script("ending.sh", in: folder, "echo hello; cat > /dev/null")
-    let process = try ModelProcess.started(ending, [], in: folder)
+    let probeFlag = folder.appendingPathComponent("probe")
+    let modelFlag = folder.appendingPathComponent("model")
+    defer {
+      try? FileManager.default.removeItem(at: probeFlag)
+      try? FileManager.default.removeItem(at: modelFlag)
+    }
+    if try foundationHears(leavingBehind(probeFlag), within: 1) {
+      withKnownIssue("Foundation heard at once that a process leaving one behind ended") {
+        Issue.record("this platform's Foundation can't be kept from hearing: nothing is tested")
+      }
+    }
+    let model = try script("leaving.sh", in: folder, "echo hello; " + leavingBehind(modelFlag))
+    let process = try ModelProcess.started(model, [], in: folder)
     process.limit = 30
     #expect(process.receive() == "hello")
-    let starved = Starved()
-    defer { starved.release() }
     let start = Date()
     #expect(process.close() == nil)
     #expect(Date().timeIntervalSince(start) < 10)
