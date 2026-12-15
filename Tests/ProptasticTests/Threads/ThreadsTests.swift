@@ -59,14 +59,23 @@ import Testing
         "proptastic: an example of steps on threads is thread([…])s, after .threads(n)"
       ])
     #expect(await failures(forAll(steps { Tally() }).threads(2)).first?.contains("needs") == true)
-    let drawsFromState = steps { Tally() }
-      .step("drop", fromState { (tally: Tally) in 0...tally.total }) { tally, amount in
-        tally.add(-amount)
-      }
-    #expect(
-      await failures(forAll(drawsFromState).threads(2)) == [
-        "proptastic: steps on threads don't draw from handles or the state yet"
-      ])
+  }
+
+  @Test func aStepsHandleIsItsRunsOrItsSkippedOrItsMistakeItsFailure() throws {
+    let boxes = handles("box", of: Int.self)
+    let using = steps { Tally() }.step("use", boxes) { tally, box in tally.add(Int64(box)) }
+    let drawn = try #require(using.pinned([step("use", handle("box", 1))]).steps.first)
+    let kept = Pool()
+    kept.keep(2, as: "box")
+    #expect(using.took(drawn, on: Tally(), in: kept) == .done)
+    #expect(using.took(drawn, on: Tally(), in: Pool()) == .skipped)
+    let mistaken = Pool()
+    mistaken.keep("two", as: "box")
+    guard case .failed(let fault) = using.took(drawn, on: Tally(), in: mistaken) else {
+      Issue.record("not failed")
+      return
+    }
+    #expect(fault.message.contains("hold String"), "\(fault.message)")
   }
 
   @Test func aFirstStepThatFailsEndsTheRun() async throws {

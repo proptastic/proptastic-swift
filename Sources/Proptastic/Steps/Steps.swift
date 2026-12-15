@@ -79,6 +79,14 @@ public struct Steps<S> {
   /// drawn as the run takes them (decisions 105, 106 and 167).
   var asItGoes: Bool { kinds.contains { kind in kind.asItGoes } }
 
+  /// The step at `index` drawn where its precondition didn't hold: no arguments drawn, and
+  /// skipped wherever it's taken.
+  func skipped(_ index: Int) -> DrawnStep<S> {
+    let name = kinds[index].name
+    return DrawnStep(
+      kind: index, said: said(name, []), taking: .returns { _ in throw Discarded() }, name: name)
+  }
+
   /// Whether a step awaits, so steps on threads are played on tasks (S13).
   var awaits: Bool { kinds.contains { kind in kind.awaits } }
 
