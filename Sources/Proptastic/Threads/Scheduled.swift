@@ -7,7 +7,7 @@ struct Scheduled<S> {
   var events: [Move] = []
   let state: S
   /// The handles its steps kept: the first steps', which the threads' steps draw.
-  let pool = Pool()
+  let pool: Pool
   var ended: Ended?
   var first: [Int] = []
 }
@@ -75,7 +75,7 @@ extension Steps where S: AnyObject & Sendable {
   /// drawn and each step drawn on the state and the handles the first steps before it left, so
   /// each step of a try is taken once on its first schedule (decisions 109 and 167).
   private func takenFirst(_ run: Threaded<S>) -> Scheduled<S> {
-    var scheduled = Scheduled<S>(state: start())
+    var scheduled = Scheduled<S>(state: start(), pool: Pool())
     if let source = run.lent {
       drawnTaking(run, from: source, &scheduled)
     } else {
