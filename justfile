@@ -8,6 +8,9 @@ set default-list
 # A recipe's arguments reach its commands as "$@", each as it was typed: a glob or a space in one
 # isn't split or expanded again.
 set positional-arguments
+# Every warning fails proptastic's own builds (AGENTS.md's rule 1); Package.swift reads it, so a
+# package that depends on proptastic never inherits it (Xcode suppresses a dependency's warnings).
+export PROPTASTIC_STRICT := "1"
 
 # Turns on the commit message hook
 [group('setup')]

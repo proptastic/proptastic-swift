@@ -51,7 +51,9 @@ Formatting is swift-format's, with the toolchain, configured in `.swift-format`:
 spec, not taste. SwiftLint (`.swiftlint.yml`) holds the limits the formatter can't.
 
 1. Every warning fails the build (`treatAllWarnings(as: .error)`, `--strict`). A warning nobody
-   acts on hides the next one.
+   acts on hides the next one. Package.swift sets it where `just` exports `PROPTASTIC_STRICT`, so
+   a package that depends on proptastic doesn't inherit it: Xcode builds a dependency with
+   `-suppress-warnings`, which conflicts with it.
 2. One formatter, pinned with the toolchain. Layout is not a conversation.
 3. A snippet must stand alone. Code is read without its imports or its file: in a review, a
    chat, an article. Prefer the form that survives being torn out.

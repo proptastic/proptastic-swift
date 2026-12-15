@@ -52,7 +52,8 @@ func recordedOnCase(_ text: String, at origin: Origin) -> Bool {
   #if canImport(XCTest)
     guard let testCase = CaseObserver.shared.current else { return false }
     #if canImport(Darwin)
-      // Apple's XCTest records an issue, with its place. Not yet run on a Mac.
+      // Apple's XCTest records an issue, with its place: off the main thread, on the main
+      // thread's next turn.
       let place = XCTSourceCodeLocation(filePath: origin.filePath, lineNumber: origin.line)
       let context = XCTSourceCodeContext(location: place)
       testCase.record(
