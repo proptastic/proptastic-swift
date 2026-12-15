@@ -14,6 +14,8 @@ final class Hand: TaskExecutor, @unchecked Sendable {
   /// What it's to run, under its lock.
   private let queue = NSCondition()
   private var queued: [Work] = []
+  /// Whether it's to end once it has run what it was given.
+  private var retired = false
 
   /// What it runs: a job of a task that prefers it, or a closure of its own, outside any task.
   private enum Work {
@@ -29,17 +31,29 @@ final class Hand: TaskExecutor, @unchecked Sendable {
     thread.start()
   }
 
-  /// Runs the jobs enqueued on it, one at a time, for as long as the process does.
+  /// Runs the jobs enqueued on it, one at a time, until it's retired with none left to run.
   private func serve() {
-    while true {
-      let work = queue.withLock {
-        while queued.isEmpty { queue.wait() }
-        return queued.removeFirst()
-      }
+    while let work = next() {
       switch work {
       case .job(let job): job.runSynchronously(on: asUnownedTaskExecutor())
       case .plain(let body): body()
       }
+    }
+  }
+
+  /// The next work to run, waiting for some: none once it's retired and has run it all.
+  private func next() -> Work? {
+    queue.withLock {
+      while queued.isEmpty && !retired { queue.wait() }
+      return queued.isEmpty ? nil : queued.removeFirst()
+    }
+  }
+
+  /// Ends its thread once it has run what it was given.
+  func retire() {
+    queue.withLock {
+      retired = true
+      queue.signal()
     }
   }
 
@@ -78,6 +92,14 @@ final class Hands: Sendable {
   static let shared = Hands()
 
   private let idle = Mutex<[Hand]>([])
+  /// The most idle threads it keeps: those past it end, so a burst of checks at once leaves no
+  /// crowd of threads behind, which on Darwin starve the system's own of threads to run on.
+  let most: Int
+
+  /// A pool that keeps at most `most` idle threads, twice the machine's cores unless said.
+  init(most: Int = 2 * ProcessInfo.processInfo.activeProcessorCount) {
+    self.most = most
+  }
 
   /// How many threads it holds.
   var count: Int { idle.withLock { idle in idle.count } }
@@ -97,7 +119,13 @@ final class Hands: Sendable {
   /// those left waiting with it.
   func kept(_ hands: [Hand], left: Set<Int>) {
     let back = hands.indices.filter { index in !left.contains(index) }.map { index in hands[index] }
-    idle.withLock { idle in idle += back }
+    let spare = idle.withLock { idle in
+      idle += back
+      let spare = idle.dropFirst(most)
+      idle.removeLast(spare.count)
+      return spare
+    }
+    for hand in spare { hand.retire() }
   }
 }
 
