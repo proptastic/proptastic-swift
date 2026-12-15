@@ -3,20 +3,28 @@ import XCTest
 
 @testable import Proptastic
 
-#if !canImport(Darwin)
-  /// A `PropertyTestCase` whose own assertions reach XCTest straight through its run, never
-  /// through `PropertyTestCase`'s record, so a fault there can't hide a failing assertion of the
-  /// test's: only what a property records while `property` runs goes through it.
-  class AssertingPropertyTestCase: PropertyTestCase {
-    private var inProperty = false
+/// A `PropertyTestCase` whose own assertions reach XCTest straight through its run, never
+/// through `PropertyTestCase`'s record, so a fault there can't hide a failing assertion of the
+/// test's: only what a property records while `property` runs goes through it.
+class AssertingPropertyTestCase: PropertyTestCase {
+  private var inProperty = false
 
-    /// Runs `body`, what it records going through `PropertyTestCase`, as in any test.
-    func property<Result>(_ body: () async -> Result) async -> Result {
-      inProperty = true
-      defer { inProperty = false }
-      return await body()
+  /// Runs `body`, what it records going through `PropertyTestCase`, as in any test.
+  func property<Result>(_ body: () async -> Result) async -> Result {
+    inProperty = true
+    defer { inProperty = false }
+    return await body()
+  }
+
+  #if canImport(Darwin)
+    override func record(_ issue: XCTIssue) {
+      if inProperty {
+        super.record(issue)
+      } else {
+        testRun?.record(issue)
+      }
     }
-
+  #else
     override func recordFailure(
       withDescription description: String, inFile filePath: String, atLine lineNumber: Int,
       expected: Bool
@@ -29,74 +37,83 @@ import XCTest
           withDescription: description, inFile: filePath, atLine: lineNumber, expected: expected)
       }
     }
-  }
+  #endif
+}
 
-  /// Properties under XCTest, in a class that inherits `PropertyTestCase`: each test passes only
-  /// when no try's failure reached XCTest, as any that did would fail it.
-  final class PropertyTestCaseTests: AssertingPropertyTestCase {
-    func testAFailingAssertionFailsTheTryAndOnlyTheReportIsSaid() async throws {
-      let issues = await property {
-        await reported { reporting in
-          await forAll(Digits()).seed(0x5eed).check(reporting: reporting) { digit in
-            XCTAssertLessThan(digit, 5)
-          }
+/// Properties under XCTest, in a class that inherits `PropertyTestCase`: each test passes only
+/// when no try's failure reached XCTest, as any that did would fail it.
+final class PropertyTestCaseTests: AssertingPropertyTestCase {
+  func testAFailingAssertionFailsTheTryAndOnlyTheReportIsSaid() async throws {
+    let issues = await property {
+      await reported { reporting in
+        await forAll(Digits()).seed(0x5eed).check(reporting: reporting) { digit in
+          XCTAssertLessThan(digit, 5)
         }
       }
-      XCTAssertEqual(issues.count, 1)
-      let lines = try XCTUnwrap(issues.first).split(separator: "\n")
-      let failed = try XCTUnwrap(lines.first)
-      XCTAssertTrue(failed.hasPrefix(#"XCTAssertLessThan failed: ("5") is not less than ("5")"#))
-      XCTAssertTrue(
-        lines.contains(
-          "testAFailingAssertionFailsTheTryAndOnlyTheReportIsSaid failed after 4 tries (seed 0x5eed)"
-        )
+    }
+    XCTAssertEqual(issues.count, 1)
+    let lines = try XCTUnwrap(issues.first).split(separator: "\n")
+    let failed = try XCTUnwrap(lines.first)
+    XCTAssertTrue(failed.hasPrefix(#"XCTAssertLessThan failed: ("5") is not less than ("5")"#))
+    XCTAssertTrue(
+      lines.contains(
+        "testAFailingAssertionFailsTheTryAndOnlyTheReportIsSaid failed after 4 tries (seed 0x5eed)"
       )
-      XCTAssertTrue(lines.contains("  shrunk counterexample: 5"))
-    }
-
-    func testAnExpectFailsTheTrySayingToUseAnAssertion() async throws {
-      let issues = await property {
-        await reported { reporting in
-          await forAll(Digits()).seed(0x5eed).check(reporting: reporting) { digit in
-            #expect(digit < 5)
-          }
-        }
-      }
-      let said = try XCTUnwrap(issues.first)
-      XCTAssertEqual(issues.count, 1)
-      XCTAssertTrue(said.hasPrefix("Expectation failed: (digit → 5) < 5\n" + Tried.lostUnderXCTest))
-      XCTAssertTrue(said.contains("  shrunk counterexample: 5"))
-    }
-
-    func testARequireFailsTheTrySayingToUseAnAssertion() async throws {
-      let issues = await property {
-        await reported { reporting in
-          await forAll(Digits()).seed(0x5eed).check(reporting: reporting) { digit in
-            try #require(digit < 5, "small")
-          }
-        }
-      }
-      let said = try XCTUnwrap(issues.first)
-      XCTAssertTrue(
-        said.hasPrefix("Expectation failed: (digit → 5) < 5\nsmall\n" + Tried.lostUnderXCTest))
-    }
-
-    func testAPassingPropertySaysNothing() async {
-      let issues = await property {
-        await reported { reporting in
-          await forAll(Digits()).check(reporting: reporting) { digit in XCTAssertLessThan(digit, 10)
-          }
-        }
-      }
-      XCTAssertEqual(issues, [])
-    }
+    )
+    XCTAssertTrue(lines.contains("  shrunk counterexample: 5"))
   }
 
-  /// A case's run that keeps each failure saying `kept:` from XCTest, so a test can see a failure
-  /// reach XCTest without failing.
-  final class KeepingRun: XCTestCaseRun {
-    static let kept = Seen()
+  func testAnExpectFailsTheTrySayingToUseAnAssertion() async throws {
+    let issues = await property {
+      await reported { reporting in
+        await forAll(Digits()).seed(0x5eed).check(reporting: reporting) { digit in
+          #expect(digit < 5)
+        }
+      }
+    }
+    let said = try XCTUnwrap(issues.first)
+    XCTAssertEqual(issues.count, 1)
+    XCTAssertTrue(said.hasPrefix("Expectation failed: (digit → 5) < 5\n" + Tried.lostUnderXCTest))
+    XCTAssertTrue(said.contains("  shrunk counterexample: 5"))
+  }
 
+  func testARequireFailsTheTrySayingToUseAnAssertion() async throws {
+    let issues = await property {
+      await reported { reporting in
+        await forAll(Digits()).seed(0x5eed).check(reporting: reporting) { digit in
+          try #require(digit < 5, "small")
+        }
+      }
+    }
+    let said = try XCTUnwrap(issues.first)
+    XCTAssertTrue(
+      said.hasPrefix("Expectation failed: (digit → 5) < 5\nsmall\n" + Tried.lostUnderXCTest))
+  }
+
+  func testAPassingPropertySaysNothing() async {
+    let issues = await property {
+      await reported { reporting in
+        await forAll(Digits()).check(reporting: reporting) { digit in XCTAssertLessThan(digit, 10)
+        }
+      }
+    }
+    XCTAssertEqual(issues, [])
+  }
+}
+
+/// A case's run that keeps each failure saying `kept:` from XCTest, so a test can see a failure
+/// reach XCTest without failing.
+final class KeepingRun: XCTestCaseRun {
+  static let kept = Seen()
+
+  #if canImport(Darwin)
+    override func record(_ issue: XCTIssue) {
+      guard issue.compactDescription.hasPrefix("kept:") else { return super.record(issue) }
+      let place = issue.sourceCodeContext.location
+      KeepingRun.kept.add(
+        "\(issue.compactDescription) at \(place?.fileURL.path ?? "-"):\(place?.lineNumber ?? 0)")
+    }
+  #else
     override func recordFailure(
       withDescription description: String, inFile filePath: String?, atLine lineNumber: Int,
       expected: Bool
@@ -107,23 +124,32 @@ import XCTest
       }
       KeepingRun.kept.add("\(description) at \(filePath ?? "-"):\(lineNumber)")
     }
+  #endif
+}
+
+/// A report outside any try, under XCTest: recorded on the running case, at the property's
+/// place, and on to XCTest.
+final class ReportedOnCaseTests: AssertingPropertyTestCase {
+  override var testRunClass: AnyClass? { KeepingRun.self }
+
+  func testAReportIsRecordedOnTheRunningCaseAtItsPlace() async {
+    let place = Origin(fileID: "M/F.swift", filePath: "/p/F.swift", line: 7)
+    await property { Reporting.issues(at: place).say("kept: reported") }
+    let recorded = await property { recordedOnCase("kept: recorded", at: place) }
+    XCTAssertTrue(recorded)
+    let failures = await kept(2)
+    XCTAssertEqual(failures, ["kept: reported at /p/F.swift:7", "kept: recorded at /p/F.swift:7"])
   }
 
-  /// A report outside any try, under XCTest: recorded on the running case, at the property's
-  /// place, and on to XCTest.
-  final class ReportedOnCaseTests: AssertingPropertyTestCase {
-    override var testRunClass: AnyClass? { KeepingRun.self }
-
-    func testAReportIsRecordedOnTheRunningCaseAtItsPlace() async {
-      let place = Origin(fileID: "M/F.swift", filePath: "/p/F.swift", line: 7)
-      await property { Reporting.issues(at: place).say("kept: reported") }
-      let recorded = await property { recordedOnCase("kept: recorded", at: place) }
-      XCTAssertTrue(recorded)
-      XCTAssertEqual(
-        KeepingRun.kept.all, ["kept: reported at /p/F.swift:7", "kept: recorded at /p/F.swift:7"])
+  /// What the run has kept once it has `count` failures, or after a second: Apple's XCTest takes a
+  /// failure recorded off the main thread as work for the main thread's next turn, not at once.
+  private func kept(_ count: Int) async -> [String] {
+    for _ in 0..<100 where KeepingRun.kept.all.count < count {
+      try? await Task.sleep(nanoseconds: 10_000_000)
     }
+    return KeepingRun.kept.all
   }
-#endif
+}
 
 /// Properties under XCTest in a class that doesn't inherit `PropertyTestCase`.
 final class PlainCaseTests: XCTestCase {

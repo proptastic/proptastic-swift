@@ -7,8 +7,12 @@ included:
   - Package.swift
   - Sources
   - Tests
+  - docs/Package.swift
+  - docs/Sources
+  - docs/Tests
 excluded:
   - .build
+  - docs/.build
 disabled_rules:
   - trailing_comma
   - opening_brace

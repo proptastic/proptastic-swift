@@ -30,6 +30,19 @@ extension Tried {
     "proptastic: under XCTest, #expect and #require inside check are lost and the test would "
     + "pass: use an XCTAssert… or a throw there"
 
+  /// Runs `body` on the thread where an `XCTAssert…` that fails reaches `PropertyTestCase` while
+  /// the try still runs. Apple's XCTest takes an issue raised on another thread as work for its
+  /// main thread, done when the main thread's run loop next turns, after the try has ended; one
+  /// raised on the main thread it records at once. So on a Mac the try runs on the main thread;
+  /// elsewhere, where XCTest records an issue on the thread that raised it, where it is.
+  static func whereXCTestRecords(_ body: @escaping @Sendable () -> Void) async {
+    #if canImport(Darwin)
+      await MainActor.run { body() }
+    #else
+      body()
+    #endif
+  }
+
   /// Runs the try under XCTest: a failure a `PropertyTestCase` records fails it, and so does an
   /// issue Swift Testing records, which XCTest would never see, saying so.
   func runUnderXCTest() {
