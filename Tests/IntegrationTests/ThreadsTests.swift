@@ -233,6 +233,19 @@ func passes() -> Steps<Account> {
     #expect(pool.count == 1)
   }
 
+  @Test func idleThreadsPastTheMostKeptEnd() throws {
+    let pool = Hands(most: 2)
+    let hands = pool.hands(4)
+    pool.kept(hands, left: [])
+    #expect(pool.count == 2)
+    let ended = (0..<200).contains { _ in
+      if hands[2].thread.isFinished && hands[3].thread.isFinished { return true }
+      Thread.sleep(forTimeInterval: 0.01)
+      return false
+    }
+    #expect(ended && !hands[0].thread.isFinished && !hands[1].thread.isFinished)
+  }
+
   @Test func aScheduleGivesItsThreadsBack() throws {
     let pool = Hands()
     let run = try pinned(passes(), [thread([step("pass")]), thread([])], on: 2)
