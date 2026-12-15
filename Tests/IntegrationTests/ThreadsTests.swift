@@ -181,8 +181,9 @@ final class Door: @unchecked Sendable {
       failure.first?.hasPrefix(
         """
         thread 1 didn't come back to proptastic in 300 ms: it's waiting on something proptastic \
-        doesn't schedule (a lock, a semaphore, a sleep, another thread), or it never ends. It's \
-        left running, holding the state, as Swift can't stop a thread
+        doesn't schedule (a lock not from ProptasticSync, a semaphore, a sleep, another thread), \
+        or it never ends. Take its locks from ProptasticSync. It's left running, holding the \
+        state, as Swift can't stop a thread
 
         """) == true, "\(failure)")
   }
@@ -225,11 +226,24 @@ func passes() -> Steps<Account> {
   @Test func aThreadIsKeptForTheNextScheduleButAStuckOne() {
     let pool = Hands()
     let hands = pool.hands(3)
-    pool.kept(hands, stuck: 1)
+    pool.kept(hands, left: [1])
     let again = pool.hands(1)
     #expect(pool.count == 1 && again[0] === hands[2])
-    pool.kept([], stuck: nil)
+    pool.kept([], left: [])
     #expect(pool.count == 1)
+  }
+
+  @Test func idleThreadsPastTheMostKeptEnd() throws {
+    let pool = Hands(most: 2)
+    let hands = pool.hands(4)
+    pool.kept(hands, left: [])
+    #expect(pool.count == 2)
+    let ended = (0..<200).contains { _ in
+      if hands[2].thread.isFinished && hands[3].thread.isFinished { return true }
+      Thread.sleep(forTimeInterval: 0.01)
+      return false
+    }
+    #expect(ended && !hands[0].thread.isFinished && !hands[1].thread.isFinished)
   }
 
   @Test func aScheduleGivesItsThreadsBack() throws {

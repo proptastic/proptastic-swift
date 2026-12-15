@@ -54,6 +54,7 @@ extension Steps where S: AnyObject & Sendable {
   /// with.
   func failed(_ ended: Ended, of run: Threaded<S>, first: [Int]) -> Failing {
     switch ended {
+    case .deadlock(let message): return Failing(message, key: "deadlock")
     case .stuck(let message): return Failing(message, key: "stuck")
     case .error(let message): return Failing(message, key: "error")
     case .failed(let thread, let number, let fault):

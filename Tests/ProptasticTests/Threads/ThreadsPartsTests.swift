@@ -131,7 +131,7 @@ func said(_ text: String) -> Proptastic.Said {
     var control = Control(threads: 1, explorer: Explorer(bound: 0))
     control.done[0] = true
     control.decide(from: nil)
-    #expect(control.over && control.ended == nil && control.stuck == nil)
+    #expect(control.over && control.ended == nil && control.leftBehind.isEmpty)
     control.end(.stuck("stuck"))
     #expect(control.ended == nil)
   }
@@ -150,7 +150,7 @@ func said(_ text: String) -> Proptastic.Said {
     var control = Control(threads: 2, explorer: Explorer(bound: 0))
     control.running = 1
     control.end(.stuck("stuck"))
-    #expect(control.stuck == 1)
+    #expect(control.leftBehind == [1])
   }
 
   @Test func onlyTenTenthsTimedOutInARowWithNoMoveAreTheWholeWait() {

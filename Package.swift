@@ -32,6 +32,10 @@ let package = Package(
   platforms: [.macOS(.v15), .iOS(.v18)],
   products: [
     .library(name: "Proptastic", targets: ["Proptastic"]),
+    // The synchronisation the code under test imports in place of `Synchronization` under
+    // `#if PROPTASTIC`, so steps on threads switch inside it (E22): a product of its own, with no
+    // test framework in it, as code that isn't a test's depends on it.
+    .library(name: "ProptasticSync", targets: ["ProptasticSync"]),
     // Building the models the tests follow (E31): `Models.build()`, run from an executable of the
     // package's own before the tests. A product of its own that links neither Testing nor
     // XCTest, which an ordinary executable can't load on macOS, where they're Xcode's.
@@ -56,7 +60,12 @@ let package = Package(
   targets: [
     .target(
       name: "Proptastic",
-      dependencies: ["ProptasticProbes", "ProptasticLoad", "ProptasticModels"],
+      dependencies: ["ProptasticProbes", "ProptasticLoad", "ProptasticSync", "ProptasticModels"],
+      swiftSettings: swiftWarnings
+    ),
+    // `Mutex` and the rest, which a schedule sees taken: what the code under test imports.
+    .target(
+      name: "ProptasticSync",
       swiftSettings: swiftWarnings
     ),
     // Building the models: TLC run on the modules `Followed` writes, and Lake. Foundation only,
@@ -126,7 +135,7 @@ let package = Package(
       name: "ProptasticTests",
       dependencies: [
         "Proptastic", "ProptasticIdentifiers", "ProptasticSerials", "ProptasticPaths",
-        "ProptasticInternet", "ProptasticModels",
+        "ProptasticInternet", "ProptasticSync", "ProptasticModels",
       ],
       swiftSettings: swiftWarnings
     ),
@@ -134,7 +143,7 @@ let package = Package(
     // (S10). Each starts few, each cheap, as mutastic runs a test against every mutant it reaches.
     .testTarget(
       name: "IntegrationTests",
-      dependencies: ["Proptastic", "ProptasticModels"],
+      dependencies: ["Proptastic", "ProptasticSync", "ProptasticModels"],
       swiftSettings: swiftWarnings
     ),
     // The probes in a build with sanitizer coverage, as `just probes` builds it: its tests are

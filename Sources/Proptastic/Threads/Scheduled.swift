@@ -1,3 +1,5 @@
+@_spi(Points) import ProptasticSync
+
 /// What a schedule did: the steps the threads took, its events, the state they left, how it ended
 /// if not with every thread done, and the first steps it took, by their place among those drawn.
 struct Scheduled<S> {
@@ -22,14 +24,14 @@ extension Steps where S: AnyObject & Sendable {
     let state = scheduled.state
     for (thread, hand) in taking.enumerated() {
       let jobs = run.threads[thread].map { drawn in Job { took(drawn, on: state) } }
-      let worker = Worker(shared: shared, thread: thread)
-      hand.give { worker.takeAll(jobs) }
+      let worker = Worker(shared: shared, thread: thread, hand: hand)
+      hand.give { Scheduling.$points.withValue(worker) { worker.takeAll(jobs) } }
     }
     shared.locked { control in control.decide(from: nil) }
     shared.awaited(Stuck.after)
     // Taken while the schedule is held, so a stuck thread that comes back later changes nothing.
     let control = shared.locked { control in control }
-    pool.kept(taking, stuck: control.stuck)
+    pool.kept(taking, left: control.leftBehind)
     scheduled.calls = control.calls
     scheduled.events = control.events
     scheduled.ended = control.ended
