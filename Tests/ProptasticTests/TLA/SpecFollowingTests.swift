@@ -9,7 +9,9 @@ private let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 
 /// The step `name` drawn with `arguments`, taking nothing.
 private func drawn(_ name: String, _ arguments: [Any] = []) -> DrawnStep<[String: Int]> {
-  DrawnStep(kind: 0, said: said(name, arguments), take: { _ in }, name: name, arguments: arguments)
+  DrawnStep(
+    kind: 0, said: said(name, arguments), taking: .returns { _ in }, name: name,
+    arguments: arguments)
 }
 
 /// Spec `name`'s runs being followed, its graph in the fixtures, the state its variables as they
@@ -132,12 +134,14 @@ private struct Odd: Encodable {
     try counter.started(0)
     #expect(throws: Left.self) {
       try counter.stepped(
-        1, [], DrawnStep(kind: 0, said: said("increment", []), take: { _ in }, name: "increment"))
+        1, [],
+        DrawnStep(
+          kind: 0, said: said("increment", []), taking: .returns { _ in }, name: "increment"))
     }
   }
 
   @Test func aStepWithNoNameOrArgumentsIsNoAction() {
-    let step = SpecStep(DrawnStep<Int>(kind: 0, said: said("", []), take: { _ in }))
+    let step = SpecStep(DrawnStep<Int>(kind: 0, said: said("", []), taking: .returns { _ in }))
     #expect(step.action.isEmpty)
     #expect(step.plain == [])
   }

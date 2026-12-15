@@ -6,7 +6,8 @@ import Testing
 private func drawn(_ name: String, _ arguments: [Any]) -> SpecStep {
   SpecStep(
     DrawnStep<Int>(
-      kind: 0, said: said(name, arguments), take: { _ in }, name: name, arguments: arguments))
+      kind: 0, said: said(name, arguments), taking: .returns { _ in }, name: name,
+      arguments: arguments))
 }
 
 @Suite struct SpecStepTests {

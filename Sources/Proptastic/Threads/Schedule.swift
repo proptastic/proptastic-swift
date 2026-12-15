@@ -60,20 +60,66 @@ final class Shared: @unchecked Sendable {
   }
 
   /// Waits for the schedule to end and its threads to finish their steps, in tenths of `wait`: ten
-  /// in a row with no thread reaching a point is a thread stuck, which ends it, or, once it's
-  /// over, leaves the threads still in a step, waking the threads that wait for their turn.
-  func awaited(_ wait: Duration) {
+  /// in a row with no thread reaching a point is a thread stuck, which `leave` says, waking the
+  /// threads that wait for their turn. On threads, that ends the schedule, or, once it's over,
+  /// leaves the threads still in a step.
+  func awaited(
+    _ wait: Duration,
+    leaving leave: (inout Control, Duration) -> Void = { control, wait in control.leave(after: wait)
+    }
+  ) {
     held {
       var quiet = Quiet(since: control.moves)
       while !control.finished {
         let woken = turn.wait(until: Date().addingTimeInterval(seconds(wait) / 10))
-        if quiet.forTheWholeWait(control.moves, timedOut: !woken) { control.leave(after: wait) }
+        if quiet.forTheWholeWait(control.moves, timedOut: !woken) { leave(&control, wait) }
       }
+    }
+  }
+
+  /// The next job of a schedule on tasks, of the lane it picks, waiting while no lane has one:
+  /// none once the schedule is over, as it is when no lane has one and every thread is done.
+  func nextJob() -> (job: UnownedJob, lane: Int)? {
+    held {
+      while !control.over {
+        switch control.pickJob() {
+        case .job(let job, let lane): return (job, lane)
+        case .differently: control.end(.error(differently))
+        case .none where control.done.allSatisfy({ $0 }): control.end(nil)
+        case .none: turn.wait()
+        }
+      }
+      return nil
     }
   }
 }
 
 extension Control {
+  /// The step `call` says ended, as it went, the clock's time now its end: whether the schedule
+  /// goes on, as it doesn't after the step's own failure, nor once it's over, when the turn goes to
+  /// the next thread still in a step.
+  mutating func ended(_ call: Call) -> Bool {
+    guard !over else {
+      handOn(after: call.thread)
+      return false
+    }
+    if case .failed(let fault) = call.took {
+      end(.failed(thread: call.thread, number: call.number, fault: fault))
+      return false
+    }
+    if let text = call.took.shown { events.append(.ended(thread: call.thread, text: text)) }
+    calls.append(
+      Call(
+        thread: call.thread, number: call.number, start: call.start, end: tick(), took: call.took))
+    return true
+  }
+
+  /// `thread` starts its `number`th step: the clock's time now.
+  mutating func started(_ thread: Int, _ number: Int) -> Int {
+    events.append(.started(thread: thread, number: number))
+    return tick()
+  }
+
   /// No thread came back to a point in `wait`: the running one is stuck, which ends the schedule
   /// unless it was over, and the threads still in a step are left.
   mutating func leave(after wait: Duration) {
@@ -106,25 +152,13 @@ struct Worker: Points {
   /// doesn't after the step's own failure.
   private func take(_ number: Int, _ job: Job) -> Bool {
     let start = shared.locked { control in
-      control.events.append(.started(thread: thread, number: number))
       control.inStep[thread] = true
-      return control.tick()
+      return control.started(thread, number)
     }
     let took = job.take()
     return shared.locked { control in
       control.inStep[thread] = false
-      guard !control.over else {
-        control.handOn(after: thread)
-        return false
-      }
-      if case .failed(let fault) = took {
-        control.end(.failed(thread: thread, number: number, fault: fault))
-        return false
-      }
-      if let text = took.shown { control.events.append(.ended(thread: thread, text: text)) }
-      let call = Call(thread: thread, number: number, start: start, end: control.tick(), took: took)
-      control.calls.append(call)
-      return true
+      return control.ended(Call(thread: thread, number: number, start: start, end: 0, took: took))
     }
   }
 

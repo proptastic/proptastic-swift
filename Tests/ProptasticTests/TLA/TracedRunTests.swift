@@ -28,7 +28,7 @@ private func pair() throws -> SpecTraces<[String: Int]> {
 
 /// Spec Pair's step `up`, drawn, taking nothing.
 private func up() -> DrawnStep<[String: Int]> {
-  DrawnStep(kind: 0, said: said("up", []), take: { _ in }, name: "up", arguments: [])
+  DrawnStep(kind: 0, said: said("up", []), taking: .returns { _ in }, name: "up", arguments: [])
 }
 
 /// The counts `i` and `j`.

@@ -6,7 +6,8 @@ extension StatefulProperty where S: AnyObject & Sendable {
   /// thread's first. A schedule fails on a thread that doesn't come back to a point in 10 seconds,
   /// on a step's own failure on its thread, and on an invariant broken on the state the threads
   /// left. The state is a class the code under test guards itself, shared by every thread, as is
-  /// what the steps capture.
+  /// what the steps capture. Where a step awaits, each thread's steps run in a task of their own,
+  /// one job of any task at a time, every suspension a point (S13).
   ///
   /// ```swift
   /// await forAll(account).threads(2).check()

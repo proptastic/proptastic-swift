@@ -303,3 +303,23 @@ final class Scripted: Points, @unchecked Sendable {
     #expect(count.name.called == .made("Mutex", fileID: #fileID, line: #line - 5))
   }
 }
+
+@Suite struct EndedTests {
+  /// A call of `thread`'s first step, started at 0, that went as `took`.
+  func call(_ thread: Int, _ took: Took) -> Call {
+    Call(thread: thread, number: 1, start: 0, end: 0, took: took)
+  }
+
+  @Test func aStepThatEndedGoesOnUnlessItFailedOrTheScheduleIsOver() {
+    var control = Control(threads: 2, explorer: Explorer(bound: 0))
+    _ = control.tick()
+    let done = control.ended(call(0, .skipped))
+    #expect(done && control.calls == [Call(thread: 0, number: 1, start: 0, end: 1, took: .skipped)])
+    #expect(control.events == [.ended(thread: 0, text: "skipped")])
+    let fault = Fault(message: "no", kind: .issue(at: nil))
+    let failed = control.ended(call(1, .failed(fault)))
+    #expect(!failed && control.ended == .failed(thread: 1, number: 1, fault: fault))
+    let over = control.ended(call(0, .done))
+    #expect(!over && control.calls.count == 1)
+  }
+}

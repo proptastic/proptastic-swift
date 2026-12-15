@@ -13,9 +13,15 @@ import Synchronization
 final class Hand: TaskExecutor, @unchecked Sendable {
   /// What it's to run, under its lock.
   private let queue = NSCondition()
-  private var queued: [UnownedJob] = []
+  private var queued: [Work] = []
   /// Whether it's to end once it has run what it was given.
   private var retired = false
+
+  /// What it runs: a job of a task that prefers it, or a closure of its own, outside any task.
+  private enum Work {
+    case job(UnownedJob)
+    case plain(@Sendable () -> Void)
+  }
   /// The thread it is: told apart from another by its identity.
   private(set) var thread = Thread()
 
@@ -27,13 +33,16 @@ final class Hand: TaskExecutor, @unchecked Sendable {
 
   /// Runs the jobs enqueued on it, one at a time, until it's retired with none left to run.
   private func serve() {
-    while let job = next() {
-      job.runSynchronously(on: asUnownedTaskExecutor())
+    while let work = next() {
+      switch work {
+      case .job(let job): job.runSynchronously(on: asUnownedTaskExecutor())
+      case .plain(let body): body()
+      }
     }
   }
 
-  /// The next job to run, waiting for one: none once it's retired and has run them all.
-  private func next() -> UnownedJob? {
+  /// The next work to run, waiting for some: none once it's retired and has run it all.
+  private func next() -> Work? {
     queue.withLock {
       while queued.isEmpty && !retired { queue.wait() }
       return queued.isEmpty ? nil : queued.removeFirst()
@@ -49,9 +58,18 @@ final class Hand: TaskExecutor, @unchecked Sendable {
   }
 
   func enqueue(_ job: consuming ExecutorJob) {
-    let job = UnownedJob(job)
+    queued(.job(UnownedJob(job)))
+  }
+
+  /// Runs `body` on this thread itself, outside any task, once what it was given before has run.
+  func run(_ body: @escaping @Sendable () -> Void) {
+    queued(.plain(body))
+  }
+
+  /// Runs `work` once what it was given before has run.
+  private func queued(_ work: Work) {
     queue.withLock {
-      queued.append(job)
+      queued.append(work)
       queue.signal()
     }
   }
@@ -59,6 +77,12 @@ final class Hand: TaskExecutor, @unchecked Sendable {
   /// Runs `job` on this thread, in a task that prefers it.
   func give(_ job: @escaping @Sendable () -> Void) {
     Task(executorPreference: self) { job() }
+  }
+
+  /// Runs `body` in a task that prefers this thread, which its structured children and the default
+  /// actors it calls follow.
+  func awaiting(_ body: @escaping @Sendable () async -> Void) {
+    Task(executorPreference: self) { await body() }
   }
 }
 
