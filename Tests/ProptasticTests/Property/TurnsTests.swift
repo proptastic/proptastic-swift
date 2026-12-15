@@ -26,6 +26,11 @@ import Testing
     turns.give()
     await turns.take()
     #expect(order.seen == [1, 2] && turns.waiters == 0)
+    // The one turn is taken again: the next to ask waits.
+    let third = Task { await turns.take() }
+    while turns.waiters < 1 { await Task.yield() }
+    turns.give()
+    await third.value
   }
 }
 
