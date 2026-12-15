@@ -1,9 +1,10 @@
 # The checks every pull request passes, on Linux in the Swift image the library's oldest
 # toolchain is (6.2), and on the newest (6.3): the format and lints, the contract's pin, the
-# tests measured against the coverage floor, and the coverage probes' tests in a build with
-# sanitizer coverage (`just probes`). On macOS, the code that is macOS's own: Apple's XCTest,
-# which records a failure differently from Linux's. Actions and images are pinned to a digest: a
-# tag can be moved.
+# tests measured against the coverage floor, the coverage probes' tests in a build with
+# sanitizer coverage (`just probes`), and the docs' Swift (`just docs`). On macOS, the code that
+# is macOS's own: Apple's XCTest, which records a failure differently from Linux's; and the docs'
+# Swift again, where a change can move what it prints, as a page's code and captures must be the
+# same on both. Actions and images are pinned to a digest: a tag can be moved.
 name: CI
 
 on:
@@ -59,3 +60,79 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: swift --version
       - run: swift test --filter 'PropertyTestCaseTests|ReportedOnCaseTests|PlainCaseTests|TestedTests'
+
+  # Whether the change can move what the docs' Swift prints on a Mac: the docs, the library, its
+  # manifest, the recipes, or this workflow. A push to main always runs it. The paths come from
+  # the API, so nothing is checked out.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      docs: ${{ steps.paths.outputs.docs }}
+    steps:
+      - id: paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          COUNT: ${{ github.event.pull_request.changed_files }}
+          BASE: ${{ github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          DOCS: '^(docs/.*|Sources/.*|Package\.(swift|resolved)|justfile|\.github/workflows/ci\.yml)$'
+        run: |
+          docs=true
+          listed=false
+          case $EVENT in
+            pull_request)
+              gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files" --jq '.[].filename' > files.txt &&
+                [ "$(wc -l < files.txt)" -eq "$COUNT" ] && listed=true
+              ;;
+            merge_group)
+              # The comparison lists at most 300 files: one that long may be cut short.
+              gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD_SHA" --jq '.files[].filename' > files.txt &&
+                [ "$(wc -l < files.txt)" -lt 300 ] && listed=true
+              ;;
+          esac
+          if [ "$listed" = true ]; then
+            grep -qE "$DOCS" files.txt || docs=false
+            echo "The change touches:"
+            sed 's/^/  /' files.txt
+          else
+            echo "Every path counts here, so the docs run on a Mac."
+          fi
+          echo "docs on a Mac: $docs"
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
+
+  # The docs' Swift on a Mac, with Xcode's toolchain: every snippet built and run, and every
+  # capture the same as Linux's, as they're held to one file (`just docs`).
+  docs-macos:
+    name: docs (macOS, Xcode ${{ matrix.xcode }})
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        xcode: ["26.6"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Xcode ${{ matrix.xcode }}
+        env:
+          XCODE_VERSION: ${{ matrix.xcode }}
+        run: |
+          app="/Applications/Xcode_$XCODE_VERSION.app"
+          if [ ! -d "$app" ]; then
+            echo "::error::This runner has no Xcode $XCODE_VERSION. It has: $(echo /Applications/Xcode*.app)"
+            exit 1
+          fi
+          sudo xcode-select --switch "$app/Contents/Developer"
+          xcodebuild -version
+          swift --version
+          sw_vers
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        with:
+          tool: just@1.59.0
+      - run: just docs
