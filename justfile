@@ -67,6 +67,12 @@ ci: lint contract coverage probes rerun models
 rerun:
     sh scripts/rerun-check.sh
 
+# Runs the rerun lines and a crash's replay under xcodebuild, as `rerun` does under SwiftPM: macOS
+# only
+[group('ci')]
+rerun-xcode:
+    sh scripts/rerun-xcode-check.sh
+
 # Builds a sample package's models with `swift run Models`, and checks them with its test where
 # PROPTASTIC_TEST_TLC names TLC
 [group('ci')]

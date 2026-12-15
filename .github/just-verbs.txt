@@ -13,6 +13,7 @@ models
 pin-contract
 probes
 rerun
+rerun-xcode
 setup
 start-here
 test
