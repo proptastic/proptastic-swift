@@ -283,7 +283,7 @@ private func tracing(_ traced: Traced, _ launch: Launch) throws -> SpecTraces<In
 
 /// The step `name`, drawn, taking nothing.
 private func drawn(_ name: String) -> DrawnStep<Int> {
-  DrawnStep(kind: 0, said: took(name), take: { _ in }, name: name, arguments: [])
+  DrawnStep(kind: 0, said: took(name), taking: .returns { _ in }, name: name, arguments: [])
 }
 
 /// The step `name`, with no arguments, as a run says it took it.

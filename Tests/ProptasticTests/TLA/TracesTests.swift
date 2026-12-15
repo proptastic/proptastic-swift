@@ -58,7 +58,9 @@ private func followed(
 
 /// The step `name` drawn with `arguments`, taking nothing.
 private func drawn(_ name: String, _ arguments: [Any] = []) -> DrawnStep<Int> {
-  DrawnStep(kind: 0, said: said(name, arguments), take: { _ in }, name: name, arguments: arguments)
+  DrawnStep(
+    kind: 0, said: said(name, arguments), taking: .returns { _ in }, name: name,
+    arguments: arguments)
 }
 
 /// Spec Counter's runs being followed by TLC traces, none set to judge them.
