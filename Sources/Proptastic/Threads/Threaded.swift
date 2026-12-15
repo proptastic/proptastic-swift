@@ -9,14 +9,33 @@ let mostThreads = 8
 
 /// A try's steps on threads, as drawn or pinned: those taken first, on one thread, then each
 /// thread's. A run is played on every schedule, each time from the same arguments. A class, so it
-/// has no source form of its own: a failure with no interleaving to show pins its seed.
+/// has no source form of its own: a failure with no interleaving to show pins its seed; and so the
+/// first schedule can draw it as it takes the first steps, where the steps draw from what the run
+/// has done (decisions 109 and 167).
 final class Threaded<S>: CustomStringConvertible {
-  let first: [DrawnStep<S>]
-  let threads: [[DrawnStep<S>]]
+  private(set) var first: [DrawnStep<S>]
+  private(set) var threads: [[DrawnStep<S>]]
+  /// The try's source, while the run is still to be drawn, by its first schedule.
+  private(set) var lent: Source?
 
   init(first: [DrawnStep<S>], threads: [[DrawnStep<S>]]) {
     self.first = first
     self.threads = threads
+  }
+
+  /// A run on `count` threads to be drawn from `source` by its first schedule, on the state and
+  /// the handles its first steps leave as they're taken.
+  init(lent source: Source, count: Int) {
+    first = []
+    threads = Array(repeating: [], count: count)
+    lent = source
+  }
+
+  /// It, now drawn as `parts`.
+  func drawn(_ parts: RunParts<S>) {
+    first = parts.parts[0]
+    threads = Array(parts.parts.dropFirst())
+    lent = nil
   }
 
   /// How many steps it drew, first and on each thread, as a failure with no interleaving shows
@@ -27,11 +46,66 @@ final class Threaded<S>: CustomStringConvertible {
   }
 }
 
-/// The runs a try draws: steps one after another, as a stateful run's are, each with the part
-/// it's in drawn before it, 0 for the first steps, else its thread's number (decision 109); each
-/// part 2 steps on average and at most 5, a step drawn for a full part not kept. So shrinking
+/// What drawing one more step of a run on threads did.
+enum Drew<S> {
+  /// The flag said no more, or the run is as long as it may be.
+  case stopped
+  /// A step, kept in the part at `part`, 0 for the first steps.
+  case kept(DrawnStep<S>, part: Int)
+  /// A step drawn for a part that was full, and not kept.
+  case full
+
+  /// Whether no more is drawn.
+  var stopped: Bool {
+    if case .stopped = self { true } else { false }
+  }
+}
+
+/// A run's parts as they're drawn: the first steps, then each thread's. Each step is drawn with
+/// the part it's in before it, 0 for the first steps, else its thread's number (decision 109);
+/// each part 2 steps on average and at most 5, a step drawn for a full part not kept. So shrinking
 /// deletes steps, simplifies arguments, and moves a step from its thread to before the threads by
 /// lowering one choice to 0.
+struct RunParts<S> {
+  private(set) var parts: [[DrawnStep<S>]]
+  /// How likely another step is, each time.
+  private let another: Double
+  /// How many steps may still be drawn.
+  private var left: Int
+
+  /// None drawn yet, of a run on `count` threads.
+  init(count: Int) {
+    parts = Array(repeating: [], count: count + 1)
+    let mean = average * Double(count + 1)
+    another = mean / (mean + 1)
+    left = longestPart * (count + 1)
+  }
+
+  /// The next step of `steps`, drawn from `source`, on `drawing` where the steps draw from what
+  /// the run has done: a step whose precondition doesn't hold of that state draws nothing, and is
+  /// skipped, first or on a thread, as its arguments' domains may rely on it (decision 106), and
+  /// a domain that can't, as a range past its bounds, would trap.
+  mutating func drawn(_ steps: Steps<S>, from source: Source, on drawing: StepDrawing<S>?)
+    -> Drew<S>
+  {
+    let flag = source.mark
+    guard left > 0, source.flag(another) else { return .stopped }
+    left -= 1
+    let step = source.open(.step, from: flag)
+    defer { source.close(step) }
+    let part = Int(source.choice(UInt64(parts.count - 1)))
+    let pick = Int(source.choice(UInt64(steps.kinds.count - 1)))
+    let kind = steps.kinds[pick]
+    let skipped = drawing.map { drawing in !kind.allows(drawing.state) } == true
+    let drawn = skipped ? steps.skipped(pick) : kind.draw(source, drawing)
+    guard parts[part].count < longestPart else { return .full }
+    parts[part].append(drawn)
+    return .kept(drawn, part: part)
+  }
+}
+
+/// The runs a try draws where no step draws from what the run has done: all at once, ahead of the
+/// first schedule.
 struct ThreadsDomain<S>: Domain {
   let steps: Steps<S>
   let count: Int
@@ -39,19 +113,11 @@ struct ThreadsDomain<S>: Domain {
   func draw(_ source: Source) -> Threaded<S> {
     let span = source.open(.steps)
     defer { source.close(span) }
-    var parts = Array(repeating: [DrawnStep<S>](), count: count + 1)
-    let mean = average * Double(count + 1)
-    for _ in 0..<(longestPart * (count + 1)) {
-      let flag = source.mark
-      guard source.flag(mean / (mean + 1)) else { break }
-      let step = source.open(.step, from: flag)
-      let part = Int(source.choice(UInt64(count)))
-      let pick = Int(source.choice(UInt64(steps.kinds.count - 1)))
-      let drawn = steps.kinds[pick].draw(source, nil)
-      source.close(step)
-      if parts[part].count < longestPart { parts[part].append(drawn) }
+    var parts = RunParts<S>(count: count)
+    while true {
+      if case .stopped = parts.drawn(steps, from: source, on: nil) { break }
     }
-    return Threaded(first: parts[0], threads: Array(parts.dropFirst()))
+    return Threaded(first: parts.parts[0], threads: Array(parts.parts.dropFirst()))
   }
 }
 

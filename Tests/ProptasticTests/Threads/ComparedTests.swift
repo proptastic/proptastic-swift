@@ -45,7 +45,7 @@ func compared(_ calls: [Call], left: Int64, steps: Steps<Counter> = counts()) th
 {
   let threaded = try steps.pinned(
     Array(repeating: thread([step("add")]), count: calls.count), on: calls.count)
-  return Linearizer(steps, threaded, Scheduled(calls: calls, state: Counter(left)))
+  return Linearizer(steps, threaded, Scheduled(calls: calls, state: Counter(left), pool: Pool()))
 }
 
 /// How many times numbers were compared.

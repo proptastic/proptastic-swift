@@ -31,8 +31,11 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
     steps = stateful.steps
     self.count = count
     let (steps, threads) = (stateful.steps, count)
+    let asItGoes = steps.asItGoes
     property = Property<Threaded<S>>(refusal: nil, at: stateful.property.origin) { apart in
-      apart.next().draw(ThreadsDomain(steps: steps, count: threads), in: .draw)
+      let source = apart.next()
+      guard !asItGoes else { return Threaded(lent: source, count: threads) }
+      return source.draw(ThreadsDomain(steps: steps, count: threads), in: .draw)
     }
     property.names = [nil]
     property.unit = .threadedRuns
@@ -102,9 +105,6 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
 private func refused<S>(_ stateful: StatefulProperty<S>, on count: Int) -> String? {
   guard (1...mostThreads).contains(count) else {
     return "proptastic: .threads(n) takes 1 to \(mostThreads) threads: \(count)"
-  }
-  guard !stateful.steps.asItGoes else {
-    return "proptastic: steps on threads don't draw from handles or the state yet"
   }
   guard stateful.property.examples.isEmpty else {
     return "proptastic: an example of steps on threads is thread([…])s, after .threads(n)"

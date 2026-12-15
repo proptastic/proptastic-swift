@@ -103,8 +103,8 @@ final class Linearizer<S> {
   /// Whether step `next`, after `order`, ends one at a time as it did on its thread, with every
   /// invariant holding, and leaves a state not already searched from with the steps `done`.
   private func fits(_ next: Int, _ done: UInt64, _ order: [Int]) throws(Unsearchable) -> Bool {
-    let state = try replayed(order)
-    let took = take(calls[next], on: state)
+    let (state, pool) = try replayed(order)
+    let took = take(calls[next], on: state, in: pool)
     var broken: Int?
     let got: String?
     if case .failed(let fault) = took {
@@ -125,27 +125,29 @@ final class Linearizer<S> {
   /// compared.
   private func endsTheSame(_ order: [Int]) throws(Unsearchable) -> Bool {
     guard let compared else { return true }
-    let ended = try replayed(order)
+    let ended = try replayed(order).state
     guard !compared.equal(ended, shared) else { return true }
     note(order, call: nil, got: compared.text(ended), invariant: nil)
     return false
   }
 
-  /// A new state with the first steps taken on it, then `order`'s, one at a time.
-  private func replayed(_ order: [Int]) throws(Unsearchable) -> S {
+  /// A new state with the first steps taken on it, then `order`'s, one at a time, and the
+  /// handles they kept.
+  private func replayed(_ order: [Int]) throws(Unsearchable) -> (state: S, pool: Pool) {
     let state = steps.start()
-    for index in first { _ = steps.alone(run.first[index], on: state) }
+    let pool = Pool()
+    for index in first { _ = steps.alone(run.first[index], on: state, in: pool) }
     for next in order {
       taken += 1
       guard taken <= budget else { throw Unsearchable() }
-      _ = take(calls[next], on: state)
+      _ = take(calls[next], on: state, in: pool)
     }
-    return state
+    return (state, pool)
   }
 
-  /// Takes `call`'s step on `state`, one at a time.
-  private func take(_ call: Call, on state: S) -> Took {
-    steps.alone(run.threads[call.thread][call.number - 1], on: state)
+  /// Takes `call`'s step on `state`, one at a time, its handles from `pool`.
+  private func take(_ call: Call, on state: S, in pool: Pool) -> Took {
+    steps.alone(run.threads[call.thread][call.number - 1], on: state, in: pool)
   }
 
   /// The order searched as far as `order`, stopped at the step `call`, which got `got`, or with

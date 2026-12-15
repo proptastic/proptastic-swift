@@ -59,14 +59,41 @@ import Testing
         "proptastic: an example of steps on threads is thread([…])s, after .threads(n)"
       ])
     #expect(await failures(forAll(steps { Tally() }).threads(2)).first?.contains("needs") == true)
-    let drawsFromState = steps { Tally() }
+  }
+
+  @Test func onlyARunWhoseStepsDrawFromWhatItDidIsLeftToItsFirstSchedule() {
+    let ahead = forAll(tallies()).threads(1).property.draw(.random(1))
+    let dropping = steps { Tally() }
       .step("drop", fromState { (tally: Tally) in 0...tally.total }) { tally, amount in
         tally.add(-amount)
       }
-    #expect(
-      await failures(forAll(drawsFromState).threads(2)) == [
-        "proptastic: steps on threads don't draw from handles or the state yet"
-      ])
+    let lent = forAll(dropping).threads(1).property.draw(.random(1))
+    #expect(ahead.lent == nil && lent.lent != nil)
+  }
+
+  @Test func aRunDrawsAtMostFiveStepsAPartAndNoFlagPastThem() throws {
+    let one = steps { Tally() }.step("drop") { tally in tally.add(-1) }
+    let flags = Array(repeating: "1/1 0/1 0/0", count: 15).joined(separator: " ")
+    let source = Source.replay(try Choices(parsing: flags))
+    let run = ThreadsDomain(steps: one, count: 1).draw(source)
+    #expect(run.description == "5 first, then 0 steps" && source.mark == 30)
+  }
+
+  @Test func aStepsHandleIsItsRunsOrItsSkippedOrItsMistakeItsFailure() throws {
+    let boxes = handles("box", of: Int.self)
+    let using = steps { Tally() }.step("use", boxes) { tally, box in tally.add(Int64(box)) }
+    let drawn = try #require(using.pinned([step("use", handle("box", 1))]).steps.first)
+    let kept = Pool()
+    kept.keep(2, as: "box")
+    #expect(using.took(drawn, on: Tally(), in: kept) == .done)
+    #expect(using.took(drawn, on: Tally(), in: Pool()) == .skipped)
+    let mistaken = Pool()
+    mistaken.keep("two", as: "box")
+    guard case .failed(let fault) = using.took(drawn, on: Tally(), in: mistaken) else {
+      Issue.record("not failed")
+      return
+    }
+    #expect(fault.message.contains("hold String"), "\(fault.message)")
   }
 
   @Test func aFirstStepThatFailsEndsTheRun() async throws {
@@ -84,6 +111,7 @@ import Testing
       .example(
         first([
           step("drop"), step("add", 50 as Int64), step("add", 50 as Int64), step("add", 1 as Int64),
+          step("add", 1 as Int64),
         ]),
         thread([]))
     let failure = try #require(await failures(pinned).first)

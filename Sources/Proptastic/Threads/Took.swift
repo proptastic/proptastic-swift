@@ -27,27 +27,31 @@ extension Steps {
   /// Takes `drawn` on `state`, if its precondition allows it, on whichever thread calls it, a slot
   /// open for what it records: how it went. An issue it records is its own failure, as on one
   /// thread, found among the issues the running try has recorded.
-  func took(_ drawn: DrawnStep<S>, on state: S) -> Took {
+  func took(_ drawn: DrawnStep<S>, on state: S, in pool: Pool? = nil) -> Took {
     let taking = Underway(Tried.current)
     let allowed = kinds[drawn.kind].allows(state)
     if allowed {
       var taken = state
-      Recording.$slot.withValue(taking.slot) {
-        do { try drawn.take(&taken) } catch { taking.thrown = error }
+      Pool.$current.withValue(pool) {
+        Recording.$slot.withValue(taking.slot) {
+          do { try drawn.take(&taken) } catch { taking.thrown = error }
+        }
       }
     }
     return taking.ending(allowed: allowed)
   }
 
   /// `took`, on a task: a step that awaits is awaited, its suspensions the task's own.
-  func awaited(_ drawn: DrawnStep<S>, on state: S) async -> Took {
-    guard case .awaits(let awaited) = drawn.taking else { return took(drawn, on: state) }
+  func awaited(_ drawn: DrawnStep<S>, on state: S, in pool: Pool? = nil) async -> Took {
+    guard case .awaits(let awaited) = drawn.taking else { return took(drawn, on: state, in: pool) }
     let taking = Underway(Tried.current)
     let allowed = kinds[drawn.kind].allows(state)
     if allowed {
       var taken = state
-      await Recording.$slot.withValue(taking.slot) {
-        do { try await awaited(&taken) } catch { taking.thrown = error }
+      await Pool.$current.withValue(pool) {
+        await Recording.$slot.withValue(taking.slot) {
+          do { try await awaited(&taken) } catch { taking.thrown = error }
+        }
       }
     }
     return taking.ending(allowed: allowed)
@@ -55,11 +59,11 @@ extension Steps {
 
   /// `took`, for a step taken again one at a time, as proptastic does alone: the issues it records
   /// are forgotten once it's seen how it went, so they don't fail the try.
-  func alone(_ drawn: DrawnStep<S>, on state: S) -> Took {
+  func alone(_ drawn: DrawnStep<S>, on state: S, in pool: Pool) -> Took {
     let tried = Tried.current
     let before = tried.recorded
     defer { tried.forget(since: before) }
-    return took(drawn, on: state)
+    return took(drawn, on: state, in: pool)
   }
 }
 
@@ -80,8 +84,12 @@ private final class Underway {
   /// failure, as on one thread, found among the issues the running try has recorded.
   func ending(allowed: Bool) -> Took {
     if let fault = tried.fault(since: before) { return .failed(fault) }
-    guard allowed, !(thrown is Discarded) else { return .skipped }
-    if let thrown { return .threw("\(type(of: thrown)): \(thrown)") }
-    return slot.answer.map(Took.answer) ?? .done
+    guard allowed else { return .skipped }
+    guard let thrown else { return slot.answer.map(Took.answer) ?? .done }
+    // An `assume`, or a handle that isn't live, skips it; a handle of another type, or a domain
+    // from the state with no values, is its own failure, as on one thread.
+    guard let fault = threw(thrown) else { return .skipped }
+    guard case .thrown = fault.kind else { return .failed(fault) }
+    return .threw(fault.message)
   }
 }
