@@ -43,6 +43,23 @@ import Testing
           kind: .trapped(at: "Swift/ContiguousArrayBuffer.swift:691")))
   }
 
+  @Test func aTrapLoggedByXcodebuildsRunnerIsAtTheSamePlaceInEveryChild() {
+    let said = """
+      Swift/ContiguousArrayBuffer.swift:692: Fatal error: Index out of range
+      2026-12-14 21:10:48.405598-0600 xctest[66289:467884464] Swift/ContiguousArrayBuffer.swift:692: \
+      Fatal error: Index out of range
+      """
+    #expect(
+      trapped(said: Data(said.utf8), signal: SIGTRAP)
+        == Fault(
+          message: "Swift/ContiguousArrayBuffer.swift:692: Fatal error: Index out of range",
+          kind: .trapped(at: "Swift/ContiguousArrayBuffer.swift:692")))
+    #expect(unlogged("2026-12-14 21:10:48.4-0600 my app[1:2] A.swift:1") == "A.swift:1")
+    let unsure = "2026-12-14 21:10:48-0600 x[1:2] A.swift:1"
+    #expect(unlogged(unsure) == unsure)
+    #expect(unlogged(" " + unsure) == " " + unsure)
+  }
+
   @Test(arguments: [
     ("B.swift:7: Precondition failed: amount: 3", "B.swift:7"),
     ("C.swift:9: Assertion failed", "C.swift:9"),
@@ -82,6 +99,87 @@ import Testing
         executable: URL(fileURLWithPath: "/proptastic-tests/no-such-binary"), arguments: [],
         environment: [:])
       #expect(child.trapped() == nil)
+      #expect(child.limit == 120)
+    }
+
+    @Test func aChildUnderSwiftPMIsTheTestBinaryStartedAgainForTheOneTest() {
+      let launch = Launch(
+        environment: ["KEPT": "1", Children.test: "^old$"],
+        arguments: ["/b/Tests", "--testing-library", "swift-testing", "--filter", "all"])
+      let child = Child(
+        replaying: "M.S/t()", from: URL(fileURLWithPath: "/d/t.child"), launched: launch)
+      #expect(child.executable.path == "/b/Tests")
+      #expect(
+        child.arguments == ["--testing-library", "swift-testing", "--filter", #"^M\.S/t\(\)$"#])
+      #expect(
+        child.environment == [
+          "KEPT": "1", Children.test: "^old$", Children.variable: "/d/t.child",
+          "SWIFT_BACKTRACE": "enable=no",
+        ])
+    }
+
+    @Test func aChildUnderXcodebuildIsItsRunnerWithTheBundleOutsideXcodebuildsSession() {
+      let launch = Launch(
+        environment: [
+          "XCTestConfigurationFilePath": "", "XCTestSessionIdentifier": "S",
+          "XCTestBundlePath": "/d/R.xctest", "XCTestBundleInjectPath": "/i.dylib",
+          "DYLD_FRAMEWORK_PATH": "/d",
+        ],
+        arguments: ["/X/Agents/xctest", "-ApplePersistenceIgnoreState", "YES"])
+      let child = Child(
+        replaying: "M.S/t()", from: URL(fileURLWithPath: "/d/t.child"), launched: launch)
+      #expect(child.executable.path == "/X/Agents/xctest")
+      #expect(child.arguments == ["/d/R.xctest"])
+      #expect(
+        child.environment == [
+          "DYLD_FRAMEWORK_PATH": "/d", Children.variable: "/d/t.child",
+          "SWIFT_BACKTRACE": "enable=no", Children.test: #"^M\.S/t\(\)$"#,
+        ])
+    }
+
+    @Test func aChildUnderXcodebuildWithNoBundleIsStartedAsUnderSwiftPM() {
+      let launch = Launch(
+        environment: ["XCTestConfigurationFilePath": ""], arguments: ["/X/xctest", "/b/R.xctest"])
+      let child = Child(replaying: "t", from: URL(fileURLWithPath: "/t.child"), launched: launch)
+      #expect(child.arguments == ["/b/R.xctest", "--filter", "^t$"])
+      #expect(child.environment[Children.test] == nil)
+    }
+
+    @Test func aChildThatRunsPastItsLimitIsStoppedSayingSo() {
+      var child = Child(
+        executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "sleep 30"],
+        environment: [:])
+      child.limit = 1
+      let started = Date()
+      let fault = child.trapped()
+      #expect(Date().timeIntervalSince(started) < 10)
+      #expect(fault?.kind == Child.overTime)
+      #expect(
+        fault?.message
+          == "proptastic: a child process replaying the crash ran 1 seconds without ending, so it "
+          + "was stopped and the crash isn't shrunk: /bin/sh -c sleep 30")
+    }
+
+    @Test func aChildThatSaysMoreThanAPipeHoldsBeforeItTrapsIsHeardToTheEnd() {
+      let child = Child(
+        executable: URL(fileURLWithPath: "/bin/sh"),
+        arguments: [
+          "-c",
+          "yes said | head -n 50000 >&2; echo 'A.swift:2: Fatal error' >&2; kill -ILL $$",
+        ],
+        environment: [:])
+      #expect(
+        child.trapped() == Fault(message: "A.swift:2: Fatal error", kind: .trapped(at: "A.swift:2"))
+      )
+    }
+
+    @Test func noChildStartsAfterOneWasStopped() {
+      let children = Children(at: "A.swift:1") { _ in
+        Fault(message: "stopped", kind: Child.overTime)
+      }
+      #expect(children.trapped(.example(1))?.kind == Child.overTime)
+      #expect(children.trapped(.example(2)) == nil)
+      #expect(children.started == 1)
     }
   #endif
 

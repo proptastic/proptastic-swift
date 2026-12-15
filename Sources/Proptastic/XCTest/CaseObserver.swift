@@ -30,6 +30,11 @@ func observeXCTest() {
   #if canImport(XCTest)
     XCTestObservationCenter.shared.addTestObserver(CaseObserver.shared)
   #endif
+  #if canImport(XCTest) && canImport(Darwin)
+    if let filter = ProcessInfo.processInfo.environment[Children.test] {
+      XCTestObservationCenter.shared.addTestObserver(ReplayingAlone(filter: filter))
+    }
+  #endif
 }
 
 extension Tested {
