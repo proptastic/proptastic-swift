@@ -83,7 +83,7 @@ struct Run {
     let tried = Tried(body)
     let watch = self.watch
     guard let test = tested.test else {
-      Self.watched(trying, by: watch, tried.runUnderXCTest)
+      await Tried.whereXCTestRecords { Self.watched(trying, by: watch, tried.runUnderXCTest) }
       return tried.outcome
     }
     let scope = IssueHandlingTrait.compactMapIssues { issue in
