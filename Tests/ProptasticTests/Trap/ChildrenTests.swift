@@ -145,9 +145,12 @@ import Testing
       #expect(child.environment[Children.test] == nil)
     }
 
-    @Test func aChildThatRunsPastItsLimitIsStoppedSayingSo() {
+    /// The child starts a process of its own that would outlive it, as a test runner may: both
+    /// are stopped, so the limit holds where Foundation hears of a child's end only once every
+    /// process it started has ended.
+    @Test func aChildThatRunsPastItsLimitIsStoppedWithWhatItStartedSayingSo() {
       var child = Child(
-        executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "sleep 30"],
+        executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "sleep 30 & wait"],
         environment: [:])
       child.limit = 1
       let started = Date()
@@ -157,7 +160,7 @@ import Testing
       #expect(
         fault?.message
           == "proptastic: a child process replaying the crash ran 1 seconds without ending, so it "
-          + "was stopped and the crash isn't shrunk: /bin/sh -c sleep 30")
+          + "was stopped and the crash isn't shrunk: /bin/sh -c sleep 30 & wait")
     }
 
     @Test func aChildThatSaysMoreThanAPipeHoldsBeforeItTrapsIsHeardToTheEnd() {

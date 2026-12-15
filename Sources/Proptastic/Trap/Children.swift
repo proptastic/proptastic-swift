@@ -166,8 +166,11 @@ func escapedForRegex(_ text: String) -> String {
       let said = ErrorsRead(errors.fileHandleForReading)
       let deadline = DispatchTime.now() + limit
       guard ended.wait(timeout: deadline) == .success, let text = said.all(by: deadline) else {
-        kill(process.processIdentifier, SIGKILL)
-        process.waitUntilExit()
+        // Foundation starts a child as the leader of a process group of its own, so the group is
+        // stopped with it: on Linux, Foundation hears that a child ended only once every process
+        // it started has closed a socket they share, so waiting on the child alone would wait on
+        // them too. Foundation reaps it; nothing here waits.
+        kill(-process.processIdentifier, SIGKILL)
         return stopped()
       }
       guard process.terminationReason == .uncaughtSignal else { return nil }
