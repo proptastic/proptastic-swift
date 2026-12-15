@@ -114,14 +114,14 @@ private struct Odd: Encodable {
 
   @Test func theNearestStateTheSpecAllowedIsTheOneWithFewestDifferences() {
     let did: TLAState = ["a": .number("1"), "b": .number("1")]
-    let detail = SpecFollowing<Int>.detail(
+    let detail = TLA.detail(
       allowed: [
         ["a": .number("2"), "b": .number("2")], did, ["a": .number("3"), "b": .number("1")],
         ["a": .number("1"), "b": .number("4")],
       ], before: [], did: did)
     #expect(detail.hasSuffix("\n  differs a 3 → 1"))
     #expect(
-      SpecFollowing<Int>.detail(allowed: [], before: [], did: did)
+      TLA.detail(allowed: [], before: [], did: did)
         == "  allowed nothing: the spec has no such step here\n  did     a = 1, b = 1")
   }
 

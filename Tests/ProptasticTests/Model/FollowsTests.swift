@@ -4,9 +4,9 @@ import Testing
 @testable import Proptastic
 
 /// What following `LeapYear` on `property` reported, and the lines its pass told, the code
-/// answering as `answer` says.
+/// answering as `answer` says, its files kept by `origin`, if any.
 private func followed(
-  _ property: Property<UInt64>,
+  _ property: Property<UInt64>, keeping origin: Origin? = nil,
   starting: (Settings) throws(ModelFailure) -> ModelSession = startingLeapYear,
   _ answer: @escaping (UInt64) throws -> Bool
 ) async -> (said: [String], told: [String]) {
@@ -14,7 +14,7 @@ private func followed(
   let said = await reported { reporting in
     var telling = reporting
     telling.tell = { line in told.add(line) }
-    await property.follows(reporting: telling, starting: starting, answer)
+    await property.follows(reporting: telling, keeping: origin, starting: starting, answer)
   }
   return (said, told.all)
 }
@@ -46,6 +46,16 @@ private var years: Property<UInt64> { forAll(Digits()) }
       claim.split(separator: "\n")[1]
         == "  how sure: 0 of 20 tries failed, so under 14% of inputs drawn this way fail it (95% "
         + "confidence)")
+  }
+
+  @Test func aPasssEventSaysHowSureItIsAsItsLineDoes() async throws {
+    let package = try Package()
+    let leaps = { (year: UInt64) in year % 4 == 0 }
+    let (said, told) = await followed(years.seed(0x5eed).tries(30), keeping: package.origin, leaps)
+    #expect(said.isEmpty)
+    let sure = try #require(try SaidSure(try package.event()))
+    #expect(sure == .of(30, "tries"))
+    #expect(try #require(told.first).split(separator: "\n")[1] == sure.line)
   }
 
   @Test func anAnswerTheModelDoesntGiveFailsShrunk() async throws {

@@ -158,6 +158,6 @@ final class NextParser {
 }
 
 /// Why a spec can't be followed: what's wrong, and where.
-struct NotFollowable: Error, Equatable {
-  let reason: String
+package struct NotFollowable: Error, Equatable {
+  package let reason: String
 }

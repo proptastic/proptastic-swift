@@ -121,6 +121,12 @@ struct Sources {
   let seed: Seed
   /// The climbs toward each `target` label's highest score.
   var targeting: Targeting
+  /// The tries that ran, in order, for what's followed, judging them once they all ran, to run
+  /// again (decision 110).
+  var ran: [Found] = []
+  /// How many of the tries that passed were drawn afresh: not the corpus's entries, every value
+  /// where the property runs them all, or a step of a `target` label's climb (decision 41).
+  private(set) var drawn = 0
 
   /// The sources of `run`'s tries, drawn from `seed`, the run's own unless said, with `every`
   /// value where the property runs them all.
@@ -158,6 +164,14 @@ struct Sources {
   /// How many of the tries `count` says were made were the corpus's entries.
   func fromCorpus(after count: Count) -> Int {
     min(entries.count, count.tried + count.discarded)
+  }
+
+  /// A try that drew from `source` passed: counted in `count`, and among those `drawn` where it
+  /// was drawn afresh, and kept with the tries that ran.
+  mutating func passed(_ count: inout Count, on source: Source) {
+    ran.append(found(after: count, on: source))
+    count.tried += 1
+    drawn += source.afresh ? 1 : 0
   }
 
   /// The input `source` drew, which failed after the tries `count` says passed.
@@ -211,26 +225,23 @@ extension Run {
     kept.write("property-failed", counted + failure.said + after)
   }
 
-  /// Writes the event of a property that passed: its tries, corpus entries among them, the
-  /// budget when that ran out first, each `target` label's best score where any try scored, and
-  /// the model it followed; or, where that model's outcomes say the pass would claim too much,
-  /// fails. A budget that ran out is warned of last.
-  func passed(
-    _ count: Count, corpus: Int, targets: [(label: String, score: Double)] = [],
-    ranOut: RanOut? = nil
-  ) {
-    let scored = targets.map { best in (best.label, JSON.decimal(best.score)) }
+  /// Writes the event of a property that passed `count`'s tries, drawn from `sources`: its tries,
+  /// corpus entries among them, the budget when that ran out first, each `target` label's best
+  /// score where any try scored, how sure it is, and the model it followed; or, where that model's
+  /// outcomes say the pass would claim too much, fails. A budget that ran out is warned of last.
+  func passed(_ count: Count, _ sources: Sources, ranOut: RanOut? = nil) {
+    let scored = sources.targeting.bests.map { best in (best.label, JSON.decimal(best.score)) }
     let targeted: [(String, JSON)] = scored.isEmpty ? [] : [("targets", .object(scored))]
     let budget = ranOut.map { cut in [("budget", JSON.string(Budget.said(cut.budget)))] } ?? []
     var fields: [(String, JSON)] =
       [
         ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
-        ("seed", .string(seed.description)), ("corpus", .number(corpus)),
-        ("profile", .string("local")),
+        ("seed", .string(seed.description)),
+        ("corpus", .number(sources.fromCorpus(after: count))), ("profile", .string("local")),
       ] + budget + [("statistics", .object([]))] + targeted
-      + [("durationMs", .number(milliseconds))]
+      + [("durationMs", .number(milliseconds))] + HowSure.said(sources.drawn, of: unit)
     if let following {
-      guard let followed = followed(following, random: count.tried - corpus) else { return }
+      guard let followed = followed(following, random: sources.drawn) else { return }
       fields += followed
     }
     if let ranOut { reporting.warn(budgetLine(ranOut, count)) }
@@ -242,7 +253,7 @@ extension Property {
   /// The counterexample the last run saved, first: it fails the property again, and is reported
   /// as the failure, or it goes. Whether the property goes on to its tries.
   func savedPasses(_ run: Run, _ body: @escaping (repeat each Value) throws -> Void) async -> Bool {
-    guard let saved = run.kept?.saved() else { return true }
+    guard let saved = run.saved else { return true }
     let source = Source.replay(saved.choices)
     let input = draw(source)
     let trying = Trying.choices(saved.choices)
