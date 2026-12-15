@@ -129,8 +129,8 @@ func escapedForRegex(_ text: String) -> String {
       let file = kept.child
       let launch = Launch(
         environment: ProcessInfo.processInfo.environment, arguments: CommandLine.arguments)
-      return Child(replaying: String(describing: test.id), from: file, launched: launch).map {
-        child in
+      let replaying = Child(replaying: String(describing: test.id), from: file, launched: launch)
+      return replaying.map { child in
         Children(at: kept.at) { running in
           try? Store.replace(file, with: running.text)
           return child.trapped()
