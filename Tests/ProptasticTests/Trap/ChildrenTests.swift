@@ -102,23 +102,31 @@ import Testing
       #expect(child.limit == 120)
     }
 
-    @Test func aChildUnderSwiftPMIsTheTestBinaryStartedAgainForTheOneTest() {
+    /// A bundle's path alone doesn't make the host xcodebuild: SwiftPM's child keeps it and every
+    /// `XCTest…` variable, as SwiftPM's runner was given them.
+    @Test func aChildUnderSwiftPMIsTheTestBinaryStartedAgainForTheOneTest() throws {
       let launch = Launch(
-        environment: ["KEPT": "1", Children.test: "^old$"],
+        environment: ["KEPT": "1", Children.test: "^old$", "XCTestBundlePath": "/b/R.xctest"],
         arguments: ["/b/Tests", "--testing-library", "swift-testing", "--filter", "all"])
-      let child = Child(
-        replaying: "M.S/t()", from: URL(fileURLWithPath: "/d/t.child"), launched: launch)
+      let child = try #require(
+        Child(replaying: "M.S/t()", from: URL(fileURLWithPath: "/d/t.child"), launched: launch))
       #expect(child.executable.path == "/b/Tests")
       #expect(
         child.arguments == ["--testing-library", "swift-testing", "--filter", #"^M\.S/t\(\)$"#])
       #expect(
         child.environment == [
-          "KEPT": "1", Children.test: "^old$", Children.variable: "/d/t.child",
-          "SWIFT_BACKTRACE": "enable=no",
+          "KEPT": "1", Children.test: "^old$", "XCTestBundlePath": "/b/R.xctest",
+          Children.variable: "/d/t.child", "SWIFT_BACKTRACE": "enable=no",
         ])
     }
 
-    @Test func aChildUnderXcodebuildIsItsRunnerWithTheBundleOutsideXcodebuildsSession() {
+    @Test func aLaunchThatNamesNoProgramHasNoChild() {
+      let launch = Launch(environment: ["XCTestConfigurationFilePath": ""], arguments: [])
+      #expect(
+        Child(replaying: "t", from: URL(fileURLWithPath: "/t.child"), launched: launch) == nil)
+    }
+
+    @Test func aChildUnderXcodebuildIsItsRunnerWithTheBundleOutsideXcodebuildsSession() throws {
       let launch = Launch(
         environment: [
           "XCTestConfigurationFilePath": "", "XCTestSessionIdentifier": "S",
@@ -126,8 +134,8 @@ import Testing
           "DYLD_FRAMEWORK_PATH": "/d",
         ],
         arguments: ["/X/Agents/xctest", "-ApplePersistenceIgnoreState", "YES"])
-      let child = Child(
-        replaying: "M.S/t()", from: URL(fileURLWithPath: "/d/t.child"), launched: launch)
+      let child = try #require(
+        Child(replaying: "M.S/t()", from: URL(fileURLWithPath: "/d/t.child"), launched: launch))
       #expect(child.executable.path == "/X/Agents/xctest")
       #expect(child.arguments == ["/d/R.xctest"])
       #expect(
@@ -137,30 +145,36 @@ import Testing
         ])
     }
 
-    @Test func aChildUnderXcodebuildWithNoBundleIsStartedAsUnderSwiftPM() {
+    @Test func aChildUnderXcodebuildWithNoBundleIsStartedAsUnderSwiftPM() throws {
       let launch = Launch(
         environment: ["XCTestConfigurationFilePath": ""], arguments: ["/X/xctest", "/b/R.xctest"])
-      let child = Child(replaying: "t", from: URL(fileURLWithPath: "/t.child"), launched: launch)
+      let child = try #require(
+        Child(replaying: "t", from: URL(fileURLWithPath: "/t.child"), launched: launch))
       #expect(child.arguments == ["/b/R.xctest", "--filter", "^t$"])
       #expect(child.environment[Children.test] == nil)
     }
 
-    /// The child starts a process of its own that would outlive it, as a test runner may: both
-    /// are stopped, so the limit holds where Foundation hears of a child's end only once every
-    /// process it started has ended.
+    /// The child starts a process of its own that would outlive it, as a test runner may, and
+    /// that marks a file 2 seconds in: both are stopped at the 1 second limit, so the mark never
+    /// comes, and the limit holds where Foundation hears of a child's end only once every process
+    /// it started has ended.
     @Test func aChildThatRunsPastItsLimitIsStoppedWithWhatItStartedSayingSo() {
+      let mark = FileManager.default.temporaryDirectory
+        .appendingPathComponent("proptastic-tests-\(UUID().uuidString)").path
+      let script = "(sleep 2; touch '\(mark)') & wait"
       var child = Child(
-        executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", "sleep 30 & wait"],
-        environment: [:])
+        executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", script], environment: [:])
       child.limit = 1
       let started = Date()
       let fault = child.trapped()
       #expect(Date().timeIntervalSince(started) < 10)
+      Thread.sleep(forTimeInterval: 3)
+      #expect(!FileManager.default.fileExists(atPath: mark))
       #expect(fault?.kind == Child.overTime)
       #expect(
         fault?.message
           == "proptastic: a child process replaying the crash ran 1 seconds without ending, so it "
-          + "was stopped and the crash isn't shrunk: /bin/sh -c sleep 30 & wait")
+          + "was stopped and the crash isn't shrunk: /bin/sh -c \(script)")
     }
 
     @Test func aChildThatSaysMoreThanAPipeHoldsBeforeItTrapsIsHeardToTheEnd() {

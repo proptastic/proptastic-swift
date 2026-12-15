@@ -127,13 +127,14 @@ func escapedForRegex(_ text: String) -> String {
     {
       guard environment[variable] == nil else { return nil }
       let file = kept.child
-      let child = Child(
-        replaying: String(describing: test.id), from: file,
-        launched: Launch(
-          environment: ProcessInfo.processInfo.environment, arguments: CommandLine.arguments))
-      return Children(at: kept.at) { running in
-        try? Store.replace(file, with: running.text)
-        return child.trapped()
+      let launch = Launch(
+        environment: ProcessInfo.processInfo.environment, arguments: CommandLine.arguments)
+      return Child(replaying: String(describing: test.id), from: file, launched: launch).map {
+        child in
+        Children(at: kept.at) { running in
+          try? Store.replace(file, with: running.text)
+          return child.trapped()
+        }
       }
     }
   }
@@ -195,12 +196,13 @@ func escapedForRegex(_ text: String) -> String {
     /// none of xcodebuild's options, and without the variables that join xcodebuild's session, as
     /// a runner that has them waits for xcodebuild to say what to run, and xcodebuild never does:
     /// the filter goes in `Children.test`, for proptastic to run the test as the bundle loads
-    /// (`ReplayingAlone`).
-    init(replaying id: String, from file: URL, launched launch: Launch) {
+    /// (`ReplayingAlone`). None when `launch` names no program.
+    init?(replaying id: String, from file: URL, launched launch: Launch) {
+      guard let program = launch.arguments.first else { return nil }
       var environment = launch.environment
       environment[Children.variable] = file.path
       environment["SWIFT_BACKTRACE"] = "enable=no"
-      let executable = URL(fileURLWithPath: launch.arguments.first ?? "")
+      let executable = URL(fileURLWithPath: program)
       let given = Array(launch.arguments.dropFirst())
       guard Rerun.host(of: launch, commands: nil) == .xcodebuild,
         let bundle = launch.environment["XCTestBundlePath"]
