@@ -44,7 +44,9 @@ extension Property {
     } catch {
       return reporting.say(error.description)
     }
-    defer { following.session.close() }
+    defer {
+      if let warning = following.session.close() { reporting.warn(warning) }
+    }
     let names = names
     // A closure, not a local function: Swift 6.2 can't take a local function over a pack's
     // values as a closure of them.

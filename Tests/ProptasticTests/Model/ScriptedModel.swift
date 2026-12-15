@@ -30,8 +30,9 @@ final class ScriptedModel: ModelLines, @unchecked Sendable {
     lock.withLock { waiting.isEmpty ? nil : waiting.removeFirst() }
   }
 
-  func close() {
+  func close() -> String? {
     lock.withLock { closed = true }
+    return nil
   }
 }
 
