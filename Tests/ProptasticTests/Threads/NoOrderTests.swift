@@ -49,7 +49,7 @@ func overlapped(_ times: [ClosedRange<Int>], focus: Int? = nil) throws -> String
     var second = call(0, 4...5, 3)
     second = Call(thread: 0, number: 2, start: 4, end: 5, took: second.took)
     let calls = [call(1, 1...2, 1), call(0, 0...3, 2), second]
-    let search = Linearizer(adds(), threaded, Scheduled(calls: calls, state: Tally()))
+    let search = Linearizer(adds(), threaded, Scheduled(calls: calls, state: Tally(), pool: Pool()))
     #expect(sawByThread(search) == ["thread 1: add() → 2, add() → 3", "thread 2: add() → 1"])
     #expect(
       overlap(search, focus: nil)

@@ -61,6 +61,14 @@ import Testing
     #expect(await failures(forAll(steps { Tally() }).threads(2)).first?.contains("needs") == true)
   }
 
+  @Test func aRunDrawsAtMostFiveStepsAPartAndNoFlagPastThem() throws {
+    let one = steps { Tally() }.step("drop") { tally in tally.add(-1) }
+    let flags = Array(repeating: "1/1 0/1 0/0", count: 15).joined(separator: " ")
+    let source = Source.replay(try Choices(parsing: flags))
+    let run = ThreadsDomain(steps: one, count: 1).draw(source)
+    #expect(run.description == "5 first, then 0 steps" && source.mark == 30)
+  }
+
   @Test func aStepsHandleIsItsRunsOrItsSkippedOrItsMistakeItsFailure() throws {
     let boxes = handles("box", of: Int.self)
     let using = steps { Tally() }.step("use", boxes) { tally, box in tally.add(Int64(box)) }

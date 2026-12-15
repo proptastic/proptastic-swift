@@ -112,4 +112,31 @@ func vaultSteps() -> Steps<Vaults> {
     #expect(played == 3 && made.count == 3 && opened.count == 3)
     #expect(run.first.count == 1 && run.threads.map(\.count) == [0] && run.lent == nil)
   }
+
+  /// Steps that draw from the state: one that breaks the invariant, one that counts its takes.
+  func breaking(_ counted: Counter) -> Steps<Vaults> {
+    steps { Vaults() }
+      .step("break", fromState { (_: Vaults) in 0...0 }) { bank, _ in _ = bank.open(-1) }
+      .step("count") { _ in counted.add() }
+      .invariant("never below zero") { bank in bank.all.allSatisfy { cents in cents >= 0 } }
+  }
+
+  @Test func aFirstStepThatEndsTheScheduleIsTheLastTakenThoughMoreAreDrawn() async throws {
+    let counted = Counter()
+    let breaks = breaking(counted)
+    let source = Source.spanned(try Choices(parsing: "1/1 0/1 0/1 0/0 1/1 0/1 1/1 0/1").choices)
+    let run = Threaded<Vaults>(lent: source, count: 1)
+    let thrown = await onAHand { () -> Bool in
+      do {
+        try breaks.play(run)
+        return false
+      } catch {
+        return true
+      }
+    }
+    #expect(thrown && counted.count == 0 && run.first.count == 2)
+    #expect(
+      source.typed.spans.text
+        == "draw[0,8){steps[0,8){step[0,4){argument[3,4)} step[4,7)}}", "\(source.typed.spans.text)")
+  }
 }

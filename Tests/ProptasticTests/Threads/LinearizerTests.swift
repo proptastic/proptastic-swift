@@ -26,7 +26,7 @@ func call(_ thread: Int, _ times: ClosedRange<Int>, _ answer: Int64) -> Call {
 /// The search over `calls` of one `add` a thread, of `steps`.
 func linearizer(_ calls: [Call], steps: Steps<Tally> = adds()) throws -> Linearizer<Tally> {
   let threaded = try run(steps, threads: calls.count)
-  return Linearizer(steps, threaded, Scheduled(calls: calls, state: Tally()))
+  return Linearizer(steps, threaded, Scheduled(calls: calls, state: Tally(), pool: Pool()))
 }
 
 @Suite struct LinearizerTests {
@@ -74,7 +74,7 @@ func linearizer(_ calls: [Call], steps: Steps<Tally> = adds()) throws -> Lineari
 
   @Test func theFirstStepsAreTakenBeforeEveryOrder() throws {
     let threaded = try adds().pinned([first([step("add")]), thread([step("add")])], on: 1)
-    let result = Scheduled(calls: [call(0, 0...1, 2)], state: Tally(), first: [0])
+    let result = Scheduled(calls: [call(0, 0...1, 2)], state: Tally(), pool: Pool(), first: [0])
     #expect(try Linearizer(adds(), threaded, result).check() == nil)
   }
 
@@ -105,7 +105,7 @@ func linearizer(_ calls: [Call], steps: Steps<Tally> = adds()) throws -> Lineari
     let calls = (0..<8).map { thread in
       Call(thread: thread, number: 1, start: thread, end: 8 + thread, took: .done)
     }
-    let result = Scheduled(calls: calls, state: Tally())
+    let result = Scheduled(calls: calls, state: Tally(), pool: Pool())
     #expect(throws: Unsearchable.self) { try tallied.judged(result, of: threaded) }
   }
 
@@ -118,7 +118,8 @@ func linearizer(_ calls: [Call], steps: Steps<Tally> = adds()) throws -> Lineari
       Call(thread: 0, number: 1, start: 1, end: 3, took: .done),
       Call(thread: 1, number: 1, start: 0, end: 2, took: .done),
     ]
-    let search = Linearizer(checking, threaded, Scheduled(calls: calls, state: Tally()))
+    let search = Linearizer(
+      checking, threaded, Scheduled(calls: calls, state: Tally(), pool: Pool()))
     let started = Run.starting(.init(), in: .current, launch: [:], reporting: Reporting { _ in })
     let run = try #require(started)
     #expect(await run.attempt { _ = try search.check() } == .passed)
