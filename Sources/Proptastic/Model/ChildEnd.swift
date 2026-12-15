@@ -15,12 +15,11 @@ enum ChildEnd {
   static let pause: TimeInterval = 0.005
 
   /// Whether the process `pid` has ended: its end waits to be reaped, or it has been reaped
-  /// already. A look the system interrupted sees nothing.
+  /// already, as a look that fails says, the process being no child of this one any more. A look
+  /// with `WNOHANG` never waits, so no signal interrupts it.
   static func seen(_ pid: pid_t) -> Bool {
     var info = siginfo_t()
-    guard waitid(P_PID, id_t(pid), &info, WEXITED | WNOHANG | WNOWAIT) == 0 else {
-      return errno != EINTR
-    }
+    guard waitid(P_PID, id_t(pid), &info, WEXITED | WNOHANG | WNOWAIT) == 0 else { return true }
     return info.si_signo == SIGCHLD
   }
 
