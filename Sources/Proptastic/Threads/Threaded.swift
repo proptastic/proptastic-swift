@@ -52,8 +52,9 @@ enum Drew<S> {
   case stopped
   /// A step, kept in the part at `part`, 0 for the first steps.
   case kept(DrawnStep<S>, part: Int)
-  /// A step drawn for a part that was full, and not kept.
-  case full
+  /// A step drawn and left out: its part was full, or it's a step on a thread whose precondition
+  /// didn't hold where it was drawn.
+  case left
 
   /// Whether no more is drawn.
   var stopped: Bool {
@@ -82,9 +83,11 @@ struct RunParts<S> {
   }
 
   /// The next step of `steps`, drawn from `source`, on `drawing` where the steps draw from what
-  /// the run has done: a step whose precondition doesn't hold of that state draws nothing, and is
-  /// skipped, first or on a thread, as its arguments' domains may rely on it (decision 106), and
-  /// a domain that can't, as a range past its bounds, would trap.
+  /// the run has done: a step whose precondition doesn't hold of that state draws nothing, as its
+  /// arguments' domains may rely on it (decision 106), and a domain that can't, as a range past
+  /// its bounds, would trap. A first step so drawn is skipped when taken; a step on a thread isn't
+  /// placed on its thread at all, its flag, part and pick still read, so no column or pin shows a
+  /// step that was never drawn whole (decision 109, as proptastic#411 has it).
   mutating func drawn(_ steps: Steps<S>, from source: Source, on drawing: StepDrawing<S>?)
     -> Drew<S>
   {
@@ -97,8 +100,9 @@ struct RunParts<S> {
     let pick = Int(source.choice(UInt64(steps.kinds.count - 1)))
     let kind = steps.kinds[pick]
     let skipped = drawing.map { drawing in !kind.allows(drawing.state) } == true
+    guard !skipped || part == 0 else { return .left }
     let drawn = skipped ? steps.skipped(pick) : kind.draw(source, drawing)
-    guard parts[part].count < longestPart else { return .full }
+    guard parts[part].count < longestPart else { return .left }
     parts[part].append(drawn)
     return .kept(drawn, part: part)
   }
