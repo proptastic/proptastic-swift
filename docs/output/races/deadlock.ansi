@@ -1,0 +1,18 @@
+✘ Test aDeadlockThroughTwoMutexesIsFound() recorded an issue at RacesTests.swift:23:1: Issue recorded
+↳ deadlock: thread 1 holds Mutex made at Races/Races.swift:45, waits for Mutex made at Races/Races.swift:44; thread 2 holds Mutex made at Races/Races.swift:44, waits for Mutex made at Races/Races.swift:45
+  
+  [1maDeadlockThroughTwoMutexesIsFound()[0m [1;31mfailed[0m after 1 try (seed [36m0x1[0m)
+    shrunk steps:
+      thread 1                                                         thread 2
+      1. moveOne(false)
+           locks Mutex made at Races/Races.swift:45
+           paused before it takes Mutex made at Races/Races.swift:44
+                                                                       1. moveOne(true)
+                                                                            locks Mutex made at Races/Races.swift:44
+                                                                            waits for Mutex made at Races/Races.swift:45
+           waits for Mutex made at Races/Races.swift:44
+    [2mpin it:[0m
+      [36m.example(thread([step("moveOne", false)]), thread([step("moveOne", true)]))[0m
+      [2m// typed pins come from @StepBuilder[0m
+    [2mrerun:[0m
+      [36mPROPTASTIC_SEED=0x1 swift test --filter 'StepsTests.RacesTests/aDeadlockThroughTwoMutexesIsFound\('[0m
