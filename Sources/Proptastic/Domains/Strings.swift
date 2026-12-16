@@ -69,10 +69,10 @@ public struct Strings: Domain, Refusing, Equatable {
   /// letter's case swapped.
   public func draw(_ source: Source) -> String {
     let string = source.open(.string)
-    let depth = source.measured.sizing()
+    defer { source.close(string) }
+    let itself = source.measured.sizing()
     let text = scalars(source)
-    source.measured.sized(depth, .string, text.count)
-    source.close(string)
+    source.measured.sized(itself, .string, text.count)
     var drawn = String.UnicodeScalarView()
     drawn.append(contentsOf: text)
     return String(drawn)

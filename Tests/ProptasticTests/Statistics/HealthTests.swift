@@ -170,4 +170,33 @@ func drawingTakes(_ each: Duration) -> Stopwatch {
     most.count(source, discarded: false, took: .zero)
     #expect(most.judge().map(\.key) == ["filter"])
   }
+
+  @Test func aFailedOrSlowCheckSaysItsRerunLine() async throws {
+    let host = Launch(
+      environment: ["PROPTASTIC_SEED": "0x5eed"], arguments: ["--testing-library", "swift-testing"])
+    let line =
+      "rerun: PROPTASTIC_SEED=0x5eed swift test --filter "
+      + "'ProptasticTests.HealthTests/aFailedOrSlowCheckSaysItsRerunLine\\('"
+    let (issues, notes) = await Stopwatch.$drawing.withValue(drawingTakes(.seconds(1))) {
+      let notes = Seen()
+      let issues = await reported { said in
+        var reporting = said
+        reporting.warn = notes.add
+        await forAll(Wide()).check(reporting: reporting, launch: host) { number in
+          try assume(number < 10_000)
+        }
+      }
+      return (issues, notes.all)
+    }
+    #expect(try #require(issues.only).contains("\n   \(line)\n"))
+    #expect(try #require(notes.only).contains("\n  \(line)\n"))
+  }
+
+  @Test func theTimeDrawingTookIsSaidToATenthOfASecond() {
+    var health = Health()
+    let source = Source.replay([Choice]())
+    for _ in 0..<100 { health.count(source, discarded: false, took: .milliseconds(15)) }
+    let warned = health.slow("slow", facts: [], width: 100)
+    #expect(warned?.contains("took 1.5 s, not counting the checks") == true)
+  }
 }

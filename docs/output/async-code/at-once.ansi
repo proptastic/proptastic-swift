@@ -8,11 +8,12 @@
   
   [1mtakesAtOnceKeepTheShelf()[0m [1;31mfailed[0m after 5 tries (seed [36m0x90[0m)
     shrunk steps:
-      thread 1     thread 2
+      thread 1                  thread 2
       1. take(1)
-                   1. take(100)
+           paused at an await
+                                1. take(100)
          → true
-                      → true
+                                   → true
     [2mpin it:[0m
       [36m.example(thread([step("take", 1)]), thread([step("take", 100)]))[0m
       [2m// typed pins come from @StepBuilder[0m

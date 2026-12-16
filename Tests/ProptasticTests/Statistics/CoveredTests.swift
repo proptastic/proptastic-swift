@@ -122,7 +122,8 @@ struct Wide: Domain {
   }
 
   @Test func incompleteFailsWhenSaidTo() async {
-    let fail: Launch = ["PROPTASTIC_INCOMPLETE": "fail"]
+    // With the statistics on, a pass would print them: a failure prints nothing.
+    let fail: Launch = ["PROPTASTIC_INCOMPLETE": "fail", "PROPTASTIC_STATISTICS": "on"]
     let said = await told(forAll(Wide()).seed(0x5eed), launch: fail) { digit in
       require(10, digit < 9_000, "below 9,000")
     }
@@ -285,5 +286,28 @@ struct Wide: Domain {
     }
     #expect(tried.all == ["1", "2", "3"])
     #expect(lines.all.first?.contains("incomplete after 3 tries") == true)
+  }
+
+  @Test func aRunTooRareOrIncompleteSaysItsRerunLine() async throws {
+    let filter =
+      "swift test --filter 'ProptasticTests.CoveredTests/aRunTooRareOrIncompleteSaysItsRerunLine\\('"
+    let line = "PROPTASTIC_SEED=0x5eed " + filter
+    let host = Launch(
+      environment: ["PROPTASTIC_SEED": "0x5eed"], arguments: ["--testing-library", "swift-testing"])
+    let rare = await told(forAll(Wide()), launch: host) { number in
+      require(50, number < 10_000, "low")
+    }
+    #expect(try #require(rare.issues.only).contains("\n     rerun: \(line)\n"))
+    let unsure = await told(forAll(Wide()), launch: host) { number in
+      require(10, number < 9_000, "below 9,000")
+    }
+    #expect(try #require(unsure.lines.only).contains("\n       rerun: \(line)\n"))
+  }
+
+  @Test func aShareOfAllTheTriesCanBeAskedButNoMore() async throws {
+    let all = await told(forAll(Wide()).seed(0x5eed)) { _ in require(100, true, "every try") }
+    #expect(all.issues.isEmpty)
+    let more = await told(forAll(Wide()).seed(0x5eed)) { _ in require(100.000_001, true, "more") }
+    #expect(try #require(more.issues.only).contains("not 100.000001\n"))
   }
 }

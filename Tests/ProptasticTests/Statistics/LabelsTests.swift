@@ -73,6 +73,8 @@ func counted(_ counts: [(String, Int)], asking asked: [(String, Double)] = []) -
     #expect(Marks.written(-1) == "-1")
     #expect(Marks.written(.nan) == "NaN")
     #expect(Marks.written(1e20) == "1e+20")
+    #expect(Marks.written(1e18) == "1e+18")
+    #expect(Marks.written(1e17) == "100000000000000000")
   }
 
   @Test func aTryThatDidntRunIsntCounted() {

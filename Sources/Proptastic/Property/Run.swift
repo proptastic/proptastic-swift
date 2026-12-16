@@ -64,8 +64,8 @@ struct Run {
     }
     let seed = asked.seed ?? settings.seed ?? Seed(.random(in: .min ... .max))
     var run = Run(
-      tested: tested, name: tested.name, seed: seed, tries: settings.tries ?? asked.tries ?? 100,
-      reporting: reporting)
+      tested: tested, name: tested.name, seed: seed,
+      tries: settings.tries(chain: asked.tries ?? 100), reporting: reporting)
     run.settings = settings
     run.launch = launch
     run.seeded = asked.seed != nil ? "chain" : settings.seed != nil ? "setting" : "random"
@@ -109,9 +109,14 @@ struct Run {
   }
 
   /// Records `failure`, once, at the property's line: the check's message, then proptastic's
-  /// report, painted where colour is on.
-  func report(_ failure: Failure) {
+  /// report, painted where colour is on; or, where an agent reads it, both fenced as data under
+  /// `verdict` and the rules.
+  func report(_ failure: Failure, verdict: String) {
     let report = failure.rendered(width: width)
+    if settings.agent {
+      return reporting.say(
+        Agent.wrapped(verdict, Proptastic.failure(failure.message, header: report)))
+    }
     reporting.say(
       Proptastic.failure(failure.message, header: colours ? Colour.painted(report) : report))
   }
@@ -269,7 +274,9 @@ final class Tried: @unchecked Sendable {
       guard let thrown else { return .passed }
       if thrown is Discarded { return .discarded }
       let type = String(reflecting: Swift.type(of: thrown))
-      return .failed(Fault(message: String(describing: thrown), kind: .thrown(type: type)))
+      let message = String(describing: thrown)
+      let key = (thrown as? Unfollowed)?.key
+      return .failed(Fault(message: message, kind: .thrown(type: type), key: key))
     }
   }
 
