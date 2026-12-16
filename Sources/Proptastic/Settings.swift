@@ -18,6 +18,7 @@ public enum Setting: String, CaseIterable, Sendable {
   case budget = "BUDGET"
   case fuzzKeep = "FUZZ_KEEP"
   case tlc = "TLC"
+  case modelUnavailableSkip = "MODEL_UNAVAILABLE_SKIP"
 
   /// The variable that sets it: `PROPTASTIC_SEED`.
   public var variable: String { "PROPTASTIC_" + rawValue }
@@ -70,6 +71,10 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_FUZZ_KEEP`: the most inputs a coverage-guided search keeps for a property in
   /// `.proptastic/fuzz/`, 1,000 unless said; 0 keeps none (decision 99).
   var fuzzKeep = 1_000
+  /// `PROPTASTIC_MODEL_UNAVAILABLE_SKIP`: whether a property whose Lean model can't start is
+  /// skipped rather than failed, `on` or `off`; on unless said, but off where `CI` is set, so a
+  /// pipeline can't go green with a model unchecked (decision 179).
+  var modelUnavailableSkips = true
 
   /// Settings as given: none set, unless named.
   public init(seed: Seed? = nil, tries: Int? = nil, shrink: Bool = true) {
@@ -95,6 +100,8 @@ public struct Settings: Equatable, Sendable {
     mutant = given(.mutant)
     models = given(.models)
     tlc = given(.tlc)
+    modelUnavailableSkips = try Self.skipsUnstarted(
+      given(.modelUnavailableSkip), ci: environment["CI"])
     try readCounts(given)
   }
 
@@ -174,6 +181,21 @@ public struct Settings: Equatable, Sendable {
     else { return nil }
     let (milliseconds, overflow) = number.multipliedReportingOverflow(by: unit.milliseconds)
     return overflow ? nil : .milliseconds(milliseconds)
+  }
+
+  /// Whether a Lean model that can't start skips its property, as `PROPTASTIC_MODEL_UNAVAILABLE_SKIP`
+  /// says, `on` or `off`; when it's not said, unless `ci`, the `CI` variable, is set. Any other
+  /// word is refused.
+  static func skipsUnstarted(_ said: String?, ci: String?) throws(SettingError) -> Bool {
+    switch said {
+    case nil: return ci?.isEmpty ?? true
+    case "on": return true
+    case "off": return false
+    case let said?:
+      throw SettingError(
+        "proptastic: \(Setting.modelUnavailableSkip.variable) is \(said), and takes on or off: "
+          + "whether a property whose Lean model can't start is skipped")
+    }
   }
 
   /// `PROPTASTIC_COLOR`'s choice, `auto` when it's not said; any other word is refused.

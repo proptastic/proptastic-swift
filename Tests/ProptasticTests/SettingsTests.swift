@@ -48,6 +48,30 @@ import Testing
     #expect(kept.dir == nil && kept.corpus == nil)
   }
 
+  @Test func anUnstartedLeanModelSkipsUnlessCIOrTheSwitchSaysOff() throws {
+    let skips = { (environment: [String: String]) in
+      try Settings(environment: environment).modelUnavailableSkips
+    }
+    #expect(try skips([:]))
+    #expect(try skips(["CI": ""]))
+    #expect(try !skips(["CI": "true"]))
+    #expect(try !skips(["PROPTASTIC_MODEL_UNAVAILABLE_SKIP": "off"]))
+    #expect(try skips(["PROPTASTIC_MODEL_UNAVAILABLE_SKIP": " on "]))
+    #expect(try skips(["CI": "1", "PROPTASTIC_MODEL_UNAVAILABLE_SKIP": "on"]))
+    #expect(try !skips(["CI": "1", "PROPTASTIC_MODEL_UNAVAILABLE_SKIP": "off"]))
+  }
+
+  @Test(arguments: ["ON", "true", "1", "skip"])
+  func theSkipSwitchTakesOnlyOnOrOff(said: String) {
+    #expect(
+      throws: SettingError(
+        "proptastic: PROPTASTIC_MODEL_UNAVAILABLE_SKIP is \(said), and takes on or off: whether a "
+          + "property whose Lean model can't start is skipped")
+    ) {
+      try Settings(environment: ["PROPTASTIC_MODEL_UNAVAILABLE_SKIP": said])
+    }
+  }
+
   @Test func zeroTriesIsAReplay() throws {
     #expect(try Settings(environment: ["PROPTASTIC_TRIES": "0"]).tries == 0)
   }
@@ -77,6 +101,7 @@ import Testing
         "PROPTASTIC_REDRAWS",
         "PROPTASTIC_MODELS",
         "PROPTASTIC_BUDGET", "PROPTASTIC_FUZZ_KEEP", "PROPTASTIC_TLC",
+        "PROPTASTIC_MODEL_UNAVAILABLE_SKIP",
       ])
     #expect(try Settings(environment: ["PROPTASTIC_TLC": "tlc.jar"]).tlc == "tlc.jar")
     #expect(try Settings(environment: [:]).tlc == nil)

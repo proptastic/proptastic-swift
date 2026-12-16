@@ -48,14 +48,18 @@ private struct Digit: Domain {
   func draw(_ source: Source) -> UInt64 { source.choice(9) }
 }
 
-/// What following `model`, started in `root`, reported and told, the code answering `answer`.
+/// What following `model`, started in `root`, reported, told and skipped, the code answering
+/// `answer`, its settings read from `environment`.
 private func followed(
-  _ model: Model, in root: URL, _ answer: @escaping (UInt64) -> UInt64
+  _ model: Model, in root: URL, _ environment: [String: String] = [:],
+  _ answer: @escaping (UInt64) -> UInt64
 ) async -> [String] {
   let said = Said()
-  let reporting = Reporting(say: { text in said.add(text) }, tell: { line in said.add(line) })
+  let reporting = Reporting(
+    say: { text in said.add(text) }, tell: { line in said.add(line) },
+    skip: { line in said.add(line) })
   await forAll(Digit()).seed(0x5eed).tries(20).follows(
-    reporting: reporting,
+    reporting: reporting, launch: Launch(environment: environment),
     starting: { _ throws(ModelFailure) in
       try model.started(in: root, models: root.appendingPathComponent("models"))
     }, answer)
@@ -111,6 +115,17 @@ private final class Said: @unchecked Sendable {
     }
   }
 
+  /// Only a Lean model that can't start is skipped (decision 179): one that starts, then stops
+  /// without a word, fails the property where an unbuilt one would skip it.
+  @Test func aLeanModelThatStartsAndStopsFailsWhereAnUnbuiltOneSkips() async throws {
+    let root = scratch()
+    let bin = root.appendingPathComponent("models/lean/.lake/build/bin")
+    _ = try script("desk", in: bin, "exit 3")
+    let on = ["PROPTASTIC_MODEL_UNAVAILABLE_SKIP": "on"]
+    let said = await followed(lean("Desk"), in: root, on) { digit in digit }
+    #expect(said == ["proptastic: the model stopped without a word"])
+  }
+
   @Test func aLeanModelIsTheProgramLakeBuiltVersionedByItsPackage() async throws {
     let root = scratch()
     let project = root.appendingPathComponent("models/lean")
@@ -129,7 +144,8 @@ private final class Said: @unchecked Sendable {
 
   @Test func aLeanModelThatIsntBuiltSaysHowToBuildIt() async throws {
     let root = scratch()
-    let said = await followed(lean("Desk"), in: root) { digit in digit }
+    let off = ["PROPTASTIC_MODEL_UNAVAILABLE_SKIP": "off"]
+    let said = await followed(lean("Desk"), in: root, off) { digit in digit }
     let project = root.appendingPathComponent("models/lean").standardizedFileURL.path
     #expect(
       said == [
