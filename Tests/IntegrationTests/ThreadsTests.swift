@@ -206,6 +206,36 @@ func passes() -> Steps<Account> {
   steps { Account() }.step("pass") { _ in }
 }
 
+/// Deposits into an account of 100, which is never overdrawn: steps on threads that pass.
+func deposits() -> Steps<Account> {
+  steps { Account() }
+    .step("deposit", amounts()) { account, amount in account.deposit(amount) }
+    .invariant("never overdrawn") { account in account.left >= 0 }
+}
+
+@Suite struct ThreadsPassTests {
+  @Test func aPassSaysWhatItSearchedAndCheckedThenHowSureItIs() async {
+    let (said, told) = (Reports(), Reports())
+    let pinned = forAll(deposits()).threads(2).tries(2).seed(0x5eed)
+      .example(thread([step("deposit", 1 as Int64)]), thread([step("deposit", 2 as Int64)]))
+    await pinned.check(reporting: Reporting(say: said.add, tell: told.add))
+    #expect(said.all.isEmpty)
+    let lines = told.all.joined(separator: "\n").split(separator: "\n").map(String.init)
+    let claim = lines.first ?? ""
+    #expect(
+      claim.hasPrefix("passed on 2 threads, 3 runs (every schedule with up to 2 preemptions: "),
+      "\(lines)")
+    #expect(
+      claim.hasSuffix(
+        ") · no deadlock · held \"never overdrawn\" · each fits an order of its steps, one at a "
+          + "time"), "\(lines)")
+    #expect(
+      lines.dropFirst().first
+        == "  how sure: 0 of 2 runs failed, so under 78% of runs drawn this way fail it (95% "
+        + "confidence)")
+  }
+}
+
 @Suite struct ThreadsSchedulesTests {
   /// The run `parts` pin of `steps` on `count` threads.
   func pinned(_ steps: Steps<Account>, _ parts: [Part], on count: Int) throws -> Threaded<Account> {
@@ -214,13 +244,24 @@ func passes() -> Steps<Account> {
 
   @Test func eachBoundPlaysEveryScheduleWithinItAgain() throws {
     let run = try pinned(passes(), [thread([step("pass")]), thread([step("pass")])], on: 2)
-    #expect(try passes().play(run) == 6)
+    let searched = Searched(on: 2, holding: [])
+    #expect(try passes().play(run, into: searched) == 6)
+    #expect(searched.bounds == "every schedule with up to 2 preemptions: 2")
   }
 
   @Test func aTryPlaysAtMostAThousandSchedules() throws {
     let three = thread([step("pass"), step("pass"), step("pass")])
     let run = try pinned(passes(), [three, three, three, three], on: 4)
-    #expect(try passes().play(run) == 1000)
+    let searched = Searched(on: 4, holding: [])
+    #expect(try passes().play(run, into: searched) == 1000)
+    #expect(searched.bounds == "every schedule with up to 1 preemption: 312")
+  }
+
+  @Test func aRunThatFinishesNoBoundClaimsOnlyTheSchedulesItRan() throws {
+    let run = try pinned(passes(), Array(repeating: thread([step("pass")]), count: 7), on: 7)
+    let searched = Searched(on: 7, holding: [])
+    #expect(try passes().play(run, into: searched) == 1000)
+    #expect(searched.bounds == "the first 1,000 schedules: 1,000")
   }
 
   @Test func aThreadIsKeptForTheNextScheduleButAStuckOne() {

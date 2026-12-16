@@ -243,7 +243,7 @@ public struct Property<each Value> {
       await laterPasses(sources.ran, run, body)
     else { return }
     let ranOut = run.ranOut(count, sources)
-    run.passed(count, sources, ranOut: ranOut)
+    guard run.passed(count, sources, ranOut: ranOut) else { return }
     // A pass its budget cut short tried fewer than it meant to: its budget's line says what ran.
     if ranOut == nil, let line = passLine(run, count, every: every) { run.tell(line) }
     run.passStatistics(count)

@@ -25,30 +25,30 @@ struct SizedValue: Equatable {
   var size: Int
 }
 
-/// The sized values a try draws as it draws them: which draw it's in, and how deep inside it a
-/// sized domain is, so the outermost is the draw itself.
+/// The sized values a try draws as it draws them: which draw it's in, and how many sized values
+/// it's inside, so one inside none is the draw itself.
 struct Measured {
   private var draw = 0
-  private var inside = 0
+  private var open = 0
   /// Each sized value drawn, in the order each was finished.
   private(set) var drawn: [SizedValue] = []
 
   /// The draw at `place` starts.
   mutating func drawing(_ place: Int) {
     draw = place
-    inside = 0
+    open = 0
   }
 
-  /// A sized value starts: how deep in its draw it is, 0 for the draw itself.
-  mutating func sizing() -> Int {
-    defer { inside += 1 }
-    return inside
+  /// A sized value starts: whether it's the draw itself, inside no other.
+  mutating func sizing() -> Bool {
+    defer { open += 1 }
+    return open == 0
   }
 
-  /// The sized value started at `depth` was drawn, of `kind` and `size`.
-  mutating func sized(_ depth: Int, _ kind: SizedKind, _ size: Int) {
-    inside = depth
-    drawn.append(SizedValue(draw: draw, itself: depth == 0, kind: kind, size: size))
+  /// The sized value started, the draw `itself` or not, was drawn, of `kind` and `size`.
+  mutating func sized(_ itself: Bool, _ kind: SizedKind, _ size: Int) {
+    open -= 1
+    drawn.append(SizedValue(draw: draw, itself: itself, kind: kind, size: size))
   }
 }
 
@@ -100,14 +100,12 @@ final class Sizes: @unchecked Sendable {
   /// Each row's label and percentiles, in the order of the draws, each draw's own first.
   var rows: [(label: String, percentiles: Percentiles)] {
     let (counts, names) = lock.withLock { (self.counts, self.names) }
-    let ordered = counts.enumerated().sorted { one, other in
-      let (first, second) = (one.element.key, other.element.key)
-      return (first.draw, first.inside == nil ? 0 : 1, one.offset)
-        < (second.draw, second.inside == nil ? 0 : 1, other.offset)
+    let ordered = Set(counts.map(\.key.draw)).sorted().flatMap { draw in
+      let drawn = counts.filter { row in row.key.draw == draw }
+      return drawn.filter { row in row.key.inside == nil }
+        + drawn.filter { row in row.key.inside != nil }
     }
-    return ordered.map { row in
-      (label(row.element.key, names: names), percentiles(row.element.sizes))
-    }
+    return ordered.map { row in (label(row.key, names: names), percentiles(row.sizes)) }
   }
 
   /// The table, each line indented two spaces, as the `classify` table is.
@@ -159,7 +157,9 @@ func percentile(_ percent: Int, of sizes: [Int: Int]) -> Int {
   let all = sizes.values.reduce(0, +)
   let rank = max((all * percent + 99) / 100, 1)
   var seen = 0
-  for (size, count) in sizes.sorted(by: { one, other in one.key < other.key }) {
+  let counted = sizes.keys.sorted().compactMap { size in sizes[size].map { count in (size, count) }
+  }
+  for (size, count) in counted {
     seen += count
     if seen >= rank { return size }
   }

@@ -8,6 +8,10 @@ struct Unreachable: Equatable {
 /// with as a check that threw it.
 struct Unfollowed: Error, CustomStringConvertible {
   let description: String
+  /// What keys it in place of its message's shape: for an answer the model doesn't give, the
+  /// model, as every such answer fails from the same place, its message printing both answers,
+  /// which a shorter input shortens.
+  var key: String?
 }
 
 /// A model being followed (decisions 33, 37 and 77): the model, the outcomes `.unreachable` says
@@ -57,7 +61,8 @@ final class Following {
     throw Unfollowed(
       description: "does not follow \(session.named) (\(session.kind))\n"
         + "model \(session.hello.name) said \(said.answer.shown), code said \(did.shown) "
-        + "(outcome \(said.outcome))")
+        + "(outcome \(said.outcome))",
+      key: "follows " + session.named)
   }
 
   /// Counts a try that reached `outcome`, keeping `input` when it's the smallest that has: the

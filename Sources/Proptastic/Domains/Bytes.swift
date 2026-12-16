@@ -36,10 +36,10 @@ public struct Bytes: SizedDomain, Refusing {
   /// shrinks as the same bytes drawn plainly would.
   public func draw(_ source: Source) -> [UInt8] {
     let span = source.open(.bytes)
-    let depth = source.measured.sizing()
+    defer { source.close(span) }
+    let itself = source.measured.sizing()
     let drawn = bytes(source)
-    source.measured.sized(depth, .bytes, drawn.count)
-    source.close(span)
+    source.measured.sized(itself, .bytes, drawn.count)
     return drawn
   }
 

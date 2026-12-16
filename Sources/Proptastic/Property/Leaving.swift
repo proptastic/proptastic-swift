@@ -110,6 +110,14 @@ struct Found {
   var steps = 0
   /// Whether a coverage-guided search found it, whose tries its header counts as a search's.
   var searched = false
+  /// What it failed on where no try found it, `on its saved counterexample`; nil where one did.
+  var failedOn: String?
+
+  /// What heads it for an agent: how many tries found it, or what it failed on, and the seed.
+  var verdict: String {
+    let how = failedOn ?? "after \(counted(tries, "try", "tries"))"
+    return "a property failed \(how) · seed \(seed)"
+  }
 }
 
 /// Where each try's choices come from: the corpus's entries first, then every value where the
@@ -119,8 +127,9 @@ struct Sources {
   let entries: [Entry]
   /// Every value's choices, where the property runs them all.
   let every: [Choices]?
-  /// How many tries to make: the corpus's entries are among the tries, or the tries alone when
-  /// there are none; with every value, every entry and then every value.
+  /// How many tries to make: the corpus's entries are among the tries; but in the `pr` profile,
+  /// or with no tries asked for, as a replay asks, every entry, then the tries; with every value,
+  /// every entry and then every value.
   var limit: Int
   let seed: Seed
   /// The climbs toward each `target` label's highest score.
@@ -144,7 +153,8 @@ struct Sources {
     let entries = run.kept?.entries() ?? []
     self.entries = entries
     self.every = every
-    let random = run.tries > 0 ? run.tries : entries.count
+    let counted = run.settings.profile != .pr && run.tries > 0
+    let random = counted ? run.tries : entries.count + run.tries
     limit = every.map { all in entries.count + all.count } ?? random
     self.seed = seed
     targeting = Targeting(seed: seed)
@@ -196,7 +206,7 @@ extension Run {
 
   /// Reports a pinned example's failure, `example` counting from 1, and writes its event.
   func failed(_ failure: Failure, example: Int) {
-    report(failure)
+    report(failure, verdict: "a pinned example failed")
     let fields = [("example", JSON.number(example))] + failure.said
     kept?.write(
       "property-failed",
@@ -212,7 +222,7 @@ extension Run {
     var failure = reported
     failure.seed = found.seed
     failure.rerun = rerun(from: found.seed)
-    report(failure)
+    report(failure, verdict: found.verdict)
     guard let kept else { return }
     let id = kept.save(found.choices, seed: found.seed)
     kept.add(found.choices, input: failure.shown)
@@ -240,7 +250,9 @@ extension Run {
   /// corpus entries among them, the budget when that ran out first, each `target` label's best
   /// score where any try scored, how sure it is, and the model it followed; or, where that model's
   /// outcomes say the pass would claim too much, fails. A budget that ran out is warned of last.
-  func passed(_ count: Count, _ sources: Sources, ranOut: RanOut? = nil) {
+  /// Whether it passed.
+  @discardableResult
+  func passed(_ count: Count, _ sources: Sources, ranOut: RanOut? = nil) -> Bool {
     let scored = sources.targeting.bests.map { best in (best.label, JSON.decimal(best.score)) }
     let targeted: [(String, JSON)] = scored.isEmpty ? [] : [("targets", .object(scored))]
     let budget = ranOut.map { cut in [("budget", JSON.string(Budget.said(cut.budget)))] } ?? []
@@ -248,16 +260,18 @@ extension Run {
       [
         ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
         ("seed", .string(seed.description)),
-        ("corpus", .number(sources.fromCorpus(after: count))), ("profile", .string("local")),
+        ("corpus", .number(sources.fromCorpus(after: count))),
+        ("profile", .string(settings.profile.rawValue)),
       ] + budget + [("statistics", labels.recorded)] + sized + targeted
       + [("durationMs", .number(milliseconds))] + HowSure.said(sources.drawn, of: unit)
       + unsure(sources.incomplete)
     if let following {
-      guard let followed = followed(following, random: sources.drawn) else { return }
+      guard let followed = followed(following, random: sources.drawn) else { return false }
       fields += followed
     }
     if let ranOut { reporting.warn(budgetLine(ranOut, count)) }
     kept?.write("property-passed", fields)
+    return true
   }
 
   /// The sizes the counted tries drew, as an event records them, under `sizes`; nothing when no
@@ -293,7 +307,8 @@ extension Property {
     let seed = Seed(saved.seed)
     let header = "\(run.shown) failed on its saved counterexample (seed \(seed))"
     let found = Found(
-      choices: source.choices, seed: seed, tries: 0, discarded: 0, fromCorpus: false)
+      choices: source.choices, seed: seed, tries: 0, discarded: 0, fromCorpus: false,
+      failedOn: "on its saved counterexample")
     let written = self.input(drawn(repeat each input), noting: source.choices)
     run.failed(Failure(bug, header: header, input: written), found: found)
     return false

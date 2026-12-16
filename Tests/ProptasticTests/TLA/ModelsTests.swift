@@ -13,6 +13,16 @@ private func models(_ files: [String: String]) throws -> URL {
   return folder
 }
 
+/// What `body` threw; nil when it didn't.
+private func failure(_ body: () throws(ModelsFailure) -> Void) -> ModelsFailure? {
+  do {
+    try body()
+    return nil
+  } catch {
+    return error
+  }
+}
+
 /// Why `body` threw, as it says.
 private func refusal(_ body: () throws(ModelsFailure) -> Void) -> String {
   do {
@@ -33,12 +43,16 @@ private func refusal(_ body: () throws(ModelsFailure) -> Void) -> String {
   }
 
   @Test func withoutTLCASpecCantBeChecked() throws {
-    let folder = try models(["A.tla": "", "A.cfg": ""])
+    let folder = try models(["A.tla": "", "A.cfg": "", "B.tla": "", "B.cfg": ""])
     let place = ModelsPlace(models: folder, tlc: nil)
     let tla = folder.appendingPathComponent("tla/A.tla").path
     #expect(
       refusal { () throws(ModelsFailure) in _ = try place.built(lake: Lake([:])) }
         == "proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check \(tla)")
+    #expect(
+      failure { () throws(ModelsFailure) in _ = try place.built(lake: Lake([:])) }
+        == ModelsFailure(
+          description: "proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check \(tla)"))
     #expect(
       refusal { () throws(ModelsFailure) in try place.checked() }
         == "proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check \(tla)")
@@ -108,8 +122,35 @@ private func refusal(_ body: () throws(ModelsFailure) -> Void) -> String {
     #expect(
       refusal { () throws(ModelsFailure) in
         _ = try Models.built(filePath: test, [:])
-      }.hasPrefix("proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check "))
+      } == "proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check models/tla/A.tla")
     #expect(throws: (any Error).self) { try Models.check(filePath: test) }
+  }
+
+  @Test func whatTheBuildDidIsPrintedEvenWhenItFails() throws {
+    let package = scratch()
+    try Data().write(to: package.appendingPathComponent("Package.swift"))
+    let lean = package.appendingPathComponent("models/lean")
+    try FileManager.default.createDirectory(at: lean, withIntermediateDirectories: true)
+    try Data().write(to: lean.appendingPathComponent("lakefile.toml"))
+    let test = package.appendingPathComponent("Tests/ModelsTests/ModelsTests.swift").path
+    let noLake = ["PATH": "/nowhere", "HOME": "/nowhere"]
+    let unbuilt =
+      "proptastic: Lean's lake isn't installed, so the Lean models in models/lean weren't built: "
+      + "install elan (https://lean-lang.org/install), which installs the Lean its "
+      + "lean-toolchain names. A property that follows one fails until it's built.\n"
+    var printed: [String] = []
+    try Models.build(filePath: test, noLake) { text in printed.append(text) }
+    #expect(printed == [unbuilt])
+    let tla = package.appendingPathComponent("models/tla")
+    try FileManager.default.createDirectory(at: tla, withIntermediateDirectories: true)
+    try Data().write(to: tla.appendingPathComponent("A.tla"))
+    try Data().write(to: tla.appendingPathComponent("A.cfg"))
+    printed = []
+    #expect(
+      refusal { () throws(ModelsFailure) in
+        try Models.build(filePath: test, noLake) { text in printed.append(text) }
+      } == "proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check models/tla/A.tla")
+    #expect(printed == [unbuilt])
   }
 
   @Test func theWorkIsDoneInAFolderOfItsOwnRemovedAfter() throws {
@@ -143,12 +184,34 @@ private func refusal(_ body: () throws(ModelsFailure) -> Void) -> String {
     }
   }
 
-  @Test func aSpecTooBigForAGraphIsSaid() {
+  @Test func aSpecTooBigForAGraphIsSaid() throws {
     let place = ModelsPlace(models: URL(fileURLWithPath: "/m"), tlc: nil)
     #expect(
       place.undumped("Big")
         == "proptastic: /m/tla/Big.tla has more than 10,000 states, too many for a graph worth "
         + "committing, so none is written: a test follows it by TLC traces")
+    let package = scratch()
+    try Data().write(to: package.appendingPathComponent("Package.swift"))
+    let built = ModelsPlace(filePath: package.appendingPathComponent("Tests/A.swift").path, [:])
+    #expect(
+      built.undumped("BigCounter")
+        == "proptastic: models/tla/BigCounter.tla has more than 10,000 states, too many for a "
+        + "graph worth committing, so none is written: a test follows it by TLC traces")
+  }
+
+  @Test func aFileIsNamedFromThePackagesRoot() {
+    let file = { (path: String) in URL(fileURLWithPath: path) }
+    var place = ModelsPlace(models: file("/p/models"), tlc: nil)
+    #expect(place.named(file("/p/models/tla/A.tla")) == "/p/models/tla/A.tla")
+    place.root = file("/p")
+    #expect(place.named(file("/p/models/tla/A.tla")) == "models/tla/A.tla")
+    #expect(place.named(file("/p/models/../models/lean")) == "models/lean")
+    #expect(place.named(file("/pq/models/tla/A.tla")) == "/pq/models/tla/A.tla")
+    #expect(place.named(file("/elsewhere/A.tla")) == "/elsewhere/A.tla")
+    place.root = file("/q/../p")
+    #expect(place.named(file("/p/models/tla/A.tla")) == "models/tla/A.tla")
+    place.root = file("/")
+    #expect(place.named(file("/models/tla/A.tla")) == "models/tla/A.tla")
   }
 
   @Test func lakeIsLookedForOnThePathThenWhereElanPutsIt() {
