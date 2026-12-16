@@ -111,6 +111,15 @@ final class Reports: @unchecked Sendable {
         """
       ])
   }
+
+  @Test func aHandWrittenStepFollowsTheTypedOnesWithNoDetour() {
+    let amounts = integers(Int64.self).atLeast(1).atMost(100)
+    let built: BankingSteps<Bank> = BankingSteps.steps { Bank.opened() }
+      .deposit(to: elements("alice"), amount: amounts)
+      .step("audit") { bank in bank.balances["audit"] = 0 }
+      .close()
+    #expect(built.steps.kinds.map(\.name) == ["deposit", "audit", "close"])
+  }
 }
 
 /// A shelf's steps, which await.
