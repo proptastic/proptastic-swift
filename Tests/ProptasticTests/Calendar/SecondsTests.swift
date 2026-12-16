@@ -53,4 +53,14 @@ private func onItsMillisecond(_ date: Date) -> Bool {
     #expect(!past(-1_000_000_000, midway: -1.5, -0.5))
     #expect(past(-999_999_999, midway: -1.5, -0.5))
   }
+
+  /// Either side of 2^33 seconds the `Double`s are spaced 2^-20 below and 2^-19 above, so halfway
+  /// between the last below and 2^33 is 2^33 - 2^-21: the lower's last bit counts.
+  @Test func halfwayAcrossAPowerOfTwoKeepsTheLowersLastBit() {
+    let power = 8_589_934_592.0
+    #expect(!past(8_589_934_591_999_999_285, midway: power.nextDown, power))
+    #expect(past(8_589_934_591_999_999_700, midway: power.nextDown, power))
+    #expect(seconds(nanos: 8_589_934_591_999_999_285) == power.nextDown)
+    #expect(seconds(nanos: 8_589_934_591_999_999_700) == power)
+  }
 }
