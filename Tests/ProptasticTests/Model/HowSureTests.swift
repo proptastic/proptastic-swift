@@ -98,7 +98,7 @@ private let hundredRunsOnThreads = """
 
   @Test(arguments: [
     (581.0 / 6_400, "9.08"), (0.1, "10"), (0.029513, "2.95"), (1.0, "100"), (0.0, "0"),
-    (1.0 / 400, "0.25"), (0.000_02, "0.002"), (0.999_99, "100"),
+    (1.0 / 400, "0.25"), (0.000_02, "0.002"), (0.999_99, "100"), (0.1875, "18.8"),
   ])
   func anExactShareIsThreeFiguresRoundedHalfUp(share: Double, written: String) {
     #expect(HowSure.exact(share) == written)
