@@ -39,7 +39,7 @@ let package = Package(
     .testTarget(
       name: "ConceptsTests",
       dependencies: [
-        "Bank",
+        "Bank", "Patterns",
         .product(name: "Proptastic", package: library),
         .product(name: "ProptasticMacros", package: library),
       ],

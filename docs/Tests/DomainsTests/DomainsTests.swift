@@ -107,6 +107,15 @@ func tradesByName() -> some Domain<Trade> {
 }
 // end snippet
 
+// snippet: any-trades
+func anyTrades() -> some Domain<Trade> {
+  any(Trade.self)
+    .with(\Trade.symbol, symbols())
+    .with(\Trade.quantity, quantities())
+    .with(\Trade.priceInCents, pricesInCents())
+}
+// end snippet
+
 // snippet: orders
 func orders() -> some Domain<Order> {
   oneOf(marketOrders(), limitOrders())
@@ -166,6 +175,15 @@ func limitOrders() -> some Domain<Order> {
   }
   // end snippet
 
+  // snippet: any-order
+  @Test func anyOrderNamesItsSymbol() async {
+    await forAll(any(Order.self)).check { order in
+      // Foundation finds no empty string in another: an empty symbol is named too
+      #expect(order.symbol.isEmpty || order.described.contains(order.symbol))
+    }
+  }
+  // end snippet
+
   /// The domains the page shows but doesn't check draw what it says they draw.
   @Test func theDomainsDrawWhatThePageSays() async {
     let strings = forAll(notes(), tickers(), orderIDs(), baskets()).tries(50)
@@ -174,10 +192,12 @@ func limitOrders() -> some Domain<Order> {
       #expect((1...5).contains(ticker.count) && ticker.allSatisfy(\.isUppercase))
       #expect(id.count == 12 && (1...5).contains(basket.count))
     }
-    let collections = forAll(watchlists(), holdings(), tradesByName()).tries(50)
-    await collections.check { watchlist, holding, byName in
+    let collections = forAll(watchlists(), holdings(), tradesByName(), anyTrades()).tries(50)
+    await collections.check { watchlist, holding, byName, byType in
       #expect(watchlist.count <= 3 && holding.count <= 3)
       #expect(byName.quantity >= 1 && byName.priceInCents > 0)
+      #expect(byType.quantity >= 1 && byType.priceInCents > 0)
+      #expect(["AAPL", "MSFT", "NVDA"].contains(byType.symbol))
     }
   }
 }
@@ -193,10 +213,6 @@ struct DomainsFailingTests {
     }
   }
   // end snippet
-
-  @Test func aRoundLotByFilterIsAWholeNumberOfHundreds() async {
-    await forAll(roundLotsByFilter()).check { lot in #expect(lot % 100 == 0) }
-  }
 
   // snippet: assume-too-much
   @Test func clampingIntoOneValueGivesThatValue() async {

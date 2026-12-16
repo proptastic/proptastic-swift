@@ -1,0 +1,6 @@
+proptastic: aCredentialMatchesItsPassword() drew slowly (seed 0x5eed)
+  rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.HealthWarningTests/aCredentialMatchesItsPassword\('
+  ! slow: drawing the first 100 tries' values took 3.4 s, not counting the checks
+  ! look for costly work in map, filter or flatMap: do it once, outside the domain, or in the check
+  ! or bound the sizes: .ofSize(atMost: …), .ofLength(atMost: …) or averageSize(…)
+  ! or say why it's fine: .allow("slow", "…")

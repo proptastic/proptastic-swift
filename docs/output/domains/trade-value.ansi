@@ -1,4 +1,4 @@
-✘ Test aTradesValueIsItsQuantityTimesItsPrice() recorded an issue at DomainsTests.swift:189:1: Issue recorded
+✘ Test aTradesValueIsItsQuantityTimesItsPrice() recorded an issue at DomainsTests.swift:209:1: Issue recorded
 ↳ Expectation failed: (Int(trade.valueInCents) → -2147482816) == (expected → 2147484480)
   
   [1maTradesValueIsItsQuantityTimesItsPrice()[0m [1;31mfailed[0m after 10 tries (seed [36m0x5eed[0m)

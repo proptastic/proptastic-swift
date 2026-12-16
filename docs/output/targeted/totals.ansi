@@ -24,3 +24,9 @@
       [36m])[0m
     [2mrerun:[0m
       [36mPROPTASTIC_SEED=0xf swift test --filter 'ConceptsTests.TargetedTests/deliveryIsFreeForEveryBasket\('[0m
+  
+    classify                tries
+    10,000 cents or more       25   35.7%  ███████▏
+  
+    sizes          p50   p90   p99
+    the value       17    28    33

@@ -1,4 +1,4 @@
-✘ Test clampingIntoOneValueGivesThatValue() recorded an issue at DomainsTests.swift:204:1: Issue recorded
+✘ Test clampingIntoOneValueGivesThatValue() recorded an issue at DomainsTests.swift:220:1: Issue recorded
 ↳ clampingIntoOneValueGivesThatValue() failed a health check (seed 0x5eed)
     filter: 97 of the first 100 tries were discarded, over 3 in 4
      rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'DomainsTests.DomainsFailingTests/clampingIntoOneValueGivesThatValue\('

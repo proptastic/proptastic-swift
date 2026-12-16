@@ -1,0 +1,2 @@
+✘ Test aListIsAllowedToBeLong() recorded an issue at ErrorsTests.swift:32:1: Issue recorded
+↳ proptastic: .allow(…) names a health check, one of filter, large, slow or nondeterministic, not size
