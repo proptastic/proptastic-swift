@@ -73,6 +73,8 @@ func method(_ caseName: String) -> Tested {
     #expect(method("-[SortTests testSortKeepsSize]").id.runtimeClass == nil)
     #expect(Tested(case: "Inner.testIt", of: "Module.Outer.Inner").id.runtimeClass == nil)
     #expect(Tested.printedClass(of: "-[NoMethod]") == nil)
+    #expect(Tested.printedClass(of: "SortTests testIt]") == nil)
+    #expect(Tested.printedClass(of: "-[SortTests testIt") == nil)
   }
 
   /// No `swift test --filter` selects a class XCTest names other than `Module.Class` on a Mac, as
