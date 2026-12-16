@@ -46,6 +46,16 @@ import Testing
     #expect(!thrown("left: 3", "E").same(thrown("other words", "E")))
   }
 
+  @Test func aKeyedFailureIsOneFailureByItsKeyWhateverItSays() {
+    let keyed = { (message: String, key: String?) in
+      Fault(message: message, kind: .thrown(type: "E"), key: key)
+    }
+    #expect(keyed("said [1, 2]", "follows model M").same(keyed("said [1]", "follows model M")))
+    #expect(!keyed("said [1]", "follows model M").same(keyed("said [1]", "follows model N")))
+    #expect(!keyed("said [1]", "follows model M").same(keyed("said [1]", nil)))
+    #expect(!keyed("said [1]", nil).same(keyed("said [1]", "follows model M")))
+  }
+
   @Test func aThrownErrorIsNeverTheIssueItSays() {
     #expect(!thrown("left: 3", "E").same(issue("left: 3", at: nil)))
     #expect(!issue("left: 3", at: nil).same(thrown("left: 3", "E")))
