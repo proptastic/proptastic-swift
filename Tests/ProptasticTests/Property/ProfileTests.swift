@@ -30,7 +30,9 @@ import Testing
     try threeEntries(in: package, for: "prRunsEveryCorpusEntryThenItsOwnTenTries()")
     let tried = Seen()
     let pr = ["PROPTASTIC_PROFILE": "pr"]
-    _ = await checked(forAll(Digits()).tries(2), in: package, pr) { digit in tried.add("\(digit)") }
+    _ = await checked(
+      forAll(Digits()).tries(2).allow("nondeterministic", "it counts its tries"), in: package, pr
+    ) { digit in tried.add("\(digit)") }
     #expect(tried.all.count == 13)
     #expect(Array(tried.all.prefix(3)) == ["1", "2", "3"])
     let event = try package.event()
@@ -47,7 +49,9 @@ import Testing
     try threeEntries(in: package, for: "prTakesTheTriesSettingAfterTheCorpus()")
     let tried = Seen()
     let pr = ["PROPTASTIC_PROFILE": "PR", "PROPTASTIC_TRIES": "1"]
-    _ = await checked(forAll(Digits()).tries(50), in: package, pr) { digit in
+    _ = await checked(
+      forAll(Digits()).tries(50).allow("nondeterministic", "it counts its tries"), in: package, pr
+    ) { digit in
       tried.add("\(digit)")
     }
     #expect(tried.all.count == 4)
@@ -57,7 +61,10 @@ import Testing
     let package = try Package()
     let nightly = ["PROPTASTIC_PROFILE": "nightly", "PROPTASTIC_REPLAY": "false"]
     let tried = Seen()
-    _ = await checked(forAll(Digits()).seed(1).tries(3), in: package, nightly) { digit in
+    _ = await checked(
+      forAll(Digits()).seed(1).tries(3).allow("nondeterministic", "it counts its tries"),
+      in: package, nightly
+    ) { digit in
       tried.add("\(digit)")
     }
     #expect(tried.all.count == 30)
