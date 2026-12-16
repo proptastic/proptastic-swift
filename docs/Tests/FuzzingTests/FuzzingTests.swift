@@ -1,7 +1,7 @@
 // The coverage-guided fuzzing page: the header reader's properties, which pass at random, and a
 // domain that builds headers whole, which finds the bug in a plain run.
 import Foundation
-import Header
+import Fuzzing
 import Proptastic
 import Testing
 

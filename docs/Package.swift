@@ -95,10 +95,10 @@ let package = Package(
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // Coverage-guided fuzzing's header reader, with its bug, and its properties.
-    .target(name: "Header", swiftSettings: [.treatAllWarnings(as: .error)]),
+    .target(name: "Fuzzing", swiftSettings: [.treatAllWarnings(as: .error)]),
     .testTarget(
       name: "FuzzingTests",
-      dependencies: ["Header", .product(name: "Proptastic", package: library)],
+      dependencies: ["Fuzzing", .product(name: "Proptastic", package: library)],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // Stateful testing's banks and purse, each with its bug.
