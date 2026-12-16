@@ -254,7 +254,9 @@ final class Tried: @unchecked Sendable {
       guard let thrown else { return .passed }
       if thrown is Discarded { return .discarded }
       let type = String(reflecting: Swift.type(of: thrown))
-      return .failed(Fault(message: String(describing: thrown), kind: .thrown(type: type)))
+      let message = String(describing: thrown)
+      let key = (thrown as? Unfollowed)?.key
+      return .failed(Fault(message: message, kind: .thrown(type: type), key: key))
     }
   }
 

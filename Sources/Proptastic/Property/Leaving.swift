@@ -229,7 +229,9 @@ extension Run {
   /// corpus entries among them, the budget when that ran out first, each `target` label's best
   /// score where any try scored, how sure it is, and the model it followed; or, where that model's
   /// outcomes say the pass would claim too much, fails. A budget that ran out is warned of last.
-  func passed(_ count: Count, _ sources: Sources, ranOut: RanOut? = nil) {
+  /// Whether it passed.
+  @discardableResult
+  func passed(_ count: Count, _ sources: Sources, ranOut: RanOut? = nil) -> Bool {
     let scored = sources.targeting.bests.map { best in (best.label, JSON.decimal(best.score)) }
     let targeted: [(String, JSON)] = scored.isEmpty ? [] : [("targets", .object(scored))]
     let budget = ranOut.map { cut in [("budget", JSON.string(Budget.said(cut.budget)))] } ?? []
@@ -241,11 +243,12 @@ extension Run {
       ] + budget + [("statistics", .object([]))] + targeted
       + [("durationMs", .number(milliseconds))] + HowSure.said(sources.drawn, of: unit)
     if let following {
-      guard let followed = followed(following, random: sources.drawn) else { return }
+      guard let followed = followed(following, random: sources.drawn) else { return false }
       fields += followed
     }
     if let ranOut { reporting.warn(budgetLine(ranOut, count)) }
     kept?.write("property-passed", fields)
+    return true
   }
 }
 
