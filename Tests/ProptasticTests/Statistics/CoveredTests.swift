@@ -86,7 +86,9 @@ struct Wide: Domain {
 
   @Test func aShareClearlyMetPassesOnItsTries() async {
     let tries = Seen()
-    let said = await told(forAll(Wide()).seed(0x5eed)) { digit in
+    let said = await told(
+      forAll(Wide()).seed(0x5eed).allow("nondeterministic", "it counts its tries")
+    ) { digit in
       tries.add("\(digit)")
       require(5, digit < 50_000, "small")
     }
@@ -96,7 +98,9 @@ struct Wide: Domain {
 
   @Test func aShareTheTriesCantTellDrawsMoreThenSaysItsIncomplete() async {
     let tries = Seen()
-    let said = await told(forAll(Wide()).seed(0x5eed)) { digit in
+    let said = await told(
+      forAll(Wide()).seed(0x5eed).allow("nondeterministic", "it counts its tries")
+    ) { digit in
       tries.add("\(digit)")
       require(10, digit < 9_000, "below 9,000")
     }

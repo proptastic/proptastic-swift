@@ -269,6 +269,8 @@ public struct Property<each Value> {
     // A pass its budget cut short tried fewer than it meant to: its budget's line says what ran.
     if ranOut == nil, let line = passLine(run, count, every: every) { run.tell(line) }
     run.passStatistics(count)
+    // After the pass is said and written, so the tries run again change none of it.
+    if ranOut == nil { await runAgain(sources.atRandom, run, body) }
   }
 
   /// The tries after those `start` says were made, until one fails, the run gives up or a draw is

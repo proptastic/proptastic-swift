@@ -1,4 +1,4 @@
-✘ Test theBankKeepsItsBooks() recorded an issue at StatefulTests.swift:98:1: Issue recorded
+✘ Test theBankKeepsItsBooks() recorded an issue at StatefulTests.swift:121:1: Issue recorded
 ↳ invariant "money is conserved" broke after step 3: withdraw("alice", 1)
   
   theBankKeepsItsBooks() failed after 20 tries (seed 0x1)

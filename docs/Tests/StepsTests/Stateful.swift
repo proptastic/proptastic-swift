@@ -54,6 +54,27 @@ struct Accounts: Banking, CustomStringConvertible {
 }
 // end snippet
 
+// snippet: stateful-operation
+/// One thing a customer asks the bank to do, done on the bank and its
+/// model alike.
+enum Operation {
+  case deposit(to: String, amount: Int)
+  case withdrawal(from: String, amount: Int)
+  case transfer(from: String, to: String, amount: Int)
+
+  func apply(to accounts: inout Accounts) {
+    switch self {
+    case .deposit(let to, let amount):
+      accounts.deposit(to: to, amount: amount)
+    case .withdrawal(let from, let amount):
+      accounts.withdraw(from: from, amount: amount)
+    case .transfer(let from, let to, let amount):
+      accounts.transfer(from: from, to: to, amount: amount)
+    }
+  }
+}
+// end snippet
+
 // snippet: stateful-branching
 /// A branch's steps: open keeps an account, the others draw one.
 @StepBuilder

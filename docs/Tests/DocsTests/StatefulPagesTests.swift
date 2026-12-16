@@ -8,6 +8,8 @@ import Testing
       [
         stateful("by-hand", "theBankKeepsItsBooks()"),
         stateful("pinned", "theBankKeepsItsBooksPinned()"),
+        // Java's and Rust's seed for the same run, which finds it.
+        stateful("as-values", "everyOperationKeepsTheBooks()", seed: "0x5eed"),
         stateful("from-state", "aWithdrawalThePurseCoversIsPaid()"),
         stateful("built", "theBuiltBankKeepsItsBooks()"),
         stateful("built-pinned", "theBuiltBankKeepsItsBooksPinned()"),
@@ -20,7 +22,7 @@ import Testing
   }
 }
 
-/// The stateful page's property `test`, captured as `name`, at seed 0x1.
-private func stateful(_ name: String, _ test: String) -> Failing {
-  Failing(name: name, test: "StepsTests.StatefulTests/" + test, seed: "0x1")
+/// The stateful page's property `test`, captured as `name`, at `seed`, 0x1 unless said.
+private func stateful(_ name: String, _ test: String, seed: String = "0x1") -> Failing {
+  Failing(name: name, test: "StepsTests.StatefulTests/" + test, seed: seed)
 }

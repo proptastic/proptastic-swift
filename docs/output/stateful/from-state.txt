@@ -1,4 +1,4 @@
-✘ Test aWithdrawalThePurseCoversIsPaid() recorded an issue at StatefulTests.swift:117:1: Issue recorded
+✘ Test aWithdrawalThePurseCoversIsPaid() recorded an issue at StatefulTests.swift:146:1: Issue recorded
 ↳ Expectation failed: paid
   a covered withdrawal is paid
   step 2 failed: withdraw(1)
