@@ -42,6 +42,7 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
     property.shape = stateful.property.shape + ".threads(\(count))"
     property.tries = stateful.property.tries
     property.seed = stateful.property.seed
+    property.allowed = stateful.property.allowed
     refusal = stateful.refusal ?? refused(stateful, on: count)
   }
 
@@ -70,6 +71,14 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
     } catch {
       threaded.refusal = refusal ?? error.reason
     }
+    return threaded
+  }
+
+  /// Says a health check is fine for it, and why, as a property's `.allow(…)` does.
+  public func allow(_ check: String, _ reason: String) -> Self {
+    var threaded = self
+    threaded.property = property.allow(check, reason)
+    threaded.refusal = refusal ?? threaded.property.refusal
     return threaded
   }
 

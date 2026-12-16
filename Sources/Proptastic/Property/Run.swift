@@ -145,6 +145,17 @@ struct Run {
     return Rerun.line(tested.id, seed: seed, launch: launch, commands: settings.commands)
   }
 
+  /// Counts a try discarded `by` a cause in `count`: whether the run goes on, as it does until
+  /// more than `discardsPerTry` were discarded for each of the `tries` asked for, when it gives
+  /// up, saying so.
+  func goesOn(_ count: inout Count, discardedBy by: String, of tries: Int) -> Bool {
+    guard count.discard(by: by, of: tries) else {
+      giveUp(count)
+      return false
+    }
+    return true
+  }
+
   /// Records that the run gave up: too many tries discarded for the checks it made.
   func giveUp(_ count: Count) {
     let total = count.tried + count.discarded
