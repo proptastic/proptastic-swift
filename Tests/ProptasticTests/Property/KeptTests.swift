@@ -118,6 +118,7 @@ func shownIn(_ report: String?) -> String {
 
   @Test func aFailuresEventSaysWhatItsReportSays() async throws {
     let package = try Package()
+    let expectLine = #line + 2
     let first = await checked(forAll(Digits()).seed(0x5eed), in: package) { digit in
       #expect(digit < 5)
     }
@@ -135,6 +136,16 @@ func shownIn(_ report: String?) -> String {
                          pin it: .example(\(digit) as UInt64)
         """)
     #expect(failed["pin"] as? String == ".example(\(digit) as UInt64)")
+    let location = try #require(failed["location"] as? [String: Any])
+    #expect(location["path"] as? String == #fileID)
+    #expect(location["line"] as? Int == expectLine)
+  }
+
+  @Test func aThrownErrorsPlaceIsntKnown() async throws {
+    struct Broken: Error {}
+    let package = try Package()
+    _ = await checked(forAll(Digits()).seed(0x5eed), in: package) { _ in throw Broken() }
+    #expect(try package.event()["location"] is NSNull)
   }
 
   @Test func aSavedCounterexampleThatPassesGoes() async throws {

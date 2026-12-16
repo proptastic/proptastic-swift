@@ -63,9 +63,12 @@ import Testing
   }
 
   @Test func aSeedThatIsntOneIsRefusedWithTheLineToUse() {
-    #expect(throws: SettingError(Seed.refusal(of: "12345", where: "PROPTASTIC_SEED"))) {
+    #expect(throws: SettingError(seed: "12345")) {
       try Settings(environment: ["PROPTASTIC_SEED": " 12345 "])
     }
+    #expect(
+      SettingError(seed: "12345").description
+        == Seed.refusal(of: "12345", where: "PROPTASTIC_SEED"))
   }
 
   @Test func eachSettingIsNamedByItsVariable() throws {

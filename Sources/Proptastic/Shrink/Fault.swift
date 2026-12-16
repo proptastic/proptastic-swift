@@ -15,6 +15,10 @@ struct Fault: Equatable, Sendable {
   let kind: Kind
   /// A stateful test's steps, up to the one that failed or after which an invariant broke.
   var trace: Trace?
+  /// Where the check failed in the test's source, as an event's `location` says it: the issue's
+  /// file by its `#fileID`, as the manifest's `at` names a file, and its line; nil where Swift
+  /// Testing doesn't say, as for a thrown error.
+  var location: ManifestProperty.Place?
 
   /// What the failure leads with: its message, then, for a step's own failure, the line that names
   /// the step, `step 3 failed: withdraw("alice", 1)` (decision 32).

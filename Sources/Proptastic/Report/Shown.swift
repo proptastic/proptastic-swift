@@ -1,9 +1,12 @@
+import Foundation
+
 /// `value` as a failure shows it to people (decision 30): a string quoted, with what a reader
 /// can't see escaped (E7); a floating-point value's infinities `Infinity` and `-Infinity` and
 /// not-a-number `NaN`, as every edition prints them (decision 117); bytes in hex, `[0xCA, 0xFE] as
 /// [UInt8]` (decision 93); an array, set, dictionary, tuple, optional, struct or enum's payload
 /// item by item, so a string inside one is shown the same way, a set's items and a dictionary's
-/// entries in a stable order (E28); and anything else by its own `description`, with what can't
+/// entries in a stable order (E28); a `Date` as `java.time` writes an instant, to the nanosecond;
+/// and anything else by its own `description`, with what can't
 /// be seen escaped. Never `debugDescription`, whose escapes move with the toolchain.
 func shown(_ value: Any) -> Spelled {
   let mirror = Mirror(reflecting: value)
@@ -13,7 +16,7 @@ func shown(_ value: Any) -> Spelled {
     }
       ?? .text("nil")
   }
-  if let text = quoted(value) ?? special(value) { return .text(text) }
+  if let text = quoted(value) ?? special(value) ?? instant(value) { return .text(text) }
   if let bytes = byteString(value) { return hex(bytes) }
   if let form = gathered(mirror) { return form }
   if value is CustomStringConvertible || value is CustomDebugStringConvertible {
@@ -37,6 +40,19 @@ func quoted(_ value: Any) -> String? {
 private func special(_ value: Any) -> String? {
   guard let real = value as? any FloatingPoint, !real.isFinite else { return nil }
   return real.isNaN ? "NaN" : real.sign == .minus ? "-Infinity" : "Infinity"
+}
+
+/// A `Date` as `java.time` writes an `Instant`, read in UTC to the nearest nanosecond, its
+/// fraction in threes as it needs them, so two dates a millisecond apart never read the same:
+/// `2001-01-01T00:00:00Z`, `2001-01-01T00:00:00.000000001Z`. A moment past the years `java.time`
+/// holds is written as `Date` writes it. Nil for anything else.
+func instant(_ value: Any) -> String? {
+  guard let date = value as? Date else { return nil }
+  guard let time = DateTime(nearest: date) else { return date.description }
+  let seconds = time.nanos / nanosPerSecond
+  let clock = [seconds / 3_600, seconds / 60 % 60, seconds % 60].map { part in padded(part, 2) }
+  let fraction = fractionText(time.nanos % nanosPerSecond)
+  return "\(time.day)T\(clock.joined(separator: ":"))\(fraction)Z"
 }
 
 /// A collection's items in brackets, as Swift writes it: `[1, 2]`, `Set([1, 2])`, `["a": 1]` (or

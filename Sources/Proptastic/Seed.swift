@@ -25,13 +25,17 @@ public struct Seed: Hashable, Sendable, CustomStringConvertible {
 }
 
 extension Seed {
-  /// What a bad seed's error says: what was given, why it isn't a seed, and the line to use.
-  /// `where` names what gave it, as `PROPTASTIC_SEED`.
-  static func refusal(of said: String, where place: String) -> String {
+  /// What a bad seed's error says: what was given, why it isn't a seed, and the line to use:
+  /// the line `rerun` writes, given the seed meant, which runs the property again with it, where
+  /// the host can be told; else the variable alone. `where` names what gave it, as
+  /// `PROPTASTIC_SEED`.
+  static func refusal(
+    of said: String, where place: String, rerun: (String) -> String? = { _ in nil }
+  ) -> String {
     let fix = hexDigitsOnly(Substring(said)) ? "0x" + said.lowercased() : "0x5eed"
     var out = "proptastic: \(place) is \(said.isEmpty ? "empty" : said), which isn't a seed."
     out += " Seeds are 0x and hex digits, as failures print them.\n  "
-    out += "\(Setting.seed.variable)=\(fix)"
+    out += rerun(fix) ?? "\(Setting.seed.variable)=\(fix)"
     if decimalDigitsOnly(said), let decimal = UInt64(said) {
       out += "\n  (or \(Seed(decimal)), if \(said) was decimal)"
     }

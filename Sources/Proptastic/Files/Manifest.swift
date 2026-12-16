@@ -87,6 +87,9 @@ struct ManifestProperty: Equatable {
   struct Place: Equatable {
     var path: String
     var line: Int
+
+    /// As the manifest's `at` and an event's `location` write it: `{"path":…,"line":…}`.
+    var json: JSON { .object([("path", .string(path)), ("line", .number(line))]) }
   }
 
   /// The line the manifest writes.
@@ -95,10 +98,7 @@ struct ManifestProperty: Equatable {
       ("id", .string(id)), ("class", .string(`class`)), ("method", .string(method)),
       ("signature", .string(signature)), ("key", .string(key)), ("domains", .string(domains)),
       ("seed", .string(seed)), ("seeded", .string(seeded)), ("tries", .number(tries)),
-      ("budget", .optional(budget)), ("profile", .string(profile)),
-      (
-        "at", at.map { .object([("path", .string($0.path)), ("line", .number($0.line))]) } ?? .null
-      ),
+      ("budget", .optional(budget)), ("profile", .string(profile)), ("at", at.map(\.json) ?? .null),
     ]
     if let task { fields.append(("task", .string(task))) }
     fields.append(("displayName", .optional(displayName)))

@@ -2,7 +2,7 @@
 ↳ Expectation failed: (desk.plusBusinessDays(there, -steps) → 2025-01-03 00:00:00 +0000) == (day → 2025-01-04 00:00:00 +0000)
   
   steppingThereAndBackReturns() failed after 1 try (seed 0x5eed)
-    shrunk counterexample: 2025-01-04 00:00:00 +0000, 1
+    shrunk counterexample: 2025-01-04T00:00:00Z, 1
             fails for any: value 1, value 2
                    pin it: .example(Date(timeIntervalSinceReferenceDate: 757641600.0), 1)
                     rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'DatesTests.DatesFailingTests/steppingThereAndBackReturns\('

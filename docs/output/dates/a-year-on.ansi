@@ -2,6 +2,6 @@
 ↳ Expectation failed: (expires → 2001-03-01 00:00:00 +0000) == (issued.plus(1, .year) → 2001-02-28 00:00:00 +0000)
   
   [1maCertificateIsValidForAYear()[0m [1;31mfailed[0m after 16 tries (seed [36m0x5eed[0m)
-    [2mshrunk counterexample:[0m [1m2000-02-29 00:00:00 +0000[0m
+    [2mshrunk counterexample:[0m [1m2000-02-29T00:00:00Z[0m
                    [2mpin it:[0m [36m.example(Date(timeIntervalSinceReferenceDate: -26524800.0))[0m
                     [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'DatesTests.DatesFailingTests/aCertificateIsValidForAYear\('[0m

@@ -1,7 +1,8 @@
 // The standard library's types by type, each drawn as its word draws it: the integers as
-// `integers(T.self)`, `Float` as `floats()`, `Double` as `doubles()`, `Bool` as `booleans()`, an
-// `Optional` as `optionals(…)`, and `Array`, `Set` and `Dictionary` as `lists`, `sets` and `maps`.
-// A `Character` has no word of its own (decision 88): it's drawn as one character of `strings()`.
+// `integers(T.self)`, `Float` as `floats()`, `Double` as `doubles()`, `Bool` as `booleans()`, a
+// `String` as `strings()`, an `Optional` as `optionals(…)`, and `Array`, `Set` and `Dictionary` as
+// `lists`, `sets` and `maps`. A `Character` has no word of its own (decision 88): it's drawn as one
+// character of `strings()`.
 
 extension Arbitrary where Self: FixedWidthInteger {
   /// Every value, as `integers(T.self)` draws it.
@@ -49,6 +50,14 @@ extension Character: Arbitrary {
   /// random, an edge character one time in four (E26).
   public static func arbitrary(from source: Source, byType: ByType) -> Character {
     source.draw(CodePoints.all)
+  }
+}
+
+extension String: Arbitrary {
+  /// A string as `strings()` draws one, `""` the simplest, each character in strings' order,
+  /// leaning to an edge character one time in four.
+  public static func arbitrary(from source: Source, byType: ByType) -> String {
+    source.draw(Proptastic.strings())
   }
 }
 
