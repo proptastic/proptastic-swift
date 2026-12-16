@@ -32,6 +32,10 @@ struct Run {
   var unit = HowSure.Unit.tries
   /// The counterexample its last run saved, replayed first; nil when none was, or it keeps none.
   var saved: Counterexample?
+  /// What its counted tries marked with `classify` and `require`, shared by every copy of it.
+  var labels = Labels()
+  /// How big its counted tries' sized values came out, shared by every copy of it.
+  var sizes = Sizes()
 
   /// What the property itself asked for, before the environment has its say.
   struct Asked {
@@ -64,8 +68,8 @@ struct Run {
     }
     let seed = asked.seed ?? settings.seed ?? Seed(.random(in: .min ... .max))
     var run = Run(
-      tested: tested, name: tested.name, seed: seed, tries: settings.tries ?? asked.tries ?? 100,
-      reporting: reporting)
+      tested: tested, name: tested.name, seed: seed,
+      tries: settings.tries(chain: asked.tries ?? 100), reporting: reporting)
     run.settings = settings
     run.launch = launch
     run.seeded = asked.seed != nil ? "chain" : settings.seed != nil ? "setting" : "random"
@@ -109,9 +113,14 @@ struct Run {
   }
 
   /// Records `failure`, once, at the property's line: the check's message, then proptastic's
-  /// report, painted where colour is on.
-  func report(_ failure: Failure) {
+  /// report, painted where colour is on; or, where an agent reads it, both fenced as data under
+  /// `verdict` and the rules.
+  func report(_ failure: Failure, verdict: String) {
     let report = failure.rendered(width: width)
+    if settings.agent {
+      return reporting.say(
+        Agent.wrapped(verdict, Proptastic.failure(failure.message, header: report)))
+    }
     reporting.say(
       Proptastic.failure(failure.message, header: colours ? Colour.painted(report) : report))
   }
@@ -138,6 +147,17 @@ struct Run {
   func rerun(from seed: Seed) -> String? {
     guard seeded != "chain" else { return nil }
     return Rerun.line(tested.id, seed: seed, launch: launch, commands: settings.commands)
+  }
+
+  /// Counts a try discarded `by` a cause in `count`: whether the run goes on, as it does until
+  /// more than `discardsPerTry` were discarded for each of the `tries` asked for, when it gives
+  /// up, saying so.
+  func goesOn(_ count: inout Count, discardedBy by: String, of tries: Int) -> Bool {
+    guard count.discard(by: by, of: tries) else {
+      giveUp(count)
+      return false
+    }
+    return true
   }
 
   /// Records that the run gave up: too many tries discarded for the checks it made.
@@ -270,7 +290,9 @@ final class Tried: @unchecked Sendable {
       guard let thrown else { return .passed }
       if thrown is Discarded { return .discarded }
       let type = String(reflecting: Swift.type(of: thrown))
-      return .failed(Fault(message: String(describing: thrown), kind: .thrown(type: type)))
+      let message = String(describing: thrown)
+      let key = (thrown as? Unfollowed)?.key
+      return .failed(Fault(message: message, kind: .thrown(type: type), key: key))
     }
   }
 

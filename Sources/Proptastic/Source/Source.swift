@@ -35,6 +35,10 @@ public final class Source {
   /// Whether this draws an input again for its pin line, noting what `.writtenAs(…)` says of each
   /// value, so a passing try never asks a form.
   var noting = false
+  /// The sized values drawn so far, for the statistics' `sizes` table (decision 100).
+  var measured = Measured()
+  /// The values filters drew so far, and those they rejected, for the `filter` health check.
+  var filtered = (drew: 0, rejected: 0)
   /// What `.writtenAs(…)` said of each value drawn, while noting.
   var notes: [Note] = []
   /// The hints a value's leaves took, replayed for a law's later draws, then a near draw's hint

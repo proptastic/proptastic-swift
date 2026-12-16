@@ -28,9 +28,12 @@ package struct DateTime: Comparable, CustomStringConvertible {
     DateTime(day: day, nanos: Int64(time.nanos) + nanos)
   }
 
-  /// Its instant, as near as a `Date` holds it: so a later date-time is never a sooner date.
+  /// Its instant, the `Date` nearest it: so a later date-time is never a sooner date, and one on a
+  /// grid of milliseconds is the `Date` its millisecond reads as from 2001, `Double(k) / 1_000`.
   var date: Date {
-    Date(timeIntervalSinceReferenceDate: day.fromAnchor + Double(time.nanos) / 1e9)
+    let days = Int128(day.number - anchorDay.number)
+    let nanos = days * Int128(nanosPerDay) + Int128(time.nanos)
+    return Date(timeIntervalSinceReferenceDate: seconds(nanos: nanos))
   }
 
   /// As ISO 8601 writes it, `2001-01-01T00:00`.

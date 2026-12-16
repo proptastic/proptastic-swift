@@ -31,6 +31,9 @@ struct Stopwatch: Sendable {
 
   /// The stopwatch a run starts.
   @TaskLocal static var current = continuous
+
+  /// The stopwatch each random draw starts, for the `slow` health check.
+  @TaskLocal static var drawing = continuous
 }
 
 /// Where a run's budget ran out before its tries did: the budget, and the tries it was allowed.

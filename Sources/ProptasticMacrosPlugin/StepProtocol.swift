@@ -68,11 +68,13 @@ struct StepProtocol {
   }
 }
 
-/// A step: the method's name, its arguments, whether it throws, and what it returns, which the
-/// step drops, or keeps as handles.
+/// A step: the method's name, its arguments, whether it awaits and whether it throws, and what it
+/// returns, which the step drops, or keeps as handles.
 struct StepMethod {
   let name: String
   var arguments: [StepArgument]
+  /// Whether the method is `async`, so its step awaits it.
+  let awaiting: Bool
   let throwing: Bool
   /// The type it returns, as written; nil when it returns nothing.
   let returned: String?
@@ -86,13 +88,13 @@ struct StepMethod {
     let signature = method.signature
     if taken { throw .overloaded(name) }
     if takenNames.contains(name) { throw .takenName(name, protocolName) }
-    if signature.effectSpecifiers?.asyncSpecifier != nil { throw .async }
     if method.genericParameterClause != nil { throw .genericStep }
     let parameters = Array(signature.parameterClause.parameters)
     if parameters.count > mostArguments { throw .tooMany }
     arguments = try parameters.enumerated().map { place, parameter throws(StepRefused) in
       try StepArgument(parameter, at: place, of: protocolName)
     }
+    awaiting = signature.effectSpecifiers?.asyncSpecifier != nil
     throwing = signature.effectSpecifiers?.throwsClause != nil
     returned = signature.returnClause?.type.trimmedDescription
   }
