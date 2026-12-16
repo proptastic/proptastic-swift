@@ -31,8 +31,8 @@ private func drawn(_ draw: Int, itself: Bool, _ kind: SizedKind, _ size: Int) ->
     #expect(sizes.isEmpty)
     sizes.add(
       [
-        drawn(0, itself: false, .string, 4), drawn(0, itself: false, .string, 6),
-        drawn(0, itself: true, .list, 2), drawn(1, itself: true, .string, 1),
+        drawn(1, itself: true, .string, 1), drawn(0, itself: false, .string, 4),
+        drawn(0, itself: false, .string, 6), drawn(0, itself: true, .list, 2),
       ], names: [nil, nil])
     sizes.add([drawn(0, itself: false, .set, 3)], names: [nil, nil])
     #expect(!sizes.isEmpty)
@@ -152,5 +152,30 @@ private func drawn(_ draw: Int, itself: Bool, _ kind: SizedKind, _ size: Int) ->
     }
     let sizes = try package.event()["sizes"] as? [String: [String: Int]]
     #expect(sizes == ["the value": ["p50": 20, "p90": 20, "p99": 20]])
+  }
+
+  @Test func twoSizedValuesSideBySideAreEachTheDrawItself() {
+    let source = Source.random(1)
+    let joined = domain(lists(booleans()).ofSize(1), lists(booleans()).ofSize(2)) { one, two in
+      one + two
+    }
+    _ = Apart([source]).next().draw(joined)
+    #expect(source.measured.drawn.map(\.itself) == [true, true])
+  }
+
+  @Test func aDrawPastTheNamesIsNamedAsOneOfThem() {
+    let sizes = Sizes()
+    sizes.add([drawn(0, itself: true, .list, 1)], names: [])
+    #expect(sizes.rows.map(\.label) == ["the value"])
+    sizes.add([drawn(1, itself: true, .list, 1)], names: [nil])
+    #expect(sizes.rows.map(\.label) == ["the value", "the value"])
+  }
+
+  @Test func aDiscardedTrysSizesArentCounted() async {
+    let on: Launch = ["PROPTASTIC_STATISTICS": "on"]
+    let lists = forAll(lists(booleans()).ofSize(2...3)).seed(0x5eed).tries(30)
+    let said = await told(lists, launch: on) { list in try assume(list.count == 2) }
+    #expect(
+      said.lines.last?.hasSuffix("\n  the value        2     2     2") == true, "\(said.lines)")
   }
 }
