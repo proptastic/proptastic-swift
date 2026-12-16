@@ -48,6 +48,24 @@ private var years: Property<UInt64> { forAll(Digits()) }
         + "confidence)")
   }
 
+  @Test func explainedAPassSaysItsLongFormUnderItsLine() async throws {
+    let told = Seen()
+    let said = await reported { reporting in
+      var telling = reporting
+      telling.tell = { line in told.add(line) }
+      await years.seed(0x5eed).tries(20).follows(
+        reporting: telling, launch: ["PROPTASTIC_EXPLAIN": "1"], starting: startingLeapYear
+      ) { year in year % 4 == 0 }
+    }
+    #expect(said.isEmpty)
+    let lines = try #require(told.all.first).split(separator: "\n")
+    #expect(lines[1].hasPrefix("  how sure: 0 of 20 tries failed"))
+    #expect(lines[2].hasPrefix("    the tries: 20, drawn at random, and none failed."))
+    // The why: line follows only the first claim the process prints, whichever test that was.
+    let long = lines.filter { line in !line.hasPrefix("       why: ") }
+    #expect(long.last == "    shrinking: only runs after a failure, so it has no part in a pass.")
+  }
+
   @Test func aPasssEventSaysHowSureItIsAsItsLineDoes() async throws {
     let package = try Package()
     let leaps = { (year: UInt64) in year % 4 == 0 }
@@ -272,8 +290,8 @@ private var years: Property<UInt64> { forAll(Digits()) }
     try following.tried([4 as UInt64], shown: "4") { true }
     let pointed = Pointed()
     let guide = "\n       why: https://docs.proptastic.io/concepts/how-sure-is-a-pass/"
-    #expect(following.claim(random: 1, pointed: pointed).hasSuffix(guide))
-    #expect(!following.claim(random: 1, pointed: pointed).hasSuffix(guide))
-    #expect(!following.claim(random: 0, pointed: Pointed()).contains("how sure"))
+    #expect(following.claim(random: 1, pointed: pointed, explain: false).hasSuffix(guide))
+    #expect(!following.claim(random: 1, pointed: pointed, explain: false).hasSuffix(guide))
+    #expect(!following.claim(random: 0, pointed: Pointed(), explain: false).contains("how sure"))
   }
 }
