@@ -111,6 +111,7 @@ func checked(
     (#"sort() ("unended failed"#, "sort()", #"("unended failed"#),
     (#"sort() ("closed"x failed"#, "sort()", #"("closed"x failed"#),
     (#"sort() ("closed")"#, "sort()", #"("closed")"#),
+    (#"sort() ab") failed"#, "sort()", #"ab") failed"#),
   ])
   func theNameEndsWhereItsDisplayNameDoes(line: String, name: String, rest: String) throws {
     let named = try #require(Shapes.named(line))
