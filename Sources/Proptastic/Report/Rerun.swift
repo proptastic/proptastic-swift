@@ -6,9 +6,14 @@ import Testing
 ///
 /// Under SwiftPM, `swift test --filter '<Module>.<Suite>/<test>\('`: Swift Testing matches the
 /// filter, a regex, against the test's whole id, so it's anchored at the name's `(`; an XCTest
-/// method's, `swift test --filter '<Module>.<Class>/<method>$'`, anchored at its end. Under
+/// method's, `swift test --filter '<Module>.<Class>/<method>$'`, anchored at its end. On a Mac an
+/// XCTest class that XCTest names other than `<Module>.<Class>`, one declared inside another type
+/// or named with `@objc(…)`, is one no `--filter` selects, as `swift test` hands XCTest the
+/// filtered names and XCTest finds the class by its runtime name alone: its line runs the bundle
+/// with Apple's tool, `xcrun xctest -XCTest '<runtime class>/<method>' <bundle>`. Under
 /// `xcodebuild`, `xcodebuild test -scheme <scheme> -destination 'id=<device>'
-/// -only-testing:'<Target>/<Suite>/<test>()'`, the scheme and the run destination's id as
+/// -only-testing:'<Target>/<Suite>/<test>()'`, an XCTest class there by its runtime name too,
+/// the scheme and the run destination's id as
 /// xcodebuild tells the test them, with `-testPlan` where the plan isn't the scheme's own; `…`
 /// for the reader to fill in where it doesn't tell them. Each setting is written
 /// `TEST_RUNNER_PROPTASTIC_…`, as only those reach a test there (S12). Each comes after the
@@ -61,13 +66,33 @@ enum Rerun {
       return variables + "proptastic run --only=\(only) --seed=\(seed)" + options.joined()
     case .swiftPM:
       let variables = shaped.map(\.written).joined()
+      if let selector = runtimeSelector(test), let bundle = bundle(of: launch) {
+        return "PROPTASTIC_SEED=\(seed) \(variables)xcrun xctest -XCTest \(quoted(selector)) "
+          + shell(bundle)
+      }
       return "PROPTASTIC_SEED=\(seed) \(variables)swift test --filter \(quoted(filter(test)))"
     case .xcodebuild:
-      let only = ([test.moduleName] + test.nameComponents).joined(separator: "/")
+      let only = ([test.moduleName] + (runtimeSelector(test).map { [$0] } ?? test.nameComponents))
+        .joined(separator: "/")
       let variables = shaped.map { "TEST_RUNNER_" + $0.written }.joined()
       return "TEST_RUNNER_PROPTASTIC_SEED=\(seed) \(variables)xcodebuild test "
         + "\(scheme(launch.environment)) -only-testing:\(quoted(only))"
     }
+  }
+
+  /// An XCTest method by the class name XCTest selects it by on Apple's platforms, where that
+  /// isn't `Module.Class`, `_TtCC6Module5Outer5Inner/testIt`; nil for any other test.
+  static func runtimeSelector(_ test: Tested.Identity) -> String? {
+    guard let runtimeClass = test.runtimeClass, let method = test.nameComponents.last else {
+      return nil
+    }
+    return runtimeClass + "/" + method
+  }
+
+  /// The test bundle `launch` ran, the `….xctest` Apple's `xctest` tool was given; nil where it
+  /// wasn't given one.
+  static func bundle(of launch: Launch) -> String? {
+    launch.arguments.last { $0.hasSuffix(".xctest") }
   }
 
   /// What `xcodebuild test` is told to build and where to run, as xcodebuild tells the test in
