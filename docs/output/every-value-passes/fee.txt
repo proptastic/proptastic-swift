@@ -1,0 +1,1 @@
+aFeeIsNeverMoreThanALotEach() passed every value, all 40

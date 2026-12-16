@@ -1,0 +1,7 @@
+✘ Test aLargerCounterIsPast() recorded an issue at LanguageTypesTests.swift:53:1: Issue recorded
+↳ Expectation failed: (past → true) == ((later > earlier) → false)
+  
+  aLargerCounterIsPast() failed after 4 tries (seed 0x5eed)
+    shrunk counterexample: 0, 9223372036854775808
+                   pin it: .example(0 as UInt64, 9223372036854775808 as UInt64)
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'DomainsTests.LanguageTypesFailingTests/aLargerCounterIsPast\('

@@ -1,0 +1,15 @@
+✘ Test aTradesValueIsItsQuantityTimesItsPrice() recorded an issue at DomainsTests.swift:189:1: Issue recorded
+↳ Expectation failed: (Int(trade.valueInCents) → -2147482816) == (expected → 2147484480)
+  
+  aTradesValueIsItsQuantityTimesItsPrice() failed after 10 tries (seed 0x5eed)
+    shrunk counterexample:
+      Trade(symbol: "AAPL", side: buy, quantity: 2148, priceInCents: 999760)
+    pin it:
+      .example(Trade(
+          symbol: "AAPL",
+          side: .buy,
+          quantity: 2148 as Int32,
+          priceInCents: 999760 as Int32,
+      ))
+    rerun:
+      PROPTASTIC_SEED=0x5eed swift test --filter 'DomainsTests.DomainsFailingTests/aTradesValueIsItsQuantityTimesItsPrice\('

@@ -1,0 +1,14 @@
+✘ Test identifiersAreEqualAsTheyHash() recorded an issue at PatternsTests.swift:45:1: Issue recorded
+↳ hash: b == c, but b hashes to 8186225505942432243 and c to -5235658627609794909
+  
+  identifiersAreEqualAsTheyHash() failed after 3 tries (seed 0x5eed)
+    shrunk counterexample:
+      a = Identifier(text: ""), b = Identifier(text: "a"), c = Identifier(text: "A")
+    pin it:
+      .example(
+          /* a */ Identifier(text: ""),
+          /* b */ Identifier(text: "a"),
+          /* c */ Identifier(text: "A"),
+      )
+    rerun:
+      PROPTASTIC_SEED=0x5eed swift test --filter 'PatternsTests.PatternsTests/identifiersAreEqualAsTheyHash\('

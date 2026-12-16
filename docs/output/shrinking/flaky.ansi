@@ -1,0 +1,9 @@
+✘ Test theCacheAnswersTheListPrice() recorded an issue at ShrinkingTests.swift:33:1: Issue recorded
+↳ Expectation failed: (cache.price(sku) → 0) == (listPrice(sku) → 139)
+  
+  [1mtheCacheAnswersTheListPrice()[0m [1;31mfailed[0m on try 1, then passed when that input ran again (seed [36m0x5eed[0m)
+    [2mcounterexample:[0m [1m189[0m
+            [2mpin it:[0m [36m.example(189)[0m
+             [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.ShrinkingTests/theCacheAnswersTheListPrice\('[0m
+    [33m! flaky: the same input passed and failed, so the result depends on more than the input:[0m
+      [33mtime, shared state, threads or iteration order. A pinned example will be flaky too.[0m

@@ -1,0 +1,7 @@
+✘ Test aBasketCostsUnderAThousand() recorded an issue at ReadingTests.swift:22:1: Issue recorded
+↳ Expectation failed: (basket.total → 1000) < (1_000 → 1000)
+  
+  aBasketCostsUnderAThousand() failed after 1 try (seed 0x5eed)
+    shrunk counterexample: Basket [500, 500]
+                   pin it: .seed(0x5eed)  // no source form for this input
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.ReadingTests/aBasketCostsUnderAThousand\('

@@ -21,6 +21,78 @@ let package = Package(
       dependencies: ["Sort", "SortFixed", .product(name: "Proptastic", package: library)],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
+    // The pattern pages' code, each with its page's bug, and the properties that find them.
+    .target(name: "Patterns", swiftSettings: [.treatAllWarnings(as: .error)]),
+    .testTarget(
+      name: "PatternsTests",
+      dependencies: ["Patterns", .product(name: "Proptastic", package: library)],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // The banks the bank account's pages test, and their properties.
+    .target(name: "Bank", swiftSettings: [.treatAllWarnings(as: .error)]),
+    .testTarget(
+      name: "BankTests",
+      dependencies: ["Bank", .product(name: "Proptastic", package: library)],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // The concept pages' properties.
+    .testTarget(
+      name: "ConceptsTests",
+      dependencies: [
+        "Bank",
+        .product(name: "Proptastic", package: library),
+        .product(name: "ProptasticMacros", package: library),
+      ],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // The domains guide's properties, and the trades and orders they draw.
+    .testTarget(
+      name: "DomainsTests",
+      dependencies: [
+        .product(name: "Proptastic", package: library),
+        .product(name: "ProptasticMacros", package: library),
+      ],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // The dates guide's certificates, business calendar and spreadsheet cells, and their
+    // properties.
+    .target(name: "Desk", swiftSettings: [.treatAllWarnings(as: .error)]),
+    .testTarget(
+      name: "DatesTests",
+      dependencies: [
+        "Desk",
+        .product(name: "Proptastic", package: library),
+        .product(name: "ProptasticSerials", package: library),
+      ],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // The formats guide's properties: paths, number-like text, a colour and locales.
+    .testTarget(
+      name: "FormatsTests",
+      dependencies: [
+        .product(name: "Proptastic", package: library),
+        .product(name: "ProptasticPaths", package: library),
+      ],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // The cheatsheet's properties.
+    .testTarget(
+      name: "CheatsheetTests",
+      dependencies: [
+        .product(name: "Proptastic", package: library),
+        .product(name: "ProptasticIdentifiers", package: library),
+        .product(name: "ProptasticMacros", package: library),
+        .product(name: "ProptasticSerials", package: library),
+      ],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // Test first's paging, as the worked example has it at each step, and its properties.
+    .target(name: "Paging", swiftSettings: [.treatAllWarnings(as: .error)]),
+    .testTarget(
+      name: "PagingTests",
+      dependencies: ["Paging", .product(name: "Proptastic", package: library)],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
     // What holds the pages to this package: every snippet and capture exported to swift.json,
     // and each property that fails on purpose run alone, what it printed held.
     .testTarget(name: "DocsTests", swiftSettings: [.treatAllWarnings(as: .error)]),

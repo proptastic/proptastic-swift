@@ -1,0 +1,7 @@
+✘ Test splittingABillKeepsEveryCent() recorded an issue at PatternsTests.swift:85:1: Issue recorded
+↳ Expectation failed: (paid → 0) == (totalInCents → 1)
+  
+  splittingABillKeepsEveryCent() failed after 1 try (seed 0x5eed)
+    shrunk counterexample: 1, 2
+                   pin it: .example(1, 2)
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'PatternsTests.PatternsTests/splittingABillKeepsEveryCent\('

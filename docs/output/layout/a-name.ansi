@@ -1,0 +1,7 @@
+✘ Test aNameHasNoControlCharacters() recorded an issue at LayoutTests.swift:26:1: Issue recorded
+↳ Expectation failed: !((name → "‮").contains(rightToLeft → ‮) → true)
+  
+  [1maNameHasNoControlCharacters()[0m [1;31mfailed[0m after 1 try (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m [1m"\u{202e}"[0m
+                   [2mpin it:[0m [36m.example("\u{202e}")[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.LayoutTests/aNameHasNoControlCharacters\('[0m

@@ -1,0 +1,7 @@
+✘ Test aTimeReadsBackAsItWasWritten() recorded an issue at PatternsTests.swift:21:1: Issue recorded
+↳ Expectation failed: (Stamps.readTime(Stamps.time(time)) → 2001-01-01 00:00:00 +0000) == (time → 2001-01-01 12:00:00 +0000)
+  
+  [1maTimeReadsBackAsItWasWritten()[0m [1;31mfailed[0m after 3 tries (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m [1m2001-01-01 12:00:00 +0000[0m
+                   [2mpin it:[0m [36m.example(Date(timeIntervalSinceReferenceDate: 43200.0))[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'PatternsTests.PatternsTests/aTimeReadsBackAsItWasWritten\('[0m

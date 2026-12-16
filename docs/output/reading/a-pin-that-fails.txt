@@ -1,0 +1,5 @@
+✘ Test sortBySetKeepsSize() recorded an issue at ReadingTests.swift:13:1: Issue recorded
+↳ Expectation failed: (sortBySet(xs).count → 1) == (xs.count → 2)
+  
+  sortBySetKeepsSize() failed on example 1 of 1
+    counterexample: [0, 0]

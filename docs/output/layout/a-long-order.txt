@@ -1,0 +1,12 @@
+✘ Test aLongOrderStaysUnderAMillion() recorded an issue at LayoutTests.swift:12:1: Issue recorded
+↳ Expectation failed: (total → 1000000) < (1_000_000 → 1000000)
+  
+  aLongOrderStaysUnderAMillion() failed after 1 try (seed 0x5eed)
+    shrunk counterexample:
+      [50000, 50000, 50000, 50000, 50000, 50000, 50000, 50000, 50000, 550000]
+    fails for any:
+      the value
+    pin it:
+      .example([50000, 50000, 50000, 50000, 50000, 50000, 50000, 50000, 50000, 550000])
+    rerun:
+      PROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.LayoutTests/aLongOrderStaysUnderAMillion\('

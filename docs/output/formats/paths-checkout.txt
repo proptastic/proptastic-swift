@@ -1,0 +1,7 @@
+✘ Test aCheckoutNeverWritesIntoDotGit() recorded an issue at FormatsTests.swift:59:1: Issue recorded
+↳ Expectation failed: (name.lowercased() → ".git") != ".git"
+  
+  aCheckoutNeverWritesIntoDotGit() failed after 16 tries (seed 0x5eed)
+    shrunk counterexample: ".Git"
+                   pin it: .example(".Git")
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'FormatsTests.FormatsFailingTests/aCheckoutNeverWritesIntoDotGit\('

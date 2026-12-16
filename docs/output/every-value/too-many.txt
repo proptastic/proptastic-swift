@@ -1,0 +1,2 @@
+✘ Test aFeeIsNeverMoreThanALotForAnyCount() recorded an issue at EveryValueTests.swift:48:1: Issue recorded
+↳ proptastic: aFeeIsNeverMoreThanALotForAnyCount(): .exhaustively() runs every value, but its draws have more than 100,000: bound them, or draw them at random

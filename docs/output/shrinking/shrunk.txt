@@ -1,0 +1,7 @@
+✘ Test aSmallBasketCostsUnderAHundred() recorded an issue at ShrinkingTests.swift:16:1: Issue recorded
+↳ Expectation failed: (total(prices) → 100) < 100
+  
+  aSmallBasketCostsUnderAHundred() failed after 1 try (seed 0x5eed)
+    shrunk counterexample: [100]
+                   pin it: .example([100])
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.ShrinkingTests/aSmallBasketCostsUnderAHundred\('

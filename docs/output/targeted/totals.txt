@@ -1,0 +1,26 @@
+✘ Test deliveryIsFreeForEveryBasket() recorded an issue at TargetedTests.swift:15:1: Issue recorded
+↳ Expectation failed: deliveredFree(basket → [1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000])
+  
+  deliveryIsFreeForEveryBasket() failed after 70 tries (seed 0xf)
+    shrunk counterexample:
+      [1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000]
+    pin it:
+      .example([
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+          1000,
+      ])
+    rerun:
+      PROPTASTIC_SEED=0xf swift test --filter 'ConceptsTests.TargetedTests/deliveryIsFreeForEveryBasket\('

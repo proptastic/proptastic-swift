@@ -1,0 +1,7 @@
+✘ Test aQuantityReadsAsItWasTyped() recorded an issue at FormatsTests.swift:71:1: Issue recorded
+↳ Expectation failed: (String(quantity) → "0") == (text → "-0")
+  
+  aQuantityReadsAsItWasTyped() failed after 68 tries (seed 0x5eed)
+    shrunk counterexample: "-0"
+                   pin it: .example("-0")
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'FormatsTests.FormatsFailingTests/aQuantityReadsAsItWasTyped\('

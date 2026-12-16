@@ -1,0 +1,8 @@
+✘ Test aTransferWithAFeeKeepsTheTotal() recorded an issue at BankAccountTests.swift:64:1: Issue recorded
+↳ Expectation failed: (bank.total → 51) == (totalBefore → 50)
+  
+  aTransferWithAFeeKeepsTheTotal() failed after 4 tries (seed 0x4f1c2a9e7b3d5f60)
+    shrunk counterexample: 50, 0, 50
+            fails for any: value 2
+                   pin it: .example(50, 0, 50)
+                    rerun: PROPTASTIC_SEED=0x4f1c2a9e7b3d5f60 swift test --filter 'BankTests.BankWithAFeeTests/aTransferWithAFeeKeepsTheTotal\('

@@ -1,0 +1,8 @@
+✘ Test aSkuReadsBackAsWritten() recorded an issue at DrawingTests.swift:84:1: Issue recorded
+↳ Expectation failed: (Sku(sku)?.text → "AAA-0") == (sku → "AAA-0000")
+  
+  [1maSkuReadsBackAsWritten()[0m [1;31mfailed[0m after 1 try (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m [1m"AAA-0000"[0m
+            [2mfails for any:[0m [1mthe value[0m
+                   [2mpin it:[0m [36m.example("AAA-0000")[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.SkuTests/aSkuReadsBackAsWritten\('[0m

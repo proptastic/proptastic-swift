@@ -1,0 +1,7 @@
+✘ Test everyItemHasAPlace() recorded an issue at TestFirstTests.swift:114:1: Issue recorded
+↳ crashed with SIGTRAP
+  
+  everyItemHasAPlace() crashed on try 3 (seed 0x5eed), shrunk in 103 child processes
+    [2mshrunk counterexample:[0m [1mitems = 1, perPage = 2147483647[0m
+                   [2mpin it:[0m [36m.example(/* items */ 1 as Int32, /* perPage */ 2147483647 as Int32)[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'PagingTests.RoundUpTests/everyItemHasAPlace\('[0m

@@ -1,0 +1,2 @@
+✘ Test aCodeIsNotAWord() recorded an issue at ErrorsTests.swift:26:1: Issue recorded
+↳ proptastic: matching() can't draw a lookaround, (?!, at 0 in (?!word)[a-z]{4}
