@@ -1,0 +1,24 @@
+✘ Test eachNextIsNew() recorded an issue at CheatsheetThreadsTests.swift:38:1: Issue recorded
+↳ no order of the threads' steps, one at a time, gives what they saw
+    they saw:       thread 1: next() → 1
+                    thread 2: next() → 1
+    one at a time:  next() → 1, then next() → 2
+    thread 1's next() → 1 began before thread 2's next() and ended after it
+  
+  [1meachNextIsNew()[0m [1;31mfailed[0m after 5 tries (seed [36m0x5eed[0m)
+    shrunk steps:
+      thread 1                                thread 2
+      1. next()
+           locks and unlocks "counter"
+           paused before it takes "counter"
+                                              1. next()
+                                                   locks and unlocks "counter"
+                                                   locks and unlocks
+                                                 → 1
+           locks and unlocks
+         → 1
+    [2mpin it:[0m
+      [36m.example(thread([step("next")]), thread([step("next")]))[0m
+      [2m// typed pins come from @StepBuilder[0m
+    [2mrerun:[0m
+      [36mPROPTASTIC_SEED=0x5eed swift test --filter 'CheatsheetTests.CheatsheetThreadsTests/eachNextIsNew\('[0m

@@ -1,4 +1,4 @@
-// The cheatsheet: sorting through a set, which drops what's repeated, and a bank's steps.
+// The cheatsheet: sorting through a set, which drops what's repeated, a bank's steps, and a counter on threads.
 import Testing
 
 @Suite struct CheatsheetPagesTests {
@@ -13,6 +13,10 @@ import Testing
         Failing(
           name: "steps",
           test: "CheatsheetTests.CheatsheetStepsTests/theBankKeepsItsBooks()",
+          seed: "0x5eed"),
+        Failing(
+          name: "threads",
+          test: "CheatsheetTests.CheatsheetThreadsTests/eachNextIsNew()",
           seed: "0x5eed"),
       ])
   }
