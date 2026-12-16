@@ -94,6 +94,13 @@ let package = Package(
       dependencies: ["Paging", .product(name: "Proptastic", package: library)],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
+    // Coverage-guided fuzzing's header reader, with its bug, and its properties.
+    .target(name: "Fuzzing", swiftSettings: [.treatAllWarnings(as: .error)]),
+    .testTarget(
+      name: "FuzzingTests",
+      dependencies: ["Fuzzing", .product(name: "Proptastic", package: library)],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
     // Stateful testing's banks and purse, each with its bug.
     .target(name: "Stateful", swiftSettings: [.treatAllWarnings(as: .error)]),
     // Follow a model's batched counter, with its bug and fixed, each a module of its own.
