@@ -173,8 +173,11 @@ private func drawn(_ draw: Int, itself: Bool, _ kind: SizedKind, _ size: Int) ->
 
   @Test func aDiscardedTrysSizesArentCounted() async {
     let on: Launch = ["PROPTASTIC_STATISTICS": "on"]
-    let lists = forAll(lists(booleans()).ofSize(2...3)).seed(0x5eed).tries(30)
-    let said = await told(lists, launch: on) { list in try assume(list.count == 2) }
+    // Half the tries draw three items and are discarded, so the health checks let the run pass.
+    let twoOrThree = elements(2, 3).flatMap { count in lists(booleans()).ofSize(count) }
+    let said = await told(forAll(twoOrThree).seed(0x5eed).tries(30), launch: on) { list in
+      try assume(list.count == 2)
+    }
     #expect(
       said.lines.last?.hasSuffix("\n  the value        2     2     2") == true, "\(said.lines)")
   }
