@@ -120,10 +120,9 @@ private func past(_ written: Written, _ kept: Times.Kept) -> String? {
 }
 
 extension TimeOfDay {
-  /// The instant it falls on Foundation's reference day, 1 January 2001 in UTC.
+  /// The instant it falls on Foundation's reference day, 1 January 2001 in UTC: the `Date`
+  /// nearest it, so one on a grid of milliseconds is `Double(k) / 1_000` from midnight.
   var date: Date {
-    Date(
-      timeIntervalSinceReferenceDate: Double(nanos / nanosPerSecond)
-        + Double(nanos % nanosPerSecond) / 1e9)
+    Date(timeIntervalSinceReferenceDate: seconds(nanos: Int128(nanos)))
   }
 }
