@@ -5,13 +5,7 @@ func counted(_ count: Int, _ one: String, _ many: String) -> String {
 
 /// A count with its thousands grouped: `1,234,567`.
 func grouped(_ count: Int) -> String {
-  let digits = Array(String(count))
-  var out = ""
-  for (index, digit) in digits.enumerated() {
-    if index > 0, (digits.count - index) % 3 == 0 { out.append(",") }
-    out.append(digit)
-  }
-  return out
+  Shares.groupedDigits(String(count))
 }
 
 /// The failure's text: the check's own message, untouched but for the blank lines at its ends, a

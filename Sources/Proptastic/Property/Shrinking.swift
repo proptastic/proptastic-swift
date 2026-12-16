@@ -39,6 +39,7 @@ extension Property {
       input: input(shrunk.values, noting: found.choices))
     failure.shrunk = found.shrunk
     failure.flaky = found.flaky
+    failure.statistics = run.failureStatistics(tries: found.tries)
     // Steps name their own failure, so have no such fact (decision 60).
     if found.shrunk && !stateful {
       let explained = Explained(choices: found.choices, seed: found.seed, fault: shrunk.fault)
