@@ -7,20 +7,30 @@ let mostSchedules = 1000
 extension Steps where S: AnyObject & Sendable {
   /// Plays `run` on every schedule within the bound, fewest preemptions first, up to 1,000,
   /// throwing the failure of the first that goes wrong: the check of a property on threads. How
-  /// many schedules it played.
+  /// many schedules it played; what it searched goes to `searched`. Each bound's search runs every
+  /// schedule within it, the fewer preemptions' among them, so a run that reaches the cap partway
+  /// through a bound has searched in full only the bound before it.
   @discardableResult
-  func play(_ run: Threaded<S>) throws -> Int {
+  func play(_ run: Threaded<S>, into searched: Searched? = nil) throws -> Int {
     var schedules = 0
+    var full = Bound(bound: nil, schedules: 0)
     for bound in 0...mostPreemptions {
       var explorer = Explorer(bound: bound)
+      var within = 0
       repeat {
-        guard schedules < mostSchedules else { return schedules }
+        guard schedules < mostSchedules else {
+          searched?.add(full.bound == nil ? Bound(bound: nil, schedules: within) : full)
+          return schedules
+        }
         schedules += 1
+        within += 1
         let (result, back) = awaits ? scheduledOnTasks(run, explorer) : scheduled(run, explorer)
         try judged(result, of: run)
         explorer = back
       } while explorer.next()
+      full = Bound(bound: bound, schedules: within)
     }
+    searched?.add(full)
     return schedules
   }
 
