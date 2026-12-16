@@ -19,14 +19,22 @@ import Testing
           name: "round-down", test: "PagingTests.RoundDownTests/everyItemHasAPlace()",
           seed: "0x5eed"),
         Failing(
-          name: "round-up", test: "PagingTests.RoundUpTests/everyItemHasAPlace()", seed: "0x5eed",
-          crashes: true),
-        Failing(
           name: "refactor", test: "PagingTests.RefactorFailingTests/theLastPageIsNeverEmpty()",
           seed: "0x5eed"),
         Failing(
           name: "agrees", test: "PagingTests.RefactorFailingTests/agreesWithTheCodeItReplaces()",
           seed: "0x5eed"),
-      ])
+      ] + roundUp)
   }
 }
+
+/// The round-up step's crash, on each system: a trap's signal is the processor's, SIGTRAP on Apple
+/// silicon and SIGILL on Linux's x86_64.
+private let roundUp = [
+  Failing(
+    name: "round-up", test: "PagingTests.RoundUpTests/everyItemHasAPlace()", seed: "0x5eed",
+    only: .macOS, crashes: true),
+  Failing(
+    name: "round-up-linux", test: "PagingTests.RoundUpTests/everyItemHasAPlace()", seed: "0x5eed",
+    only: .linux, crashes: true),
+]
