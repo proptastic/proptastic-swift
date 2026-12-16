@@ -12,6 +12,7 @@
     "quickstart/pinned" : "✘ Test sortKeepsSize() recorded an issue at SortTests.swift:31:1: Issue recorded\n↳ Expectation failed: (sort(xs).count → 1) == (xs.count → 2)\n  \n  sortKeepsSize() failed on example 1 of 1\n    counterexample: [0, 0]\n"
   },
   "snippets" : {
+    "install-manifest" : "import PackageDescription\n\nlet package = Package(\n  name: \"Sort\",\n  platforms: [.macOS(.v15), .iOS(.v18)],\n  products: [.library(name: \"Sort\", targets: [\"Sort\"])],\n  dependencies: [\n    .package(\n      url: \"https://github.com/proptastic/proptastic-swift.git\", from: \"1.2.0\")\n  ],\n  targets: [\n    .target(name: \"Sort\"),\n    .testTarget(\n      name: \"SortTests\",\n      dependencies: [\n        \"Sort\",\n        .product(name: \"Proptastic\", package: \"proptastic-swift\"),\n      ]\n    ),\n  ]\n)\n",
     "quickstart-pinned" : "@Test func sortKeepsSize() async {\n  let ints = lists(integers(Int.self))\n  await forAll(ints)\n    .example([0, 0])  // the input proptastic found\n    .check { xs in #expect(sort(xs).count == xs.count) }\n}\n",
     "quickstart-property" : "struct SortTests {\n  @Test func sortsThreeNumbers() {\n    #expect(sort([3, 1, 2]) == [1, 2, 3])\n  }\n\n  @Test func sortKeepsSize() async {\n    let ints = lists(integers(Int.self))\n    await forAll(ints).check { xs in #expect(sort(xs).count == xs.count) }\n  }\n}\n",
     "quickstart-sort" : "/// The numbers, smallest first.\npublic func sort(_ numbers: [Int]) -> [Int] {\n  Array(Set(numbers)).sorted()\n}\n",
