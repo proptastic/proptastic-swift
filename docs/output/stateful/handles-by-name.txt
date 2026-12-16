@@ -1,4 +1,4 @@
-✘ Test aStepByNameTakesTheSameReference() recorded an issue at StatefulTests.swift:182:1: Issue recorded
+✘ Test aStepByNameTakesTheSameReference() recorded an issue at StatefulTests.swift:211:1: Issue recorded
 ↳ invariant "money is conserved" broke after step 5: transfer(account1, account1, 1)
   
   aStepByNameTakesTheSameReference() failed on example 1 of 1

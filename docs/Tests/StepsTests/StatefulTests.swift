@@ -75,14 +75,37 @@ func theBranch() -> Steps<Branch> {
 }
 // end snippet
 
+// snippet: stateful-operations
+func operations() -> some Domain<Operation> {
+  oneOf(
+    domain(people(), amounts()) { to, amount in
+      Operation.deposit(to: to, amount: amount)
+    },
+    domain(people(), amounts()) { from, amount in
+      Operation.withdrawal(from: from, amount: amount)
+    },
+    domain(people(), people(), amounts()) { from, to, amount in
+      Operation.transfer(from: from, to: to, amount: amount)
+    })
+}
+
+func theBankOfOperations() -> Steps<Accounts> {
+  steps(Accounts.init, operations()) { accounts, operation in
+    operation.apply(to: &accounts)
+  }
+  .invariant("no balance goes below zero") { accounts in
+    accounts.noneBelowZero
+  }
+}
+// end snippet
+
 // snippet: stateful-handles-built
-func theBuiltBranch() -> Steps<Branch> {
+func theBuiltBranch() -> BranchingSteps<Branch> {
   let accounts = handles("account", of: Int.self)
   return BranchingSteps.steps { Branch() }
     .open()
     .deposit(amount: amounts())
     .transfer(amount: amounts())
-    .steps
     .step("close", accounts) { branch, account in
       branch.close(account)
       accounts.drop(account)
@@ -109,6 +132,12 @@ struct StatefulTests {
       )
       .tries(0)
       .check()
+  }
+  // end snippet
+
+  // snippet: stateful-operations-check
+  @Test func everyOperationKeepsTheBooks() async {
+    await forAll(theBankOfOperations()).check()
   }
   // end snippet
 

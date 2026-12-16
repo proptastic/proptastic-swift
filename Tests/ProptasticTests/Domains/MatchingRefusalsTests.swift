@@ -84,7 +84,9 @@ import Testing
     let seen = Seen()
     let codes = strings().matching(#"[A-Z]{3}-\d{4}"#)
     let quiet = await reported { reporting in
-      await forAll(codes).tries(20).check(reporting: reporting) { code in seen.add(code) }
+      await forAll(codes).tries(20).allow("nondeterministic", "it counts its tries").check(
+        reporting: reporting
+      ) { code in seen.add(code) }
     }
     #expect(quiet.isEmpty)
     #expect(seen.all.count == 20)

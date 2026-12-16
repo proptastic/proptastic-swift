@@ -124,6 +124,7 @@ func choices(_ values: [UInt64], under bound: UInt64) -> [Choice] {
     let seen = Seen()
     _ = await reported { reporting in
       let property = forAll(integers(UInt64.self).atMost(1_000_000)).seed(0x5eed).tries(8)
+        .allow("nondeterministic", "it counts its tries")
       await property.check(reporting: reporting) { number in
         seen.add("\(number)")
         if scoring { target(number) }
