@@ -1,0 +1,16 @@
+✘ Test theBuiltBankKeepsItsBooks() recorded an issue at StatefulTests.swift:122:1: Issue recorded
+↳ invariant "money is conserved" broke after step 3: withdraw("alice", 1)
+  
+  theBuiltBankKeepsItsBooks() failed after 9 tries (seed 0x1)
+    shrunk steps:
+      1. deposit("alice", 1)
+      2. transfer("alice", "bob", 1)
+      3. withdraw("alice", 1)    ← alice = -1, bob = 1
+    pin it:
+      .example(
+          BankingStep.deposit(to: "alice", amount: 1),
+          BankingStep.transfer(from: "alice", to: "bob", amount: 1),
+          BankingStep.withdraw(from: "alice", amount: 1),
+      )
+    rerun:
+      PROPTASTIC_SEED=0x1 swift test --filter 'StepsTests.StatefulTests/theBuiltBankKeepsItsBooks\('

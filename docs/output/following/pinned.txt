@@ -1,0 +1,9 @@
+✘ Test theCounterFollowsItsModelPinned() recorded an issue at FollowingTests.swift:55:1: Issue recorded
+↳ invariant "get() is the model's i" broke after step 4: increment()
+  
+  theCounterFollowsItsModelPinned() failed on example 1 of 1
+    steps:
+      1. increment()
+      2. increment()
+      3. increment()
+      4. increment()    ← get() = 0, model i = 4

@@ -93,6 +93,36 @@ let package = Package(
       dependencies: ["Paging", .product(name: "Proptastic", package: library)],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
+    // Stateful testing's banks and purse, each with its bug.
+    .target(name: "Stateful", swiftSettings: [.treatAllWarnings(as: .error)]),
+    // Follow a model's batched counter, with its bug and fixed, each a module of its own.
+    .target(name: "Counter", swiftSettings: [.treatAllWarnings(as: .error)]),
+    .target(name: "CounterFixed", swiftSettings: [.treatAllWarnings(as: .error)]),
+    // The stateful pages' steps: following a model, the bank account and stateful testing.
+    .testTarget(
+      name: "StepsTests",
+      dependencies: [
+        "Counter", "CounterFixed", "Bank", "Stateful",
+        .product(name: "Proptastic", package: library),
+        .product(name: "ProptasticMacros", package: library),
+      ],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // How sure is a pass's calendar, with its bug and fixed, and the leap-year rule as a model,
+    // a program of its own.
+    .target(name: "Calendar", swiftSettings: [.treatAllWarnings(as: .error)]),
+    .target(name: "CalendarFixed", swiftSettings: [.treatAllWarnings(as: .error)]),
+    .executableTarget(name: "leap-model", swiftSettings: [.treatAllWarnings(as: .error)]),
+    // Follow a model's trading desk, and its decision as a model, a program of its own.
+    .target(name: "Trading", swiftSettings: [.treatAllWarnings(as: .error)]),
+    .executableTarget(name: "desk-model", swiftSettings: [.treatAllWarnings(as: .error)]),
+    .testTarget(
+      name: "ModelsTests",
+      dependencies: [
+        "Calendar", "CalendarFixed", "Trading", .product(name: "Proptastic", package: library),
+      ],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
     // What holds the pages to this package: every snippet and capture exported to swift.json,
     // and each property that fails on purpose run alone, what it printed held.
     .testTarget(name: "DocsTests", swiftSettings: [.treatAllWarnings(as: .error)]),

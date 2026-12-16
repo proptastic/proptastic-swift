@@ -1,0 +1,14 @@
+✘ Test theCounterFollowsItsModel() recorded an issue at FollowingTests.swift:48:1: Issue recorded
+↳ invariant "get() is the model's i" broke after step 4: increment()
+  
+  theCounterFollowsItsModel() failed after 2 tries (seed 0x5eed)
+    shrunk steps:
+      1. increment()
+      2. increment()
+      3. increment()
+      4. increment()    ← get() = 0, model i = 4
+    pin it:
+      .example(step("increment"), step("increment"), step("increment"), step("increment"))
+      // typed pins come from @StepBuilder
+    rerun:
+      PROPTASTIC_SEED=0x5eed swift test --filter 'StepsTests.FollowingTests/theCounterFollowsItsModel\('

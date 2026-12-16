@@ -1,0 +1,11 @@
+✘ Test theBankKeepsItsBooks() recorded an issue at CheatsheetStepsTests.swift:60:1: Issue recorded
+↳ invariant "never below zero" broke after step 2: withdraw(account1, 1)
+  
+  [1mtheBankKeepsItsBooks()[0m [1;31mfailed[0m after 1 try (seed [36m0x5eed[0m)
+    shrunk steps:
+      1. let account1 = open()
+      2. withdraw(account1, 1)    ← account 1 holds -1
+    [2mpin it:[0m
+      [36m.example(BankingStep.open(), BankingStep.withdraw(from: BankingStep.account(1), cents: 1))[0m
+    [2mrerun:[0m
+      [36mPROPTASTIC_SEED=0x5eed swift test --filter 'CheatsheetTests.CheatsheetStepsTests/theBankKeepsItsBooks\('[0m
