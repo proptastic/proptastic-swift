@@ -52,6 +52,16 @@ private func counterModels(_ spec: String = "Counter") throws -> URL {
   return models
 }
 
+/// What `body` threw; nil when it didn't.
+private func failure(_ body: () throws(ModelsFailure) -> Void) -> ModelsFailure? {
+  do {
+    try body()
+    return nil
+  } catch {
+    return error
+  }
+}
+
 /// Why `body` threw, as it says.
 private func refusal(_ body: () throws(ModelsFailure) -> Void) -> String {
   do {
@@ -187,6 +197,52 @@ private func refusal(_ body: () throws(ModelsFailure) -> Void) -> String {
         _ = try place.built(lake: Lake(["PATH": lakeStandIn.path]))
       }
         == "proptastic: lake build failed in \(project.path) (exit 1):\nbroken")
+  }
+
+  @Test func withoutTLCTheLeanModelsAreBuiltBeforeItsRefused() throws {
+    let models = try counterModels()
+    let project = models.appendingPathComponent("lean")
+    try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+    try Data().write(to: project.appendingPathComponent("lakefile.toml"))
+    try FileManager.default.setAttributes(
+      [.posixPermissions: 0o755], ofItemAtPath: lakeStandIn.appendingPathComponent("lake").path)
+    try Data("echo \"$1 in $(basename \"$PWD\")\"\n".utf8)
+      .write(to: project.appendingPathComponent("lake.sh"))
+    var place = ModelsPlace(models: models, tlc: nil)
+    place.root = models.deletingLastPathComponent()
+    #expect(
+      failure { () throws(ModelsFailure) in
+        _ = try place.built(lake: Lake(["PATH": lakeStandIn.path]))
+      }
+        == ModelsFailure(
+          description: "proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check "
+            + "models/tla/Counter.tla", said: ["build in lean"]))
+    try Data("echo broken; exit 1\n".utf8).write(to: project.appendingPathComponent("lake.sh"))
+    #expect(
+      refusal { () throws(ModelsFailure) in
+        _ = try place.built(lake: Lake(["PATH": lakeStandIn.path]))
+      } == "proptastic: lake build failed in models/lean (exit 1):\nbroken")
+  }
+
+  @Test func eachFileIsNamedFromThePackagesRoot() throws {
+    let models = try counterModels()
+    var place = ModelsPlace(models: models, tlc: try tlc(dumping: "a\\n"))
+    place.root = models.deletingLastPathComponent()
+    #expect(try place.built(lake: Lake([:])) == ["proptastic: wrote models/tla/Counter.dot"])
+    let drifted = ModelsPlace(
+      models: models, tlc: try tlc(dumping: "b\\n"), root: models.deletingLastPathComponent())
+    #expect(
+      refusal { () throws(ModelsFailure) in try drifted.checked() }
+        == "proptastic: models/tla/Counter.dot isn't the graph TLC dumps from the spec: "
+        + "Models.build() writes it again, to commit")
+    let big = try tlc(dumping: nil, printing: "Error: Invariant FollowedStates is violated.")
+    place = ModelsPlace(models: models, tlc: big, root: models.deletingLastPathComponent())
+    #expect(
+      try place.built(lake: Lake([:])) == [
+        "proptastic: deleted models/tla/Counter.dot",
+        "proptastic: models/tla/Counter.tla has more than 10,000 states, too many for a graph "
+          + "worth committing, so none is written: a test follows it by TLC traces",
+      ])
   }
 
   @Test func aProcessEndedByASignalHasNoExitCode() throws {
