@@ -1,0 +1,6 @@
+Tests/SortTests/SortXCTests.swift:22: error: SortXCTests.testSortKeepsSize : XCTAssertEqual failed: ("1") is not equal to ("2") - 
+
+[1mtestSortKeepsSize[0m [1;31mfailed[0m after 4 tries (seed [36m0x5eed[0m)
+  [2mshrunk counterexample:[0m [1m[0, 0][0m
+                 [2mpin it:[0m [36m.example([0, 0])[0m
+                  [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'SortTests.SortXCTests/testSortKeepsSize$'[0m
