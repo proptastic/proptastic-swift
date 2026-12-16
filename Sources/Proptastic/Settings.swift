@@ -12,6 +12,7 @@ public enum Setting: String, CaseIterable, Sendable {
   case color = "COLOR"
   case commands = "COMMANDS"
   case agent = "AGENT"
+  case explain = "EXPLAIN"
   case mutant = "MUTANT"
   case redraws = "REDRAWS"
   case models = "MODELS"
@@ -53,6 +54,9 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_AGENT`: whether a coding agent reads what proptastic prints; off unless it says
   /// `1`, `true` or `on`.
   var agent = false
+  /// `PROPTASTIC_EXPLAIN`: whether a pass's `how sure:` line is followed by its long form; off
+  /// unless it says `1`, `true` or `on` (decision 41).
+  var explain = false
   /// `PROPTASTIC_MUTANT`: the mutant this run tests, when mutastic runs it.
   var mutant: String?
   /// `PROPTASTIC_REDRAWS`: how many times each value of a shrunk counterexample is drawn afresh
@@ -91,7 +95,8 @@ public struct Settings: Equatable, Sendable {
     corpusRecord = given(.corpusRecord)?.lowercased() == "true"
     color = try Self.color(given(.color))
     commands = given(.commands)
-    agent = given(.agent).map { ["1", "true", "on"].contains($0.lowercased()) } ?? false
+    agent = given(.agent).map(Self.isOn) ?? false
+    explain = given(.explain).map(Self.isOn) ?? false
     mutant = given(.mutant)
     models = given(.models)
     tlc = given(.tlc)
@@ -185,6 +190,11 @@ public struct Settings: Equatable, Sendable {
           + "whether what proptastic prints is in colour")
     }
     return choice
+  }
+
+  /// Whether a switch is on: it says `1`, `true` or `on`, in any case.
+  private static func isOn(_ said: String) -> Bool {
+    ["1", "true", "on"].contains(said.lowercased())
   }
 
   /// What `environment` says of `setting`, its spaces trimmed; nil when it's unset or blank.

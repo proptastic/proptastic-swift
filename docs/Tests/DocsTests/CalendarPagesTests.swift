@@ -25,6 +25,10 @@ private let seed = "0x4"
       [
         tries("ten-tries", 10), tries("a-hundred-tries", 100), tries("a-thousand-tries", 1000),
         Failing(
+          name: "a-thousand-tries-explained",
+          test: calendar("CalendarTests/calendarFollowsTheModel()"), seed: seed,
+          under: ["PROPTASTIC_TRIES": "1000", "PROPTASTIC_EXPLAIN": "1"]),
+        Failing(
           name: "this-century", test: calendar("CalendarTests/thisCentury()"), seed: "0x5eed"),
         Failing(
           name: "every-case-fixed", test: calendar("CalendarFixedTests/everyCaseFixed()"),

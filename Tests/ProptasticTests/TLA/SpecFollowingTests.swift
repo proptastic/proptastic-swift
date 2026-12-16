@@ -44,6 +44,13 @@ private struct Odd: Encodable {
 }
 
 @Suite struct SpecFollowingTests {
+  @Test func explainedAClaimSaysItsLongForm() throws {
+    let counter = try following("Counter") { _ in true }
+    let explained = counter.claim(random: 5, pointed: Pointed(), explain: true)
+    #expect(explained.contains("\n    the runs: 5, drawn at random, each a whole sequence of"))
+    #expect(!counter.claim(random: 5, pointed: Pointed(), explain: false).contains("the runs:"))
+  }
+
   @Test func eachStepTakenCountsItsActionAndTheEdgeItTook() throws {
     let counter = try following("Counter") { state in (state["i"] ?? 0) <= 2 }
     try counter.started(["i": 0])
@@ -59,7 +66,8 @@ private struct Odd: Encodable {
     #expect(counter.left == 2)
     #expect(counter.changed == 4)
     #expect(counter.runs == 1)
-    #expect(counter.claim(random: 0, pointed: Pointed()).contains(" 4 of 19 edges reached) "))
+    let claim = counter.claim(random: 0, pointed: Pointed(), explain: false)
+    #expect(claim.contains(" 4 of 19 edges reached) "))
     #expect(counter.floor(seed: Seed(0x5eed), rerun: "swift test") == nil)
     let never = try following("Counter")
     #expect(

@@ -3,8 +3,8 @@ extension Following {
   /// outcomes approved 640 · rejected 360`: what a pass checked, and which version of the model
   /// (decision 37); then, when any of the tries was drawn at random, how sure it is of inputs drawn
   /// as these were, from the `random` tries it passed, and the guide the first time `pointed` is
-  /// asked (decision 41).
-  func claim(random: Int, pointed: Pointed = HowSure.pointed) -> String {
+  /// asked, in its long form when `explain` (decision 41).
+  func claim(random: Int, pointed: Pointed, explain: Bool) -> String {
     let hello = session.hello
     let proved = hello.proved.isEmpty ? "" : "; proved " + hello.proved.joined(separator: ", ")
     let outcomes = hello.outcomes.map { outcome in
@@ -16,7 +16,7 @@ extension Following {
     let claim =
       "followed \(session.named) on \(counted(tries, "try", "tries")) (\(session.kind)\(proved))"
       + " · outcomes " + outcomes.joined(separator: " · ")
-    return claim + HowSure.told(random, pointed: pointed)
+    return claim + HowSure.told(random, pointed: pointed, explain: explain)
   }
 
   /// What the run fails with when an outcome the model names never came up and isn't said to be
@@ -75,7 +75,8 @@ extension Run {
       reporting.say(failure)
       return nil
     }
-    reporting.tell(following.claim(random: random, pointed: HowSure.pointed))
+    let claim = following.claim(random: random, pointed: HowSure.pointed, explain: settings.explain)
+    reporting.tell(claim)
     return following.said
   }
 }

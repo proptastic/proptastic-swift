@@ -83,6 +83,13 @@ private func tracing(_ graph: String) throws -> SpecTraces<Int> {
     #expect(lines.last == "! the steps weren't checked: set PROPTASTIC_TLC to TLC's tla2tools.jar")
   }
 
+  @Test func explainedAClaimSaysItsLongForm() throws {
+    let claim = try tracing(try ungraphed()).claim(random: 5, pointed: Pointed(), explain: true)
+    #expect(claim.contains("\n    the runs: 5, drawn at random, each a whole sequence of steps,"))
+    let short = try tracing(try ungraphed()).claim(random: 5, pointed: Pointed(), explain: false)
+    #expect(!short.contains("the runs:"))
+  }
+
   @Test func aPasssEventSaysHowSureItIsOfItsRunsAsItsLineDoes() async throws {
     let package = try Package()
     let (said, told) = await followed(
