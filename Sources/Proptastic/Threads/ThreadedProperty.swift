@@ -42,6 +42,7 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
     property.shape = stateful.property.shape + ".threads(\(count))"
     property.tries = stateful.property.tries
     property.seed = stateful.property.seed
+    property.allowed = stateful.property.allowed
     refusal = stateful.refusal ?? refused(stateful, on: count)
   }
 
@@ -73,6 +74,14 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
     return threaded
   }
 
+  /// Says a health check is fine for it, and why, as a property's `.allow(…)` does.
+  public func allow(_ check: String, _ reason: String) -> Self {
+    var threaded = self
+    threaded.property = property.allow(check, reason)
+    threaded.refusal = refusal ?? threaded.property.refusal
+    return threaded
+  }
+
   /// Says where the example before it came from, `.via("issue 123")`: shown if it fails.
   public func via(_ text: String) -> Self {
     var threaded = self
@@ -82,8 +91,9 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
   }
 
   /// Runs it now: the examples, then the random tries, each on every schedule. A failure is
-  /// recorded at the line of `forAll(…)` with the steps shrunk and their interleaving. `check` is
-  /// `async` (S6): run it with `await` in an `async` test.
+  /// recorded at the line of `forAll(…)` with the steps shrunk and their interleaving; a pass
+  /// prints what it searched and checked, and how sure it is (decision 40). `check` is `async`
+  /// (S6): run it with `await` in an `async` test.
   public func check() async {
     await check(reporting: .issues(at: property.origin), keeping: property.origin, launch: .current)
   }
@@ -95,8 +105,11 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
       reporting.say(refusal)
       return
     }
-    await property.check(reporting: reporting, keeping: origin, launch: launch) { run in
-      try steps.play(run)
+    let searched = Searched(on: count, holding: steps.invariants.map(\.name))
+    await property.check(
+      reporting: reporting, keeping: origin, launch: launch, following: searched
+    ) { run in
+      try steps.play(run, into: searched)
     }
   }
 }

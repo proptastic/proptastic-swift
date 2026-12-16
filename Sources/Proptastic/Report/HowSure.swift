@@ -184,7 +184,7 @@ enum HowSure {
 
   /// `kept` times ten to the `power`, written plainly with no trailing zeros: `2.95`, `10`,
   /// `0.002`.
-  private static func plain(_ kept: Int, _ power: Int) -> String {
+  static func plain(_ kept: Int, _ power: Int) -> String {
     let places = max(0, -power)
     let digits = String(kept) + String(repeating: "0", count: max(0, power))
     let padded = String(repeating: "0", count: max(0, places + 1 - digits.count)) + digits

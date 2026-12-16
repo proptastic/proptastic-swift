@@ -19,8 +19,12 @@ public struct Lists<D: Domain>: SizedDomain, Refusing {
   /// most: each element in its own span, from its flag where it has one.
   public func draw(_ source: Source) -> [D.Value] {
     let list = source.open(.list)
-    defer { source.close(list) }
+    let itself = source.measured.sizing()
     var drawn: [D.Value] = []
+    defer {
+      source.measured.sized(itself, .list, drawn.count)
+      source.close(list)
+    }
     while drawn.count < sizing.least {
       drawn.append(source.draw(elements, in: .element))
     }
@@ -56,8 +60,12 @@ public struct Sets<D: Domain>: SizedDomain, Refusing where D.Value: Hashable {
   /// to its most: each in an element's span, from its flag where it has one.
   public func draw(_ source: Source) -> Set<D.Value> {
     let set = source.open(.set)
-    defer { source.close(set) }
+    let itself = source.measured.sizing()
     var drawn: Set<D.Value> = []
+    defer {
+      source.measured.sized(itself, .set, drawn.count)
+      source.close(set)
+    }
     var draws = 0
     while drawn.count < sizing.least {
       guard reaches(draws, sizing.least, "sets(…)", source) else { return drawn }
@@ -103,8 +111,12 @@ public struct Maps<K: Domain, V: Domain>: SizedDomain, Refusing where K.Value: H
   /// to its most: each in an entry's span, from its flag where it has one.
   public func draw(_ source: Source) -> [K.Value: V.Value] {
     let map = source.open(.map)
-    defer { source.close(map) }
+    let itself = source.measured.sizing()
     var drawn: [K.Value: V.Value] = [:]
+    defer {
+      source.measured.sized(itself, .map, drawn.count)
+      source.close(map)
+    }
     var draws = 0
     while drawn.count < sizing.least {
       guard reaches(draws, sizing.least, "maps(…)", source) else { return drawn }

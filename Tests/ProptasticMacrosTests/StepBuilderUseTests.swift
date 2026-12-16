@@ -59,6 +59,13 @@ func reports<S>(_ stateful: StatefulProperty<S>) async -> [String] {
   return reports.all
 }
 
+/// What the test of `threaded`, seeded 0x5eed, reports.
+func reports<S>(_ threaded: ThreadedProperty<S>) async -> [String] {
+  let reports = Reports()
+  await threaded.seed(0x5eed).check(reporting: Reporting { text in reports.add(text) })
+  return reports.all
+}
+
 /// What a check reports, kept.
 final class Reports: @unchecked Sendable {
   private let lock = NSLock()
@@ -103,5 +110,40 @@ final class Reports: @unchecked Sendable {
             2. withdraw(4, "bob")    ← [(key: "bob", value: -1)]
         """
       ])
+  }
+}
+
+/// A shelf's steps, which await.
+@StepBuilder
+public protocol Shelving: AnyObject, Sendable {
+  /// Takes `quantity` if the shelf holds enough, saying whether it did, after a suspension.
+  func take(_ quantity: Int64) async
+}
+
+/// A shelf that checks it holds enough, then suspends before it takes: two takes at once can
+/// both pass the check.
+final class Shelf: Shelving, @unchecked Sendable {
+  var held: Int64 = 100
+
+  func take(_ quantity: Int64) async {
+    guard held >= quantity else { return record(false) }
+    await Task.yield()
+    held -= quantity
+    record(true)
+  }
+}
+
+@Suite struct AwaitingStepBuilderUseTests {
+  @Test func aFailureOfTypedStepsThatAwaitPinsThemAsTheirFunctions() async {
+    let takes = ShelvingSteps.steps { Shelf() }.take(integers(Int64.self).atLeast(1).atMost(100))
+    let reported = await reports(forAll(takes).threads(2))
+    let failure = reported.first ?? ""
+    #expect(reported.count == 1, "\(reported)")
+    #expect(
+      failure.hasSuffix(
+        """
+          pin it:
+            .example(thread([ShelvingStep.take(1 as Int64)]), thread([ShelvingStep.take(100 as Int64)]))
+        """), "\(failure)")
   }
 }

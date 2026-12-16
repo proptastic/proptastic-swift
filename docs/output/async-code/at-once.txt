@@ -8,11 +8,12 @@
   
   takesAtOnceKeepTheShelf() failed after 5 tries (seed 0x90)
     shrunk steps:
-      thread 1     thread 2
+      thread 1                  thread 2
       1. take(1)
-                   1. take(100)
+           paused at an await
+                                1. take(100)
          → true
-                      → true
+                                   → true
     pin it:
       .example(thread([step("take", 1)]), thread([step("take", 100)]))
       // typed pins come from @StepBuilder

@@ -53,6 +53,14 @@ public struct StatefulProperty<S> {
     return stateful
   }
 
+  /// Says a health check is fine for it, and why, as a property's `.allow(…)` does.
+  public func allow(_ check: String, _ reason: String) -> Self {
+    var stateful = self
+    stateful.property = property.allow(check, reason)
+    stateful.refusal = refusal ?? stateful.property.refusal
+    return stateful
+  }
+
   /// Says where the example before it came from, `.via("issue 123")`: shown if it fails.
   public func via(_ text: String) -> Self {
     var stateful = self

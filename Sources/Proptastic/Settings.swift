@@ -19,6 +19,10 @@ public enum Setting: String, CaseIterable, Sendable {
   case budget = "BUDGET"
   case fuzzKeep = "FUZZ_KEEP"
   case tlc = "TLC"
+  case statistics = "STATISTICS"
+  case certainty = "CERTAINTY"
+  case incomplete = "INCOMPLETE"
+  case profile = "PROFILE"
 
   /// The variable that sets it: `PROPTASTIC_SEED`.
   public var variable: String { "PROPTASTIC_" + rawValue }
@@ -44,9 +48,11 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_CORPUS`: the corpus's folder, when it's set; `off` keeps none. Else
   /// `.proptastic/corpus` in the package's root.
   public var corpus: String?
-  /// `PROPTASTIC_CORPUS_RECORD`: whether each failing input is added to the corpus; off unless it
-  /// says `true`.
+  /// `PROPTASTIC_CORPUS_RECORD`: whether each failing input is added to the corpus; as it says,
+  /// `true` or not, else on in the `nightly` profile only.
   public var corpusRecord = false
+  /// `PROPTASTIC_PROFILE`: how much a run spends, `local` unless said.
+  var profile = Profile.local
   /// `PROPTASTIC_COLOR`: whether what proptastic prints is in colour, `auto` unless said.
   var color = ColorChoice.auto
   /// `PROPTASTIC_COMMANDS`: which commands a failure's `rerun:` line is written in, when it's set.
@@ -74,6 +80,15 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_FUZZ_KEEP`: the most inputs a coverage-guided search keeps for a property in
   /// `.proptastic/fuzz/`, 1,000 unless said; 0 keeps none (decision 99).
   var fuzzKeep = 1_000
+  /// `PROPTASTIC_STATISTICS`: whether a pass prints what `classify` counted and the sizes drawn;
+  /// off unless it says `1`, `true` or `on`.
+  var statistics = false
+  /// `PROPTASTIC_CERTAINTY`: the most chance `require` may be wrong about a label, `1e-9` unless
+  /// said (decision 107).
+  var certainty = certaintyByDefault
+  /// `PROPTASTIC_INCOMPLETE`: whether a label `require` can't tell fails the property, `fail`, or
+  /// is reported on its pass, `report`, the default.
+  var incompleteFails = false
 
   /// Settings as given: none set, unless named.
   public init(seed: Seed? = nil, tries: Int? = nil, shrink: Bool = true) {
@@ -92,11 +107,13 @@ public struct Settings: Equatable, Sendable {
     events = given(.events)?.lowercased() != "false"
     replay = given(.replay)?.lowercased() != "false"
     corpus = given(.corpus)
-    corpusRecord = given(.corpusRecord)?.lowercased() == "true"
+    profile = try Self.profile(given(.profile))
+    corpusRecord = given(.corpusRecord).map { $0.lowercased() == "true" } ?? (profile == .nightly)
     color = try Self.color(given(.color))
     commands = given(.commands)
-    agent = given(.agent).map(Self.isOn) ?? false
-    explain = given(.explain).map(Self.isOn) ?? false
+    agent = Self.on(given(.agent))
+    explain = Self.on(given(.explain))
+    statistics = Self.on(given(.statistics))
     mutant = given(.mutant)
     models = given(.models)
     tlc = given(.tlc)
@@ -107,6 +124,36 @@ public struct Settings: Equatable, Sendable {
   private mutating func readCounts(_ given: (Setting) -> String?) throws(SettingError) {
     redraws = try Self.redraws(given(.redraws))
     (budget, fuzzKeep) = try Self.searching(given(.budget), given(.fuzzKeep))
+    (certainty, incompleteFails) = try Self.coverage(given(.certainty), given(.incomplete))
+  }
+
+  /// Whether a switch is on: `1`, `true` or `on`, in any case.
+  private static func on(_ said: String?) -> Bool {
+    said.map { ["1", "true", "on"].contains($0.lowercased()) } ?? false
+  }
+
+  /// `PROPTASTIC_CERTAINTY`'s chance, above 0 and at most 0.05, `1e-9` when it's not said, and
+  /// whether `PROPTASTIC_INCOMPLETE` says `fail` or `report`: how `require` judges. Anything else
+  /// is refused.
+  private static func coverage(_ certainty: String?, _ incomplete: String?) throws(SettingError)
+    -> (Double, Bool)
+  {
+    var chance = certaintyByDefault
+    if let certainty {
+      guard let read = Double(certainty), read > 0, read <= 0.05 else {
+        throw SettingError(
+          "proptastic: \(Setting.certainty.variable) is \(certainty), and takes a chance above 0 "
+            + "and at most 0.05: how often a require call may be wrong, such as 1e-9")
+      }
+      chance = read
+    }
+    guard let incomplete else { return (chance, false) }
+    guard ["report", "fail"].contains(incomplete) else {
+      throw SettingError(
+        "proptastic: \(Setting.incomplete.variable) is \(incomplete), and takes report or fail: "
+          + "what a property does with a share require can't tell")
+    }
+    return (chance, incomplete == "fail")
   }
 
   /// `PROPTASTIC_REDRAWS`' count, 20 when it's not said; anything but a whole number is refused.
@@ -181,6 +228,31 @@ public struct Settings: Equatable, Sendable {
     return overflow ? nil : .milliseconds(milliseconds)
   }
 
+  /// The tries a property whose chain asks for `chain` makes: `PROPTASTIC_TRIES` over the
+  /// profile's, which are the chain's, 10 in `pr`, or 10 times the chain's in `nightly`.
+  func tries(chain: Int) -> Int {
+    if let tries { return tries }
+    switch profile {
+    case .local: return chain
+    case .pr: return Profile.prTries
+    case .nightly:
+      let (tries, overflow) = chain.multipliedReportingOverflow(by: Profile.nightlyFactor)
+      return overflow ? .max : tries
+    }
+  }
+
+  /// `PROPTASTIC_PROFILE`'s profile, `local` when it's not said, in any case; any other word is
+  /// refused.
+  private static func profile(_ said: String?) throws(SettingError) -> Profile {
+    guard let said else { return .local }
+    guard let profile = Profile(rawValue: said.lowercased()) else {
+      throw SettingError(
+        "proptastic: \(Setting.profile.variable) is \(said), and takes local, pr or nightly: how "
+          + "much a run spends")
+    }
+    return profile
+  }
+
   /// `PROPTASTIC_COLOR`'s choice, `auto` when it's not said; any other word is refused.
   private static func color(_ said: String?) throws(SettingError) -> ColorChoice {
     guard let said else { return .auto }
@@ -192,16 +264,29 @@ public struct Settings: Equatable, Sendable {
     return choice
   }
 
-  /// Whether a switch is on: it says `1`, `true` or `on`, in any case.
-  private static func isOn(_ said: String) -> Bool {
-    ["1", "true", "on"].contains(said.lowercased())
-  }
-
   /// What `environment` says of `setting`, its spaces trimmed; nil when it's unset or blank.
   private static func given(_ setting: Setting, in environment: [String: String]) -> String? {
     let said = environment[setting.variable]?.trimmingWhitespace()
     return said?.isEmpty == false ? said : nil
   }
+}
+
+/// The most chance `require` may be wrong about a label unless `PROPTASTIC_CERTAINTY` says
+/// (decision 107).
+let certaintyByDefault = 1e-9
+
+/// How much a run spends, set from outside so one setting changes a whole suite: `local` makes
+/// each property's tries, corpus entries among them; `pr` runs every corpus entry, then 10 random
+/// tries, whatever the property says, cheap and still finding what was found before; `nightly`
+/// makes 10 times each property's tries, and adds each counterexample to the corpus, so a long
+/// run's finds make the short runs better.
+enum Profile: String, Sendable {
+  case local, pr, nightly
+
+  /// The random tries after the corpus in `pr`, unless `PROPTASTIC_TRIES` says.
+  static let prTries = 10
+  /// How many times a property's tries `nightly` makes.
+  static let nightlyFactor = 10
 }
 
 /// How many times each value of a shrunk counterexample is drawn afresh unless
