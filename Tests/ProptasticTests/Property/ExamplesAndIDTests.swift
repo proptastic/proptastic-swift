@@ -13,6 +13,7 @@ private func key(in package: Package) throws -> String {
     let tried = Seen()
     let issues = await reported { reporting in
       await forAll(Digits()).examples([3, 5, 7]).example(1).tries(2).seed(0x5eed)
+        .allow("nondeterministic", "it counts its tries")
         .check(reporting: reporting) { digit in tried.add("\(digit)") }
     }
     #expect(issues.isEmpty)
