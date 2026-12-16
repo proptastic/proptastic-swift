@@ -16,6 +16,11 @@ if [ "$(uname -s)" != Darwin ]; then
   echo "rerun-xcode-check runs only on macOS, where xcodebuild is: this is $(uname -s)" >&2
   exit 1
 fi
+# The fixture depends on proptastic as a user's package does, so it builds proptastic as theirs
+# would. The justfile's PROPTASTIC_STRICT would reach xcodebuild and turn on
+# `-warnings-as-errors` for proptastic as a dependency, which Xcode refuses beside its own
+# `-suppress-warnings` for ProptasticSync and ProptasticModels.
+unset PROPTASTIC_STRICT
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 ln -s "$(pwd)" "$work/proptastic"
@@ -121,6 +126,7 @@ rerun() {
 
 rerun "keepsBalance()" "keepsBalance()'" "Test run with 1 test "
 rerun "testKeepsBalance" "testKeepsBalance'" "Executed 1 test, with 1 failure"
+rerun "testHoldsBalance" "testHoldsBalance'" "Executed 1 test, with 1 failure"
 
 # S10: the crash names the property, its seed and its rerun line; the line's run replays the try
 # in child processes, shrinks it and reports it as any failure.
