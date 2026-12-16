@@ -1,0 +1,8 @@
+✘ Test anOffByOneDeskDoesnt() recorded an issue at WalkthroughTests.swift:86:1: Issue recorded
+↳ does not follow model Trading.reserve 0.1.0 (Lean)
+  model Trading.reserve said true, code said false (outcome fills)
+  
+  [1manOffByOneDeskDoesnt()[0m [1;31mfailed[0m after 15 tries (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m [1mReservation(position: 0, reserved: 0, quantity: 1, limit: 1)[0m
+                   [2mpin it:[0m [36m.example(Reservation(position: 0, reserved: 0, quantity: 1, limit: 1))[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'StepsTests.WalkthroughTests/anOffByOneDeskDoesnt\('[0m

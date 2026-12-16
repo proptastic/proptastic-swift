@@ -1,0 +1,17 @@
+✘ Test theInheritedDeskDoesntFollowTheDesign() recorded an issue at InheritedTests.swift:104:1: Issue recorded
+↳ does not follow spec Reserve 1 (TLA+)
+  step 2 is not one spec Reserve allows: reserve("B")
+    allowed position = 80, reserved = 15, status = {A=approved, B=rejected, C=new}
+    did     position = 80, reserved = 30, status = {A=approved, B=approved, C=new}
+    differs reserved 15 → 30 · status[B] rejected → approved
+    keeps   invariants Within, Accounted
+  
+  theInheritedDeskDoesntFollowTheDesign() failed after 2 tries (seed 0x5eed)
+    shrunk steps:
+      1. reserve("A")
+      2. reserve("B")
+    pin it:
+      .example(step("reserve", "A"), step("reserve", "B"))
+      // typed pins come from @StepBuilder
+    rerun:
+      PROPTASTIC_SEED=0x5eed swift test --filter 'StepsTests.InheritedTests/theInheritedDeskDoesntFollowTheDesign\('
