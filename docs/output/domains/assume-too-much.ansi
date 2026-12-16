@@ -1,0 +1,6 @@
+✘ Test clampingIntoOneValueGivesThatValue() recorded an issue at DomainsTests.swift:204:1: Issue recorded
+↳ [1mclampingIntoOneValueGivesThatValue()[0m [1;31mfailed[0m a health check (seed [36m0x5eed[0m)
+    filter: 97 of the first 100 tries were discarded, over 3 in 4
+     [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'DomainsTests.DomainsFailingTests/clampingIntoOneValueGivesThatValue\('[0m
+    [33m! build values that meet the filter, in place of discarding the rest[0m
+    [33m! or say why it's fine: .allow("filter", "…")[0m

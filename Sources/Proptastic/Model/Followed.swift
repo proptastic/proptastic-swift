@@ -67,15 +67,15 @@ extension Following {
 }
 
 extension Run {
-  /// What a pass's event says of the model it's `following`, its claim told, the `random` tries
-  /// among those it passed; or nil, the run failed, when the model's outcomes say the pass would
-  /// claim more than the tries showed.
+  /// What a pass's event says of the model it's `following`, its claim told, painted where colour
+  /// is on, the `random` tries among those it passed; or nil, the run failed, when the model's
+  /// outcomes say the pass would claim more than the tries showed.
   func followed(_ following: any Floor, random: Int) -> [(String, JSON)]? {
     if let failure = following.floor(seed: seed, rerun: rerun(from: seed)) {
       reporting.say(failure)
       return nil
     }
-    reporting.tell(following.claim(random: random, pointed: HowSure.pointed))
+    tell(following.claim(random: random, pointed: HowSure.pointed))
     return following.said
   }
 }

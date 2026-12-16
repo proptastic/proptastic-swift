@@ -74,7 +74,16 @@ public struct Steps<S> {
     _ name: String, _ arguments: repeat each A,
     awaiting: @escaping (inout S, repeat (each A).Value) async throws -> Void
   ) -> Self {
-    adding(Kind(StepName(name), index: kinds.count, repeat each arguments, awaiting: awaiting))
+    adding(StepName(name), repeat each arguments, awaiting: awaiting)
+  }
+
+  /// The step `name` names, as `adding` adds a step that awaits named by its name: what a step
+  /// builder's steps that await add, pinned as its pin functions.
+  func adding<each A: Argument>(
+    _ name: StepName, _ arguments: repeat each A,
+    awaiting: @escaping (inout S, repeat (each A).Value) async throws -> Void
+  ) -> Self {
+    adding(Kind(name, index: kinds.count, repeat each arguments, awaiting: awaiting))
   }
 
   /// `kind`, the next step, refused when another has its name.
