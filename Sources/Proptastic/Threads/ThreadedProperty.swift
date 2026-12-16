@@ -42,6 +42,7 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
     property.shape = stateful.property.shape + ".threads(\(count))"
     property.tries = stateful.property.tries
     property.seed = stateful.property.seed
+    property.own = stateful.property.own
     property.allowed = stateful.property.allowed
     refusal = stateful.refusal ?? refused(stateful, on: count)
   }
@@ -58,6 +59,15 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
   public func seed(_ seed: UInt64) -> Self {
     var threaded = self
     threaded.property = property.seed(seed)
+    return threaded
+  }
+
+  /// Its own name, `.id("purse-on-threads")`: letters, digits, `.`, `_` and `-`. Its corpus is
+  /// keyed on it, not the test's name, so renaming or moving the test keeps its entries.
+  public func id(_ name: String) -> Self {
+    var threaded = self
+    threaded.property = property.id(name)
+    threaded.refusal = refusal ?? threaded.property.refusal
     return threaded
   }
 
