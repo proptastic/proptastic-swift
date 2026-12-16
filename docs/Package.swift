@@ -123,6 +123,13 @@ let package = Package(
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
+    // The models' build step, `swift run Models`: each spec's graph dumped beside it, and the
+    // Lean models built.
+    .executableTarget(
+      name: "Models",
+      dependencies: [.product(name: "ProptasticModels", package: library)],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
     // What holds the pages to this package: every snippet and capture exported to swift.json,
     // and each property that fails on purpose run alone, what it printed held.
     .testTarget(name: "DocsTests", swiftSettings: [.treatAllWarnings(as: .error)]),

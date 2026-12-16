@@ -1,0 +1,18 @@
+✘ Test theCounterFollowsItsSpec() recorded an issue at CounterSpecTests.swift:41:1: Issue recorded
+↳ does not follow spec Counter sha256:989bea44 (TLA+)
+  step 4 is not one spec Counter allows: increment()
+    allowed i = 4
+    did     i = 0
+    differs i 4 → 0
+  
+  [1mtheCounterFollowsItsSpec()[0m [1;31mfailed[0m after 3 tries (seed [36m0x5eed[0m)
+    shrunk steps:
+      1. increment()
+      2. increment()
+      3. increment()
+      4. increment()
+    [2mpin it:[0m
+      [36m.example(step("increment"), step("increment"), step("increment"), step("increment"))[0m
+      [2m// typed pins come from @StepBuilder[0m
+    [2mrerun:[0m
+      [36mPROPTASTIC_SEED=0x5eed swift test --filter 'StepsTests.CounterSpecTests/theCounterFollowsItsSpec\('[0m
