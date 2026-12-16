@@ -106,6 +106,14 @@ struct Found {
   var steps = 0
   /// Whether a coverage-guided search found it, whose tries its header counts as a search's.
   var searched = false
+  /// What it failed on where no try found it, `on its saved counterexample`; nil where one did.
+  var failedOn: String?
+
+  /// What heads it for an agent: how many tries found it, or what it failed on, and the seed.
+  var verdict: String {
+    let how = failedOn ?? "after \(counted(tries, "try", "tries"))"
+    return "a property failed \(how) · seed \(seed)"
+  }
 }
 
 /// Where each try's choices come from: the corpus's entries first, then every value where the
@@ -190,7 +198,7 @@ extension Run {
 
   /// Reports a pinned example's failure, `example` counting from 1, and writes its event.
   func failed(_ failure: Failure, example: Int) {
-    report(failure)
+    report(failure, verdict: "a pinned example failed")
     let fields = [("example", JSON.number(example))] + failure.said
     kept?.write(
       "property-failed",
@@ -206,7 +214,7 @@ extension Run {
     var failure = reported
     failure.seed = found.seed
     failure.rerun = rerun(from: found.seed)
-    report(failure)
+    report(failure, verdict: found.verdict)
     guard let kept else { return }
     let id = kept.save(found.choices, seed: found.seed)
     kept.add(found.choices, input: failure.shown)
@@ -272,7 +280,8 @@ extension Property {
     let seed = Seed(saved.seed)
     let header = "\(run.shown) failed on its saved counterexample (seed \(seed))"
     let found = Found(
-      choices: source.choices, seed: seed, tries: 0, discarded: 0, fromCorpus: false)
+      choices: source.choices, seed: seed, tries: 0, discarded: 0, fromCorpus: false,
+      failedOn: "on its saved counterexample")
     let written = self.input(drawn(repeat each input), noting: source.choices)
     run.failed(Failure(bug, header: header, input: written), found: found)
     return false

@@ -118,7 +118,9 @@ extension Property {
       let header = "crashed on try \(grouped(number)) of a search (seed \(seed))"
       return await reportedCrash(found, header, run, children)
     case .choices(let choices):
-      let found = Found(choices: choices, seed: run.seed, tries: 0, discarded: 0, fromCorpus: false)
+      let found = Found(
+        choices: choices, seed: run.seed, tries: 0, discarded: 0, fromCorpus: false,
+        failedOn: "on the input its last run tried")
       return await reportedCrash(found, "crashed on the input its last run tried", run, children)
     }
   }
