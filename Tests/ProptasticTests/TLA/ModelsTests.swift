@@ -126,6 +126,33 @@ private func refusal(_ body: () throws(ModelsFailure) -> Void) -> String {
     #expect(throws: (any Error).self) { try Models.check(filePath: test) }
   }
 
+  @Test func whatTheBuildDidIsPrintedEvenWhenItFails() throws {
+    let package = scratch()
+    try Data().write(to: package.appendingPathComponent("Package.swift"))
+    let lean = package.appendingPathComponent("models/lean")
+    try FileManager.default.createDirectory(at: lean, withIntermediateDirectories: true)
+    try Data().write(to: lean.appendingPathComponent("lakefile.toml"))
+    let test = package.appendingPathComponent("Tests/ModelsTests/ModelsTests.swift").path
+    let noLake = ["PATH": "/nowhere", "HOME": "/nowhere"]
+    let unbuilt =
+      "proptastic: Lean's lake isn't installed, so the Lean models in models/lean weren't built: "
+      + "install elan (https://lean-lang.org/install), which installs the Lean its "
+      + "lean-toolchain names. A property that follows one fails until it's built.\n"
+    var printed: [String] = []
+    try Models.build(filePath: test, noLake) { text in printed.append(text) }
+    #expect(printed == [unbuilt])
+    let tla = package.appendingPathComponent("models/tla")
+    try FileManager.default.createDirectory(at: tla, withIntermediateDirectories: true)
+    try Data().write(to: tla.appendingPathComponent("A.tla"))
+    try Data().write(to: tla.appendingPathComponent("A.cfg"))
+    printed = []
+    #expect(
+      refusal { () throws(ModelsFailure) in
+        try Models.build(filePath: test, noLake) { text in printed.append(text) }
+      } == "proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check models/tla/A.tla")
+    #expect(printed == [unbuilt])
+  }
+
   @Test func theWorkIsDoneInAFolderOfItsOwnRemovedAfter() throws {
     let temporary = scratch()
     var place = ModelsPlace(models: scratch(), tlc: nil)
@@ -181,6 +208,8 @@ private func refusal(_ body: () throws(ModelsFailure) -> Void) -> String {
     #expect(place.named(file("/p/models/../models/lean")) == "models/lean")
     #expect(place.named(file("/pq/models/tla/A.tla")) == "/pq/models/tla/A.tla")
     #expect(place.named(file("/elsewhere/A.tla")) == "/elsewhere/A.tla")
+    place.root = file("/q/../p")
+    #expect(place.named(file("/p/models/tla/A.tla")) == "models/tla/A.tla")
     place.root = file("/")
     #expect(place.named(file("/models/tla/A.tla")) == "models/tla/A.tla")
   }

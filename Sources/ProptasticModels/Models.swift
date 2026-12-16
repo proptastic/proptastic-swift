@@ -41,18 +41,28 @@ public enum Models {
   /// saying what went wrong. The models are those of the package `filePath` is in, and each file
   /// is named from its root.
   public static func build(filePath: String = #filePath) throws {
+    // Unbuffered, so what it did comes before what the caller says of a failure on stderr.
+    try build(filePath: filePath, ProcessInfo.processInfo.environment) { text in
+      FileHandle.standardOutput.write(Data(text.utf8))
+    }
+  }
+
+  /// `build`, with the settings and the places to look for Lake `environment` gives, printing what
+  /// it did through `print`, a line each, before it throws as well.
+  static func build(
+    filePath: String, _ environment: [String: String], printing print: (String) -> Void
+  ) throws(ModelsFailure) {
     do {
-      say(try built(filePath: filePath, ProcessInfo.processInfo.environment))
+      print(lined(try built(filePath: filePath, environment)))
     } catch {
-      say(error.said)
+      print(lined(error.said))
       throw error
     }
   }
 
-  /// Prints `lines` on standard output, unbuffered, so they come before what the caller says of a
-  /// failure on standard error.
-  private static func say(_ lines: [String]) {
-    FileHandle.standardOutput.write(Data(lines.map { line in line + "\n" }.joined().utf8))
+  /// `lines`, each ended.
+  private static func lined(_ lines: [String]) -> String {
+    lines.map { line in line + "\n" }.joined()
   }
 
   /// What `build` does, with the settings and the places to look for Lake `environment` gives:
