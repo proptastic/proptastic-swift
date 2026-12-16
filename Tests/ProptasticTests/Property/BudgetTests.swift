@@ -79,7 +79,9 @@ struct Heard {
 
   @Test func aPassWhoseTriesEndFirstSaysNothingOfItsBudget() async {
     let tries = Seen()
-    let said = await checked(forAll(Digits()).tries(3), budgeted("3s")) { digit in
+    let said = await checked(
+      forAll(Digits()).tries(3).allow("nondeterministic", "it counts its tries"), budgeted("3s")
+    ) { digit in
       tries.add("\(digit)")
     }
     #expect(tries.all.count == 3)
@@ -88,7 +90,9 @@ struct Heard {
 
   @Test func aRunWithNoBudgetMakesEveryTry() async {
     let tries = Seen()
-    let said = await checked(forAll(Digits()).tries(5), [:]) { digit in tries.add("\(digit)") }
+    let said = await checked(
+      forAll(Digits()).tries(5).allow("nondeterministic", "it counts its tries"), [:]
+    ) { digit in tries.add("\(digit)") }
     #expect(tries.all.count == 5)
     #expect(said.notes.isEmpty)
   }

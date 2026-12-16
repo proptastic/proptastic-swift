@@ -222,7 +222,7 @@ extension SpecTraces: Floor {
 
   /// `followed spec Reserve sha256:1a2b3c4d on 100 runs (TLC traces: 5,000 steps, 4,302 distinct)
   /// · actions Reserve 412 · … · left the model 0%`, the warnings, then how sure it is.
-  func claim(random: Int, pointed: Pointed) -> String {
+  func claim(random: Int, pointed: Pointed, explain: Bool) -> String {
     let taken = steps.byAction
     let share = SpecActions.share(left, of: taken.values.reduce(left, +))
     let unchecked =
@@ -230,7 +230,8 @@ extension SpecTraces: Floor {
     return "followed \(named) on \(counted(runs, "run", "runs")) (TLC traces: "
       + "\(grouped(steps.steps)) steps, \(grouped(steps.distinct)) distinct) · actions "
       + actions.listed(taken) + " · left the model \(share)%"
-      + HowSure.told(random, of: .runs, pointed: pointed) + SpecActions.warned(share) + unchecked
+      + HowSure.told(random, of: .runs, pointed: pointed, explain: explain)
+      + SpecActions.warned(share) + unchecked
   }
 
   /// What the run fails with when an action never came up and isn't said to be unreachable, or

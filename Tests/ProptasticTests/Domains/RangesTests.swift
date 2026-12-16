@@ -57,7 +57,7 @@ import Testing
 
   @Test func aPropertyDrawsFromRanges() async {
     let seen = Seen()
-    let rolls = forAll(1...6, 0.0..<1.0).tries(20)
+    let rolls = forAll(1...6, 0.0..<1.0).tries(20).allow("nondeterministic", "it counts its tries")
     let issues = await reported { reporting in
       await rolls.check(reporting: reporting) { die, unit in
         #expect((1...6).contains(die) && (0..<1).contains(unit))

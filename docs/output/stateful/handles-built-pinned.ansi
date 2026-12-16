@@ -1,4 +1,4 @@
-✘ Test builtAccountsKeepTheBooksPinned() recorded an issue at StatefulTests.swift:165:1: Issue recorded
+✘ Test builtAccountsKeepTheBooksPinned() recorded an issue at StatefulTests.swift:194:1: Issue recorded
 ↳ invariant "money is conserved" broke after step 3: transfer(account1, account1, 1)
   
   [1mbuiltAccountsKeepTheBooksPinned()[0m [1;31mfailed[0m on example 1 of 1

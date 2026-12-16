@@ -1,4 +1,4 @@
-✘ Test theBuiltBankKeepsItsBooksPinned() recorded an issue at StatefulTests.swift:127:1: Issue recorded
+✘ Test theBuiltBankKeepsItsBooksPinned() recorded an issue at StatefulTests.swift:156:1: Issue recorded
 ↳ invariant "money is conserved" broke after step 3: withdraw("alice", 1)
   
   [1mtheBuiltBankKeepsItsBooksPinned()[0m [1;31mfailed[0m on example 1 of 1

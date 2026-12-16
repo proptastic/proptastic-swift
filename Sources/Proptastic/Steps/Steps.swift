@@ -23,6 +23,19 @@ public func steps<S>(_ start: @escaping () -> S) -> Steps<S> {
   Steps(start: start)
 }
 
+/// Steps as records: each step one value drawn from `steps`, such as an enum's cases with their
+/// payloads, taken by `take` on the state: `steps(Accounts.init, operations()) { accounts,
+/// operation in operation.apply(to: &accounts) }`. A failure shows each step as its value, and its
+/// pin replays them: `.example(Operation.deposit(to: "alice", amount: 1 as Int64), …)`. A
+/// precondition is the record's own: skip the step with `try assume(…)` in `take`.
+public func steps<S, D: IntoDomain>(
+  _ start: @escaping () -> S, _ steps: D, take: @escaping (inout S, D.Value) throws -> Void
+) -> Steps<S> {
+  var records = Steps(start: start).adding(StepName(records: "step"), steps, take: take)
+  records.records = true
+  return records
+}
+
 /// A stateful test's steps, their preconditions and its invariants, made by `steps(…)` and run by
 /// `forAll(steps).check()`.
 public struct Steps<S> {
@@ -33,6 +46,8 @@ public struct Steps<S> {
   var watching: Watching<S>?
   /// Why the steps can't run, the first mistake said: reported when the property runs.
   var refusal: String?
+  /// Whether they're records, `steps(start, domain, take)`'s, each step shown and pinned as itself.
+  var records = false
 
   /// The step named `name`, its arguments drawn from `arguments`, an `Argument` each, and taken by
   /// `take`: what each of `.step`'s arities adds, as Swift infers a closure's `inout` state only
@@ -105,6 +120,10 @@ public struct Steps<S> {
   /// step it skips draws no arguments, so an argument's domain can rely on it.
   public func when(_ holds: @escaping (S) -> Bool) -> Self {
     var steps = self
+    guard !records else {
+      steps.refuse("a record step's precondition is the record's own: skip it in the step")
+      return steps
+    }
     guard !kinds.isEmpty else {
       steps.refuse(".when(…) is the precondition of the step before it: put it after a .step(…)")
       return steps

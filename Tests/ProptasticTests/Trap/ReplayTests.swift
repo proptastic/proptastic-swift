@@ -313,7 +313,9 @@ func trappingFrom5() -> Children {
     let seen = Seen()
     let calls = Calls()
     _ = await reported { reporting in
-      await forAll(Digits()).example(4).seed(0x5eed).tries(2).check(
+      await forAll(Digits()).example(4).seed(0x5eed).tries(2).allow(
+        "nondeterministic", "it counts its tries"
+      ).check(
         reporting: reporting, keeping: package.origin
       ) { _ in
         seen.add(contents(kept.running) ?? "none")

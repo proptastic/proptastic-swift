@@ -32,18 +32,21 @@ struct Kept {
   /// Where its `forAll(…)` is, `fileID:line`.
   let at: String
 
-  /// The files of `run`'s property, whose `forAll(…)` is at `origin` and whose domains are of
-  /// `shape`.
-  init(_ run: Run, at origin: Origin, shape: String) {
+  /// The files of `run`'s property, whose `forAll(…)` is at `origin`, whose domains are of
+  /// `shape`, and whose own name, if `.id(…)` gave it one, is `own`.
+  init(_ run: Run, at origin: Origin, shape: String, own: String? = nil) {
     let (id, suites) = Self.identity(of: run.tested.id)
+    // Its corpus's key: `id.` and its own name, which keeps the corpus through a rename or a move,
+    // else its id.
+    let key = own.map { own in "id." + own } ?? id
     place = Place(of: origin.filePath, under: run.settings)
     line = ManifestProperty(
-      id: id, class: suites, method: run.name, signature: run.name, key: id, domains: shape,
+      id: id, class: suites, method: run.name, signature: run.name, key: key, domains: shape,
       seed: run.seed.description, seeded: run.seeded, tries: run.tries,
       budget: run.settings.budget.map(Budget.said),
       profile: run.settings.profile.rawValue, at: .init(path: origin.fileID, line: origin.line),
       displayName: run.tested.displayName)
-    corpus = place.corpus.map { Corpus(root: $0, key: id, shape: shape) }
+    corpus = place.corpus.map { Corpus(root: $0, key: key, shape: shape) }
     settings = run.settings
     stamp = Event.Stamp(
       property: run.tested.property, displayName: run.tested.displayName, started: run.started)

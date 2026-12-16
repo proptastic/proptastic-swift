@@ -97,6 +97,20 @@ extension Steps {
     }
     return Script(steps: drawn)
   }
+
+  /// The run `.example(…)` pins as records, each a value of the domain `steps(start, domain,
+  /// take)` draws them from; refused for steps by name, which `step(…)` pins.
+  func pinned(records given: [Any]) throws(Refused) -> Script<S> {
+    guard records else {
+      let shownGiven = given.map { value in shown(value).flat }.joined(separator: ", ")
+      throw Refused(
+        reason: """
+          proptastic: an example of these steps is step(name, arguments…), such as \
+          step("deposit", "alice", 1 as Int64): \(shownGiven)
+          """)
+    }
+    return try pinned(given.map { record in Step(name: kinds[0].name, arguments: [record]) })
+  }
 }
 
 /// One step for `.example(…)` on a stateful test, by its name and its arguments, each of the type
