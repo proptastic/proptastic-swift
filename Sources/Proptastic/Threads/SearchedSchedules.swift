@@ -63,8 +63,9 @@ final class Searched: Sendable {
 
 extension Searched: Floor {
   /// `passed on 2 threads, 100 runs (…) · no deadlock · held "never overdrawn" · each fits an
-  /// order of its steps, one at a time`, then how sure the `random` runs it passed make it.
-  func claim(random: Int, pointed: Pointed) -> String {
+  /// order of its steps, one at a time`, then how sure the `random` runs it passed make it, in its
+  /// long form when `explain`.
+  func claim(random: Int, pointed: Pointed, explain: Bool) -> String {
     var checks = ["no deadlock"]
     if !invariants.isEmpty {
       let held = invariants.map { name in Escaping.quoted(name) }
@@ -74,7 +75,7 @@ extension Searched: Floor {
     let claim =
       "passed on \(counted(count, "thread", "threads")), \(counted(ran, "run", "runs")) "
       + "(\(bounds)) · " + checks.joined(separator: " · ")
-    return claim + HowSure.told(random, of: .threadedRuns, pointed: pointed)
+    return claim + HowSure.told(random, of: .threadedRuns, pointed: pointed, explain: explain)
   }
 
   /// Never: a pass searched what it says it did.
