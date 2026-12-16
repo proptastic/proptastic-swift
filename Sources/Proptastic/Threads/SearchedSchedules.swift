@@ -34,13 +34,15 @@ final class Searched: Sendable {
   /// schedule with up to 2 preemptions on 97 runs, up to 1 on 3 runs: 7,700`.
   var bounds: String {
     let runs = self.runs.withLock { runs in runs }
-    var byBound: [Int: Int] = [:]
-    for run in runs { byBound[run.bound ?? -1, default: 0] += 1 }
+    var byBound: [Int?: Int] = [:]
+    for run in runs { byBound[run.bound, default: 0] += 1 }
     let schedules = runs.reduce(0) { sum, run in sum + run.schedules }
     let only = byBound.count == 1
-    let parts = byBound.keys.sorted(by: >).enumerated().map { index, bound in
-      let runs = byBound[bound, default: 0]
-      return part(bound < 0 ? nil : bound, runs: only ? nil : runs, first: index == 0)
+    // The most preemptions first, then the runs that finished no bound.
+    let order: [Int?] = (0...mostPreemptions).reversed() + [nil]
+    let present = order.filter { bound in byBound[bound] != nil }
+    let parts = present.enumerated().map { index, bound in
+      part(bound, runs: only ? nil : byBound[bound], first: index == 0)
     }
     return parts.joined(separator: ", ") + ": " + grouped(schedules)
   }
