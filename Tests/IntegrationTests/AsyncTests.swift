@@ -153,6 +153,46 @@ func adding(_ sum: inout Int8, _ parts: Int8...) async {
         """), "\(failure)")
   }
 
+  @Test func aTaskPreemptedInItsSecondStepSaysItPausedThere() async throws {
+    let increments = steps { Suspending() }
+      .step("increment") { counter in record(await counter.increment()) }
+      .step("noop") { _ in await Task.yield() }
+    let pinned = forAll(increments).threads(2).tries(0)
+      .example(thread([step("noop"), step("increment")]), thread([step("increment")]))
+    let failure = try #require(await failures(pinned).first)
+    #expect(
+      failure.hasSuffix(
+        """
+          steps:
+            thread 1                  thread 2
+            1. noop()
+            2. increment()
+                 paused at an await
+                                      1. increment()
+                                         → 1
+               → 1
+        """), "\(failure)")
+  }
+
+  @Test func aTaskDoneSaysNothingWhereAnotherGoesOn() async throws {
+    let settings = steps { Suspending() }
+      .step("noop") { _ in await Task.yield() }
+      .step("set") { counter in counter.value = 1 }
+      .step("check") { counter in #expect(counter.value == 0) }
+    let pinned = forAll(settings).threads(3).tries(0)
+      .example(thread([step("noop")]), thread([step("check")]), thread([step("set")]))
+    let failure = try #require(await failures(pinned).first)
+    #expect(
+      failure.hasSuffix(
+        """
+          steps:
+            thread 1    thread 2     thread 3
+            1. noop()
+                                     1. set()
+                        1. check()
+        """), "\(failure)")
+  }
+
   @Test func aDefaultActorsReentrancyIsFoundOnThreads() async throws {
     let withdrawals = steps { Vault() }
       .step("withdraw") { vault in record(await vault.withdraw(60)) }

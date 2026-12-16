@@ -116,7 +116,7 @@ extension Control {
 
   /// `thread` starts its `number`th step: the clock's time now.
   mutating func started(_ thread: Int, _ number: Int) -> Int {
-    if between == thread { between = nil }
+    between.remove(thread)
     events.append(.started(thread: thread, number: number))
     return tick()
   }

@@ -43,7 +43,7 @@ extension Control {
     moves += 1
     let preempts = last.map(ready.contains) ?? false
     guard let pick = explorer.pick(ready.count, preempts: preempts) else { return .differently }
-    if let last, preempts, pick > 0, between != last {
+    if let last, preempts, pick > 0, !between.contains(last) {
       events.append(.detail(thread: last, text: pausedAtAwait))
     }
     (last, running) = (ready[pick], ready[pick])
@@ -122,7 +122,7 @@ struct TaskWorker: Sendable {
   func takeAll(_ jobs: [AwaitedJob]) async {
     for (index, job) in jobs.enumerated() {
       if index > 0 {
-        shared.locked { control in control.between = thread }
+        shared.locked { control in _ = control.between.insert(thread) }
         await Task.yield()
       }
       guard await take(index + 1, job) else { return }
