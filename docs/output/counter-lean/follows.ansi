@@ -1,0 +1,8 @@
+✘ Test theCounterFollowsItsLeanModel() recorded an issue at CounterLeanTests.swift:36:1: Issue recorded
+↳ does not follow model Counter 0.1.0 (Lean)
+  model Counter said [1, 2, 3, 4, 5], code said [1, 2, 3, 0, 1] (outcome counting)
+  
+  [1mtheCounterFollowsItsLeanModel()[0m [1;31mfailed[0m after 4 tries (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m [1m[increment, increment, increment, increment, increment][0m
+                   [2mpin it:[0m [36m.example([.increment, .increment, .increment, .increment, .increment])[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'StepsTests.CounterLeanTests/theCounterFollowsItsLeanModel\('[0m

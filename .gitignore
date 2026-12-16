@@ -11,3 +11,5 @@ core.*
 /docs/.proptastic/
 # The macro plugin, built measured for `just coverage`, writes its profile where the compiler runs it.
 *.profraw
+# Lake's build of the docs' Lean models.
+/docs/models/lean/.lake/

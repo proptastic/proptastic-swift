@@ -1,0 +1,16 @@
+✘ Test aCheckThenExecuteDeskDoesnt() recorded an issue at ReserveTests.swift:160:1: Issue recorded
+↳ does not follow spec Reserve 1 (TLA+)
+  step 2 is not one spec Reserve allows: reserve("B")
+    allowed position = 80, reserved = 15, status = {A=approved, B=rejected, C=new}
+    did     position = 80, reserved = 30, status = {A=approved, B=approved, C=new}
+    differs reserved 15 → 30 · status[B] rejected → approved
+    keeps   invariants Within, Accounted
+  
+  [1maCheckThenExecuteDeskDoesnt()[0m [1;31mfailed[0m after 1 try (seed [36m0x5eed[0m)
+    shrunk steps:
+      1. reserve("A")
+      2. reserve("B")    ← position 80, reserved 30, A approved, B approved
+    [2mpin it:[0m
+      [36m.example(ReserveStep.reserve("A"), ReserveStep.reserve("B"))[0m
+    [2mrerun:[0m
+      [36mPROPTASTIC_SEED=0x5eed swift test --filter 'StepsTests.ReserveTests/aCheckThenExecuteDeskDoesnt\('[0m

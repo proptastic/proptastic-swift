@@ -98,11 +98,15 @@ let package = Package(
     // Follow a model's batched counter, with its bug and fixed, each a module of its own.
     .target(name: "Counter", swiftSettings: [.treatAllWarnings(as: .error)]),
     .target(name: "CounterFixed", swiftSettings: [.treatAllWarnings(as: .error)]),
+    // Spec Reserve's desk, which reserves before it executes, with planted bugs.
+    .target(name: "Reservation", swiftSettings: [.treatAllWarnings(as: .error)]),
+    // From code to design's inherited desk, which checks and executes in two steps.
+    .target(name: "Inherited", swiftSettings: [.treatAllWarnings(as: .error)]),
     // The stateful pages' steps: following a model, the bank account and stateful testing.
     .testTarget(
       name: "StepsTests",
       dependencies: [
-        "Counter", "CounterFixed", "Bank", "Stateful",
+        "Counter", "CounterFixed", "Bank", "Stateful", "Reservation", "Inherited",
         .product(name: "Proptastic", package: library),
         .product(name: "ProptasticMacros", package: library),
       ],
@@ -121,6 +125,13 @@ let package = Package(
       dependencies: [
         "Calendar", "CalendarFixed", "Trading", .product(name: "Proptastic", package: library),
       ],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // The models' build step, `swift run Models`: each spec's graph dumped beside it, and the
+    // Lean models built.
+    .executableTarget(
+      name: "Models",
+      dependencies: [.product(name: "ProptasticModels", package: library)],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // What holds the pages to this package: every snippet and capture exported to swift.json,
