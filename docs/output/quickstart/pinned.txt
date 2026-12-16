@@ -1,0 +1,5 @@
+✘ Test sortKeepsSize() recorded an issue at SortTests.swift:31:1: Issue recorded
+↳ Expectation failed: (sort(xs).count → 1) == (xs.count → 2)
+  
+  sortKeepsSize() failed on example 1 of 1
+    counterexample: [0, 0]

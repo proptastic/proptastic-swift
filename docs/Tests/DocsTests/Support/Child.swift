@@ -21,9 +21,14 @@ enum Child {
   static func run(_ property: Failing, under: [String: String]) throws -> String {
     let arguments = CommandLine.arguments
     let process = Process()
-    process.executableURL = URL(fileURLWithPath: arguments[0])
-    process.arguments = Self.arguments(
-      Array(arguments.dropFirst()), suite: suite(of: property.test))
+    switch property.framework {
+    case .swiftTesting:
+      process.executableURL = URL(fileURLWithPath: arguments[0])
+      process.arguments = Self.arguments(
+        Array(arguments.dropFirst()), suite: suite(of: property.test))
+    case .xctest:
+      (process.executableURL, process.arguments) = xctest(property.test, given: arguments)
+    }
     process.environment = environment(property, under: under)
     let printed = Pipe()
     process.standardOutput = printed
@@ -51,6 +56,20 @@ enum Child {
       }
     }
     return kept + ["--filter", "^" + escapedForRegex(suite) + "/"]
+  }
+
+  /// The command that runs the XCTest method `test` alone, as `swift test` runs XCTest: on a Mac,
+  /// Apple's `xctest` tool, through `xcrun`, given the bundle `swiftpm-testing-helper` was given
+  /// (`--test-bundle-path`, the executable inside it); on Linux, the `….xctest` itself, this
+  /// process's executable, given the test alone.
+  static func xctest(_ test: String, given arguments: [String]) -> (URL, [String]) {
+    #if os(macOS)
+      let path = arguments.firstIndex(of: "--test-bundle-path").map { arguments[$0 + 1] } ?? ""
+      let bundle = path.range(of: ".xctest/").map { String(path[..<$0.lowerBound]) + ".xctest" }
+      return (URL(fileURLWithPath: "/usr/bin/xcrun"), ["xctest", "-XCTest", test, bundle ?? path])
+    #else
+      return (URL(fileURLWithPath: arguments[0]), [test])
+    #endif
   }
 
   /// The suite `test`'s id names: `SortTests.SortTests` of `SortTests.SortTests/sortKeepsSize()`.

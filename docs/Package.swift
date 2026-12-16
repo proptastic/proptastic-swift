@@ -14,9 +14,11 @@ let package = Package(
   dependencies: [.package(path: "..")],
   targets: [
     .target(name: "Sort", swiftSettings: [.treatAllWarnings(as: .error)]),
+    // The quickstart's sort as its last step fixes it.
+    .target(name: "SortFixed", swiftSettings: [.treatAllWarnings(as: .error)]),
     .testTarget(
       name: "SortTests",
-      dependencies: ["Sort", .product(name: "Proptastic", package: library)],
+      dependencies: ["Sort", "SortFixed", .product(name: "Proptastic", package: library)],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
     // What holds the pages to this package: every snippet and capture exported to swift.json,

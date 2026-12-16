@@ -17,6 +17,19 @@ enum Printed {
     return lines[start..<end].joined(separator: "\n") + "\n"
   }
 
+  /// The lines XCTest printed of `test`'s failure in `printed`: from its `error:` line, which
+  /// names the method, to the next of XCTest's own, `Test Case '…' failed`. None where it recorded
+  /// none.
+  static func failure(in printed: String, of test: String) -> String? {
+    let method = String(test[test.index(after: test.lastIndex(of: "/") ?? test.startIndex)...])
+    let lines = printed.split(separator: "\n", omittingEmptySubsequences: false)
+    guard let start = lines.firstIndex(where: { $0.contains(": error: ") && $0.contains(method) })
+    else { return nil }
+    let rest = lines[(start + 1)...]
+    let end = rest.firstIndex { $0.hasPrefix("Test Case '") } ?? lines.endIndex
+    return lines[start..<end].joined(separator: "\n") + "\n"
+  }
+
   /// Whether `line` is one of Swift Testing's own: a symbol, then `Test` or `Suite`.
   static func isSwiftTestings(_ line: Substring) -> Bool {
     let words = line.split(separator: " ", maxSplits: 2)

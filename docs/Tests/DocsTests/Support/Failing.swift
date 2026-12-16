@@ -12,13 +12,39 @@ import Testing
 struct Failing {
   /// The capture's name: a page shows it as `<page>/<name>`.
   let name: String
-  /// The test, by its id: `SortTests.SortTests/sortKeepsSize()`. Its suite is run, so a page's
-  /// passing tests beside it run too, and only it may fail.
+  /// The test, by its id: `SortTests.SortTests/sortKeepsSize()`, or an XCTest method's,
+  /// `SortTests.SortXCTests/testSortKeepsSize`. A Swift Testing test's suite is run, so a page's
+  /// passing tests beside it run too, and only it may fail; an XCTest method runs alone.
   let test: String
   /// The seed it runs with.
   let seed: String
   /// The variables it runs under, beyond the seed's.
   var under: [String: String] = [:]
+  /// The framework that runs it.
+  var framework: Framework = .swiftTesting
+  /// The one system it's captured on, where what's printed around proptastic's report is the
+  /// framework's own and differs between them, as XCTest's does: none where it's the same on both.
+  /// On the other, its capture is kept as that system wrote it.
+  var only: Platform?
+}
+
+/// A test framework a page's property runs in.
+enum Framework {
+  case swiftTesting, xctest
+}
+
+/// The systems the docs are captured on, each the same unless a capture says it's one's alone.
+enum Platform: Equatable {
+  case macOS, linux
+
+  /// The system this run is on.
+  static var current: Platform {
+    #if os(macOS)
+      .macOS
+    #else
+      .linux
+    #endif
+  }
 }
 
 /// Runs each of `failing` alone in a child process, and holds what Swift Testing printed of its
@@ -27,6 +53,11 @@ struct Failing {
 func failures(_ page: String, _ failing: [Failing]) throws {
   var kept: Set<String> = []
   for property in failing {
+    if let only = property.only, only != Platform.current {
+      // Another system's capture, held when its run is: neither stale here nor made.
+      kept.formUnion(["\(property.name).txt", "\(property.name).ansi"])
+      continue
+    }
     let plain = try issue(of: property, under: property.under, page: page)
     try Docs.hold(
       captured(page, property.name, "txt"), to: plain, named: "output/\(page)/\(property.name).txt")
@@ -54,8 +85,19 @@ private func captured(_ page: String, _ name: String, _ kind: String) -> URL {
 /// run on any machine reads.
 private func issue(of property: Failing, under: [String: String], page: String) throws -> String {
   let printed = try Child.run(property, under: under)
-  let issues = printed.components(separatedBy: " recorded an issue at ").count - 1
-  let block = Printed.issue(in: printed, of: property.test)
+  let (issues, block) =
+    switch property.framework {
+    case .swiftTesting:
+      (
+        printed.components(separatedBy: " recorded an issue at ").count - 1,
+        Printed.issue(in: printed, of: property.test)
+      )
+    case .xctest:
+      (
+        printed.components(separatedBy: ": error: ").count - 1,
+        Printed.failure(in: printed, of: property.test)
+      )
+    }
   guard issues == 1, let block else {
     Issue.record(
       "\(page)/\(property.name) didn't fail once alone, so a page can't show it:\n\(printed)")

@@ -16,13 +16,14 @@ enum Snippets {
     return snippets
   }
 
-  /// The Swift files snippets may be in: the package's own, but for its build and this target's
-  /// support.
+  /// The Swift files snippets may be in: the package's own and the quickstart's manifest, but for
+  /// a build's and this target's support.
   static func sources() throws -> [URL] {
     let root = Docs.root.standardizedFileURL.path
     let found = FileManager.default.enumerator(atPath: root)?.compactMap { $0 as? String } ?? []
     return found.filter { path in
-      path.hasSuffix(".swift") && !path.hasPrefix(".build/") && !path.contains("/Support/")
+      path.hasSuffix(".swift") && !path.hasPrefix(".build/") && !path.contains("/.build/")
+        && !path.contains("/Support/")
     }.sorted().map { Docs.root.appending(path: $0) }
   }
 
