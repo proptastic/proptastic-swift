@@ -109,9 +109,14 @@ struct Run {
   }
 
   /// Records `failure`, once, at the property's line: the check's message, then proptastic's
-  /// report, painted where colour is on.
-  func report(_ failure: Failure) {
+  /// report, painted where colour is on; or, where an agent reads it, both fenced as data under
+  /// `verdict` and the rules.
+  func report(_ failure: Failure, verdict: String) {
     let report = failure.rendered(width: width)
+    if settings.agent {
+      return reporting.say(
+        Agent.wrapped(verdict, Proptastic.failure(failure.message, header: report)))
+    }
     reporting.say(
       Proptastic.failure(failure.message, header: colours ? Colour.painted(report) : report))
   }
