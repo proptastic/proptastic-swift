@@ -151,31 +151,48 @@ func escapedForRegex(_ text: String) -> String {
     /// The place a child stopped for running past its limit is said to have trapped at.
     static let overTime = Fault.Kind.trapped(at: "a child process past its time")
 
+    /// How it looks at whether it has ended: the system's own look, but in tests.
+    var look: (pid_t) -> ChildEnd? = ChildEnd.of
+
     /// Runs it to its end, or to its limit: how it trapped, from its standard error; that it was
-    /// stopped, when it ran past its limit; or nil when it ended otherwise or couldn't start.
+    /// stopped, when it ran past its limit; or nil when it ended otherwise or couldn't start. Its
+    /// end is looked for, not waited on through Foundation, which may hear of it late or never;
+    /// Foundation is asked how it ended only when it has reaped the child before it was seen.
     func trapped() -> Fault? {
+      let errors = Pipe()
+      let process = prepared(erring: errors)
+      let heard = DispatchSemaphore(value: 0)
+      process.terminationHandler = { _ in heard.signal() }
+      guard (try? process.run()) != nil else { return nil }
+      let said = ErrorsRead(errors.fileHandleForReading)
+      let pid = process.processIdentifier
+      let deadline = DispatchTime.now() + limit
+      let asHeard = {
+        heard.wait(timeout: deadline) == .success
+          ? ChildEnd(heard: process.terminationReason, status: process.terminationStatus) : nil
+      }
+      guard let end = ChildEnd.awaited(pid, for: limit, looking: look)?.known(else: asHeard),
+        let text = said.all(by: deadline)
+      else {
+        // Foundation starts a child as the leader of a process group of its own, so the group is
+        // stopped with it, and nothing it started holds its standard error open. Foundation
+        // reaps it; nothing here waits.
+        kill(-pid, SIGKILL)
+        return stopped()
+      }
+      guard case .signalled(let signal) = end else { return nil }
+      return Proptastic.trapped(said: text, signal: signal)
+    }
+
+    /// The process it runs in, not yet run, its standard error written to `errors`.
+    private func prepared(erring errors: Pipe) -> Process {
       let process = Process()
       process.executableURL = executable
       process.arguments = arguments
       process.environment = environment
-      let errors = Pipe()
       process.standardOutput = FileHandle.nullDevice
       process.standardError = errors
-      let ended = DispatchSemaphore(value: 0)
-      process.terminationHandler = { _ in ended.signal() }
-      guard (try? process.run()) != nil else { return nil }
-      let said = ErrorsRead(errors.fileHandleForReading)
-      let deadline = DispatchTime.now() + limit
-      guard ended.wait(timeout: deadline) == .success, let text = said.all(by: deadline) else {
-        // Foundation starts a child as the leader of a process group of its own, so the group is
-        // stopped with it: on Linux, Foundation hears that a child ended only once every process
-        // it started has closed a socket they share, so waiting on the child alone would wait on
-        // them too. Foundation reaps it; nothing here waits.
-        kill(-process.processIdentifier, SIGKILL)
-        return stopped()
-      }
-      guard process.terminationReason == .uncaughtSignal else { return nil }
-      return Proptastic.trapped(said: text, signal: process.terminationStatus)
+      return process
     }
 
     /// What a child stopped at its limit says: that it was, and what it ran.

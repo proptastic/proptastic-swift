@@ -37,22 +37,31 @@ private func reaped(_ pid: pid_t) -> Int32? {
   /// reap.
   @Test func anEndNoOneHasHeardOfIsSeenAndLeftToReap() throws {
     let pid = try spawned("exit 3")
-    #expect(ChildEnd.awaited(pid, for: 10))
+    #expect(ChildEnd.awaited(pid, for: 10) == .exited(3))
     #expect(ChildEnd.seen(pid))
+    #expect(ChildEnd.of(pid) == .exited(3))
     #expect(reaped(pid) == 3)
+  }
+
+  @Test func aChildASignalEndedIsSeenEndedByIt() throws {
+    let pid = try spawned("kill -KILL $$")
+    #expect(ChildEnd.awaited(pid, for: 10) == .signalled(SIGKILL))
+    #expect(reaped(pid) != nil)
   }
 
   @Test func aChildThatsReapedIsSeenToHaveEnded() throws {
     let pid = try spawned("exit 0")
     #expect(reaped(pid) == 0)
     #expect(ChildEnd.seen(pid))
+    #expect(ChildEnd.of(pid) == .reaped)
   }
 
   @Test func aChildStillRunningIsntSeenToHaveEnded() throws {
     let pid = try spawned("exec sleep 30")
     #expect(!ChildEnd.seen(pid))
+    #expect(ChildEnd.of(pid) == nil)
     let start = Date()
-    #expect(!ChildEnd.awaited(pid, for: 0.2))
+    #expect(ChildEnd.awaited(pid, for: 0.2) == nil)
     #expect(Date().timeIntervalSince(start) >= 0.2)
     kill(pid, SIGKILL)
     #expect(reaped(pid) != nil)
