@@ -21,13 +21,19 @@ struct StepSources {
       """
   }
 
-  /// `BankingSteps`'s members: the steps, how a run of them starts, a typed method for each step,
+  /// `BankingSteps`'s members: the steps, what holds them, how a run of them starts, a typed method for each step,
   /// and `.when` and `.invariant` returning it, so its steps follow them.
   var stepsMembers: [String] {
     let access = steps.access
     let start = [
       "/// The steps the typed methods added.",
       "\(access)let steps: Proptastic.Steps<\(state)>",
+    ]
+    let holding = [
+      "/// Steps holding `steps`, as each typed method and a hand-written `.step` return them.",
+      "\(access)init(steps: Proptastic.Steps<\(state)>) {",
+      "  self.steps = steps",
+      "}",
     ]
     let starting = [
       "/// Steps on a state from `start`, each try on a new one.",
@@ -47,7 +53,7 @@ struct StepSources {
       "  Self(steps: self.steps.invariant(name, holds))",
       "}",
     ]
-    let made = [start, starting] + steps.steps.map(typedStep) + [when, invariant]
+    let made = [start, holding, starting] + steps.steps.map(typedStep) + [when, invariant]
     return made.map { lines in lines.joined(separator: "\n") }
   }
 

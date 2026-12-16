@@ -7,6 +7,9 @@ public protocol BuiltSteps {
 
   /// The steps the typed methods added, with their preconditions and invariants.
   var steps: Steps<State> { get }
+
+  /// Built steps holding `steps`, as each typed method and hand-written `.step` returns them.
+  init(steps: Steps<State>)
 }
 
 /// Starts a stateful test of steps `@StepBuilder` made: `forAll(BankingSteps.steps { Bank() }
@@ -38,6 +41,8 @@ struct StepName {
   let name: String
   /// The pin function that pins the step; nil for a step pinned by its name.
   let pin: PinFunction?
+  /// Whether its one argument is a record, the step shown and pinned as that value.
+  var record = false
 
   /// The step `name`, pinned by its name.
   init(_ name: String) {
@@ -51,8 +56,16 @@ struct StepName {
     self.pin = PinFunction(pin)
   }
 
+  /// The step `name` of steps as records, shown and pinned as its one argument.
+  init(records name: String) {
+    self.name = name
+    pin = nil
+    record = true
+  }
+
   /// The step taking `arguments`, as a failure shows it and pins it.
   func said(_ arguments: [Any]) -> Said {
+    if record, let value = arguments.first { return recordSaid(value) }
     guard let pin else { return Proptastic.said(name, arguments) }
     let source = Writer().all(arguments.map(pin.referencing)).map { sources in
       Spelled.items(open: pin.function + "(", items: pin.labeled(sources), close: ")")
@@ -104,4 +117,23 @@ struct Reference: WritesItself {
   let owner: String
 
   var written: Spelled { .text("\(owner).\(handle.name)(\(handle.number))") }
+}
+
+/// A record step as a failure shows it, `deposit(to: "alice", amount: 1)`, and pins it, the value
+/// as its source: an enum's case named with its type, `Operation.deposit(to: "alice", amount: 1 as
+/// Int64)`, so the pin compiles where nothing says the type.
+func recordSaid(_ value: Any) -> Said {
+  var source = Writer().source(value)
+  if Mirror(reflecting: value).displayStyle == .enum {
+    source = source.map { spelled in qualified(spelled, by: typeName(value)) }
+  }
+  return Said(shown: shown(value), source: source, byName: false)
+}
+
+/// An enum's case, `.buy` or `.card("x")`, named with its type, `Side.buy`.
+func qualified(_ spelled: Spelled, by type: String) -> Spelled {
+  guard case .items(let open, let items, let close) = spelled else {
+    return .text(type + spelled.flat)
+  }
+  return .items(open: type + open, items: items, close: close)
 }

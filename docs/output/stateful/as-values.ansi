@@ -1,0 +1,16 @@
+✘ Test everyOperationKeepsTheBooks() recorded an issue at StatefulTests.swift:140:1: Issue recorded
+↳ invariant "no balance goes below zero" broke after step 3: withdrawal(from: "alice", amount: 1)
+  
+  [1meveryOperationKeepsTheBooks()[0m [1;31mfailed[0m after 60 tries (seed [36m0x5eed[0m)
+    shrunk steps:
+      1. deposit(to: "alice", amount: 1)
+      2. transfer(from: "alice", to: "bob", amount: 1)
+      3. withdrawal(from: "alice", amount: 1)    ← alice = -1, bob = 1
+    [2mpin it:[0m
+      [36m.example([0m
+          [36mOperation.deposit(to: "alice", amount: 1),[0m
+          [36mOperation.transfer(from: "alice", to: "bob", amount: 1),[0m
+          [36mOperation.withdrawal(from: "alice", amount: 1),[0m
+      [36m)[0m
+    [2mrerun:[0m
+      [36mPROPTASTIC_SEED=0x5eed swift test --filter 'StepsTests.StatefulTests/everyOperationKeepsTheBooks\('[0m

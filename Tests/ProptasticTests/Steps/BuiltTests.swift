@@ -32,6 +32,14 @@ func typedPurse() -> PurseSteps {
       .invariant("never in debt") { purse in purse.cents >= 0 })
 }
 
+/// A hand-written step of each arity, named for how many arguments it takes.
+let arities = ["none", "one", "two", "three", "four", "five", "six"]
+
+/// What a step of each arity over `Int64`s takes, as a pin that gives others is told.
+let takenByArity = (0...6).map { count in
+  "(" + Array(repeating: "Int64", count: count).joined(separator: ", ") + ")"
+}
+
 @Suite struct BuiltTests {
   @Test func aTypedStepPinsAsItsFunctionWithNoNote() async throws {
     let report = try await failure(forAll(typedPurse()))
@@ -92,5 +100,51 @@ func typedPurse() -> PurseSteps {
     #expect(
       StepName("move").said([handle("account", 2)]).source?.flat
         == "step(\"move\", handle(\"account\", 2))")
+  }
+
+  @Test func handWrittenStepsOfEveryArityGoBetweenTypedOnes() {
+    let one = 1...1 as ClosedRange<Int64>
+    let built = PurseSteps(steps: steps { Purse() }).pay(cents())
+      .step("none") { purse in purse.cents = 0 }
+      .step("one", one) { purse, first in purse.cents += first }
+      .step("two", one, one) { purse, first, _ in purse.cents += first }
+      .step("three", one, one, one) { purse, first, _, _ in purse.cents += first }
+      .step("four", one, one, one, one) { purse, first, _, _, _ in purse.cents += first }
+      .step("five", one, one, one, one, one) { purse, first, _, _, _, _ in purse.cents += first }
+      .step("six", one, one, one, one, one, one) { purse, first, _, _, _, _, _ in
+        purse.cents += first
+      }
+      .spend(cents: cents())
+    let kinds = built.steps.kinds
+    #expect(kinds.map(\.name) == ["pay"] + arities + ["spend"])
+    #expect(kinds.allSatisfy { kind in !kind.awaits })
+    #expect(kinds.map(\.takes) == ["(Int64)"] + takenByArity + ["(Int64)"])
+  }
+
+  @Test func handWrittenStepsThatAwaitOfEveryArityGoBetweenTypedOnes() {
+    let one = 1...1 as ClosedRange<Int64>
+    let built = PurseSteps(steps: steps { Purse() }).pay(cents())
+      .step("none") { _ in await Task.yield() }
+      .step("one", one) { _, _ in await Task.yield() }
+      .step("two", one, one) { _, _, _ in await Task.yield() }
+      .step("three", one, one, one) { _, _, _, _ in await Task.yield() }
+      .step("four", one, one, one, one) { _, _, _, _, _ in await Task.yield() }
+      .step("five", one, one, one, one, one) { _, _, _, _, _, _ in await Task.yield() }
+      .step("six", one, one, one, one, one, one) { _, _, _, _, _, _, _ in await Task.yield() }
+      .spend(cents: cents())
+    let kinds = built.steps.kinds
+    #expect(kinds.map(\.name) == ["pay"] + arities + ["spend"])
+    #expect(kinds.map(\.awaits) == [false] + Array(repeating: true, count: 7) + [false])
+    #expect(kinds.map(\.takes) == ["(Int64)"] + takenByArity + ["(Int64)"])
+  }
+
+  @Test func aHandWrittenStepAmongTypedOnesRunsAndPinsByItsName() async throws {
+    let built = PurseSteps(steps: steps { Purse() }).pay(cents())
+      .step("clear") { purse in purse.cents = -1 }
+    #expect(
+      try await failure(
+        forAll(built.steps.invariant("never in debt") { purse in purse.cents >= 0 })
+      )
+      .contains("pin it: .example(step(\"clear\"))  // typed pins come from @StepBuilder"))
   }
 }

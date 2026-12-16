@@ -35,6 +35,10 @@ let bankingExpanded = #"""
   public struct BankingSteps<S: Banking>: Proptastic.BuiltSteps {
       /// The steps the typed methods added.
       public let steps: Proptastic.Steps<S>
+      /// Steps holding `steps`, as each typed method and a hand-written `.step` return them.
+      public init(steps: Proptastic.Steps<S>) {
+        self.steps = steps
+      }
       /// Steps on a state from `start`, each try on a new one.
       public static func steps(_ start: @escaping () -> S) -> Self {
         Self(steps: Proptastic.steps(start))
@@ -118,6 +122,10 @@ let shadowingExpanded = #"""
   struct SSteps<S__: S>: Proptastic.BuiltSteps {
       /// The steps the typed methods added.
       let steps: Proptastic.Steps<S__>
+      /// Steps holding `steps`, as each typed method and a hand-written `.step` return them.
+      init(steps: Proptastic.Steps<S__>) {
+        self.steps = steps
+      }
       /// Steps on a state from `start`, each try on a new one.
       static func steps(_ start: @escaping () -> S__) -> Self {
         Self(steps: Proptastic.steps(start))
@@ -241,6 +249,10 @@ let accountsExpanded = #"""
   struct AccountsSteps<S: Accounts>: Proptastic.BuiltSteps {
       /// The steps the typed methods added.
       let steps: Proptastic.Steps<S>
+      /// Steps holding `steps`, as each typed method and a hand-written `.step` return them.
+      init(steps: Proptastic.Steps<S>) {
+        self.steps = steps
+      }
       /// Steps on a state from `start`, each try on a new one.
       static func steps(_ start: @escaping () -> S) -> Self {
         Self(steps: Proptastic.steps(start))
@@ -389,6 +401,10 @@ let markedPropertyExpanded = #"""
   struct BankSteps<S: Bank>: Proptastic.BuiltSteps {
       /// The steps the typed methods added.
       let steps: Proptastic.Steps<S>
+      /// Steps holding `steps`, as each typed method and a hand-written `.step` return them.
+      init(steps: Proptastic.Steps<S>) {
+        self.steps = steps
+      }
       /// Steps on a state from `start`, each try on a new one.
       static func steps(_ start: @escaping () -> S) -> Self {
         Self(steps: Proptastic.steps(start))
