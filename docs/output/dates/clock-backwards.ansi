@@ -1,0 +1,8 @@
+✘ Test aRunNeverTakesLessThanNothing() recorded an issue at DatesTests.swift:164:1: Issue recorded
+↳ Expectation failed: (took → -1.0 seconds) >= (.zero → 0.0 seconds)
+  took -1.0 seconds
+  
+  [1maRunNeverTakesLessThanNothing()[0m [1;31mfailed[0m after 2 tries (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m [1m[-1.0 seconds][0m
+                   [2mpin it:[0m [36m.example([Duration(secondsComponent: -1, attosecondsComponent: 0)])[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'DatesTests.DatesFailingTests/aRunNeverTakesLessThanNothing\('[0m

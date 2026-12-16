@@ -1,4 +1,4 @@
-// The test binary, started again as SwiftPM started this process, to run one suite: on a Mac
+// The test binary, started again as SwiftPM started this process, to run one test: on a Mac
 // `swiftpm-testing-helper` loading the bundle, on Linux the `….xctest` itself, each given
 // `--testing-library swift-testing`, so a rerun line names `swift test`, as a reader's does.
 import Foundation
@@ -16,16 +16,30 @@ enum Child {
   /// the colour, as a terminal or SwiftPM sets them.
   static let unset: Set<String> = ["COLUMNS", "NO_COLOR", "FORCE_COLOR", "CLICOLOR_FORCE", "TERM"]
 
-  /// What `property`'s suite printed, its standard output and error as one, run alone under
-  /// `under` and its seed, with the properties that fail on purpose on.
+  /// What `property`'s test printed, its standard output and error as one, run alone under
+  /// `under` and its seed, with the properties that fail on purpose on. One that crashes runs
+  /// twice, replaying on, its files in a folder of its own, and what the second printed is said.
   static func run(_ property: Failing, under: [String: String]) throws -> String {
+    guard property.crashes else { return try once(property, under: under) }
+    let folder = FileManager.default.temporaryDirectory
+      .appendingPathComponent("proptastic-docs-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    var replaying = under
+    replaying["PROPTASTIC_REPLAY"] = "true"
+    replaying["PROPTASTIC_DIR"] = folder.path
+    _ = try once(property, under: replaying)
+    return try once(property, under: replaying)
+  }
+
+  /// What `property`'s test printed, run once alone under `under`.
+  private static func once(_ property: Failing, under: [String: String]) throws -> String {
     let arguments = CommandLine.arguments
     let process = Process()
     switch property.framework {
     case .swiftTesting:
       process.executableURL = URL(fileURLWithPath: arguments[0])
       process.arguments = Self.arguments(
-        Array(arguments.dropFirst()), suite: suite(of: property.test))
+        Array(arguments.dropFirst()), test: property.test)
     case .xctest:
       (process.executableURL, process.arguments) = xctest(property.test, given: arguments)
     }
@@ -41,8 +55,9 @@ enum Child {
   }
 
   /// This process's arguments, `given`, without the options `parentsOwn` names and their values,
-  /// then a filter that picks `suite`'s tests.
-  static func arguments(_ given: [String], suite: String) -> [String] {
+  /// then a filter that picks `test` alone, as its rerun line does: its id up to its name's `(`,
+  /// anchored at both ends, so a page's suite can hold several properties that fail.
+  static func arguments(_ given: [String], test: String) -> [String] {
     var kept: [String] = []
     var skipping = false
     for argument in given {
@@ -55,7 +70,8 @@ enum Child {
         kept.append(argument)
       }
     }
-    return kept + ["--filter", "^" + escapedForRegex(suite) + "/"]
+    let name = String(test.prefix { $0 != "(" })
+    return kept + ["--filter", "^" + escapedForRegex(name) + "\\("]
   }
 
   /// The command that runs the XCTest method `test` alone, as `swift test` runs XCTest: on a Mac,
@@ -70,11 +86,6 @@ enum Child {
     #else
       return (URL(fileURLWithPath: arguments[0]), [test])
     #endif
-  }
-
-  /// The suite `test`'s id names: `SortTests.SortTests` of `SortTests.SortTests/sortKeepsSize()`.
-  static func suite(of test: String) -> String {
-    String(test[..<(test.lastIndex(of: "/") ?? test.endIndex)])
   }
 
   /// This process's environment, without proptastic's settings and what `unset` names, and with

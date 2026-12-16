@@ -1,0 +1,7 @@
+✘ Test aNameFitsTheField() recorded an issue at ShrinkingTests.swift:24:1: Issue recorded
+↳ Expectation failed: (name.count → 6) <= 5
+  
+  aNameFitsTheField() failed after 1 try (seed 0x5eed)
+    shrunk counterexample: "aaaaaa"
+                   pin it: .example("aaaaaa")
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.ShrinkingTests/aNameFitsTheField\('

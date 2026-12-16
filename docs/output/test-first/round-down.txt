@@ -1,0 +1,7 @@
+✘ Test everyItemHasAPlace() recorded an issue at TestFirstTests.swift:97:1: Issue recorded
+↳ Expectation failed: (Int(pages) * Int(perPage) → 0) >= (Int(items) → 1)
+  
+  everyItemHasAPlace() failed after 1 try (seed 0x5eed)
+    shrunk counterexample: items = 1, perPage = 2
+                   pin it: .example(/* items */ 1 as Int32, /* perPage */ 2 as Int32)
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'PagingTests.RoundDownTests/everyItemHasAPlace\('

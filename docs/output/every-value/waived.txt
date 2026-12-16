@@ -1,0 +1,7 @@
+✘ Test anUrgentBuyOfUpToTwoLotsIsFree() recorded an issue at EveryValueTests.swift:40:1: Issue recorded
+↳ Expectation failed: (lots > 2 → false) || (fee(.buy, lots, true) == 0 → false)
+  
+  anUrgentBuyOfUpToTwoLotsIsFree() failed after 2 tries (seed 0x5eed)
+    shrunk counterexample: 2
+                   pin it: .example(2)
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.EveryValueFailingTests/anUrgentBuyOfUpToTwoLotsIsFree\('

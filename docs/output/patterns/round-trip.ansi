@@ -1,0 +1,7 @@
+✘ Test parsingUndoesFormatting() recorded an issue at PatternsTests.swift:12:1: Issue recorded
+↳ Expectation failed: (Money.parse(Money.format(cents)) → 10) == (cents → 1)
+  
+  [1mparsingUndoesFormatting()[0m [1;31mfailed[0m after 3 tries (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m [1m1[0m
+                   [2mpin it:[0m [36m.example(1)[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'PatternsTests.PatternsTests/parsingUndoesFormatting\('[0m

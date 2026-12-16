@@ -1,0 +1,7 @@
+✘ Test anImportedCellExportsAsItWas() recorded an issue at DatesTests.swift:173:1: Issue recorded
+↳ Expectation failed: (exportDate(day) → 61.0) == (serial → 60.0)
+  
+  anImportedCellExportsAsItWas() failed after 8 tries (seed 0x5eed)
+    shrunk counterexample: 60.0
+                   pin it: .example(60.0)
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'DatesTests.DatesFailingTests/anImportedCellExportsAsItWas\('

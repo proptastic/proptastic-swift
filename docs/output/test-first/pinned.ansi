@@ -1,0 +1,5 @@
+✘ Test everyItemHasAPlace() recorded an issue at TestFirstTests.swift:49:1: Issue recorded
+↳ Expectation failed: (places → 0) >= (Int(items) → 1)
+  
+  [1meveryItemHasAPlace()[0m [1;31mfailed[0m on example 1 of 1
+    [2mcounterexample:[0m [1mitems = 1, perPage = 1[0m

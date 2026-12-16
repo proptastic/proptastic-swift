@@ -1,0 +1,2 @@
+✘ Test manyHandsOnOneList() recorded an issue at ErrorsTests.swift:33:1: Issue recorded
+↳ proptastic: .threads(n) takes 1 to 8 threads: 16

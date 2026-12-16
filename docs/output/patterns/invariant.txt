@@ -1,0 +1,24 @@
+✘ Test aPlaylistNeverHoldsMoreThanFiveSongs() recorded an issue at PatternsTests.swift:61:1: Issue recorded
+↳ Expectation failed: (playlist.count → 6) <= (Playlist.limit → 5)
+  
+  aPlaylistNeverHoldsMoreThanFiveSongs() failed after 3 tries (seed 0x5eed)
+    shrunk counterexample:
+      [
+          add("Blackbird"),
+          add("Blackbird"),
+          add("Blackbird"),
+          add("Blackbird"),
+          add("Blackbird"),
+          add("Blackbird"),
+      ]
+    pin it:
+      .example([
+          .add("Blackbird"),
+          .add("Blackbird"),
+          .add("Blackbird"),
+          .add("Blackbird"),
+          .add("Blackbird"),
+          .add("Blackbird"),
+      ])
+    rerun:
+      PROPTASTIC_SEED=0x5eed swift test --filter 'PatternsTests.PatternsTests/aPlaylistNeverHoldsMoreThanFiveSongs\('

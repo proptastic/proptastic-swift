@@ -1,0 +1,23 @@
+{
+  "schema": "proptastic.manifest/v1",
+  "edition": "swift",
+  "properties": [
+    {
+      "id": "BankTests.BankWithAFeeTests/aTransferWithAFeeKeepsTheTotal()",
+      "class": "BankTests.BankWithAFeeTests",
+      "method": "aTransferWithAFeeKeepsTheTotal()",
+      "signature": "aTransferWithAFeeKeepsTheTotal()",
+      "key": "BankTests.BankWithAFeeTests/aTransferWithAFeeKeepsTheTotal()",
+      "domains": "Proptastic.Integers<Swift.Int>, Proptastic.Integers<Swift.Int>, Proptastic.Integers<Swift.Int>",
+      "seed": "0x4f1c2a9e7b3d5f60",
+      "seeded": "setting",
+      "tries": 100,
+      "budget": null,
+      "profile": "local",
+      "at": {
+        "path": "BankTests/BankAccountTests.swift",
+        "line": 64
+      }
+    }
+  ]
+}

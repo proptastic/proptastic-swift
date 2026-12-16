@@ -1,0 +1,7 @@
+✘ Test bySetKeepsSize() recorded an issue at CheatsheetTests.swift:147:1: Issue recorded
+↳ Expectation failed: (bySet(xs).count → 1) == (xs.count → 2)
+  
+  bySetKeepsSize() failed after 5 tries (seed 0x5eed)
+    shrunk counterexample: [0, 0]
+                   pin it: .example([0, 0])
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'CheatsheetTests.CheatsheetFailingTests/bySetKeepsSize\('

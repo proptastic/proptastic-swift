@@ -1,0 +1,4 @@
+✘ Test aQuantityIsPositive() recorded an issue at ErrorsTests.swift:19:1: Issue recorded
+↳ proptastic: integers().atLeast(10).atMost(1) has no values, because 10 is above 1.
+  Swap the bounds, or drop one:
+    integers().atLeast(1).atMost(10)

@@ -1,0 +1,7 @@
+✘ Test aHeavierParcelNeverCostsLess() recorded an issue at PatternsTests.swift:104:1: Issue recorded
+↳ Expectation failed: (heavier → 650) >= (lighter → 900)
+  
+  aHeavierParcelNeverCostsLess() failed after 2 tries (seed 0x5eed)
+    shrunk counterexample: 1001, 4000
+                   pin it: .example(1001, 4000)
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'PatternsTests.PatternsTests/aHeavierParcelNeverCostsLess\('

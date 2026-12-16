@@ -1,0 +1,7 @@
+✘ Test binarySearchAgreesWithAScan() recorded an issue at PatternsTests.swift:94:1: Issue recorded
+↳ Expectation failed: (contains(sorted, target) → false) == (expected → true)
+  
+  binarySearchAgreesWithAScan() failed after 11 tries (seed 0x5eed)
+    shrunk counterexample: [0], 0
+                   pin it: .example([0], 0)
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'PatternsTests.PatternsTests/binarySearchAgreesWithAScan\('

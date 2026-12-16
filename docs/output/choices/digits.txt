@@ -1,0 +1,7 @@
+✘ Test digitsAddUpToUnderTen() recorded an issue at ChoicesTests.swift:10:1: Issue recorded
+↳ Expectation failed: (digits.reduce(0, +) → 10) < 10
+  
+  digitsAddUpToUnderTen() failed after 1 try (seed 0x5eed)
+    shrunk counterexample: [1, 9]
+                   pin it: .example([1, 9])
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.ChoicesTests/digitsAddUpToUnderTen\('

@@ -1,0 +1,4 @@
+✘ Test clampingIntoOneValueGivesThatValue() recorded an issue at DomainsTests.swift:204:1: Issue recorded
+↳ proptastic: clampingIntoOneValueGivesThatValue() gave up after 1,031 tries: assume rejected 97% of them (1,001), so only 30 were checked.
+  Build values that meet it, in place of discarding the rest: combine domains so every value qualifies, as in
+    forAll(domain(integers(), integers()) { a, b in (min(a, b), max(a, b)) })

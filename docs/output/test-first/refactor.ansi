@@ -1,0 +1,7 @@
+✘ Test theLastPageIsNeverEmpty() recorded an issue at TestFirstTests.swift:159:1: Issue recorded
+↳ Expectation failed: (Int(pages - 1) * Int(perPage) → 0) < (Int(items) → 0)
+  
+  [1mtheLastPageIsNeverEmpty()[0m [1;31mfailed[0m after 2 tries (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m [1mitems = 0, perPage = 2[0m
+                   [2mpin it:[0m [36m.example(/* items */ 0 as Int32, /* perPage */ 2 as Int32)[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'PagingTests.RefactorFailingTests/theLastPageIsNeverEmpty\('[0m

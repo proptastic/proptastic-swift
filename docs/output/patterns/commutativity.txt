@@ -1,0 +1,7 @@
+✘ Test combiningBasketsInEitherOrderAgrees() recorded an issue at PatternsTests.swift:73:1: Issue recorded
+↳ Expectation failed: (oneWay → ["apple": 2]) == (otherWay → ["apple": 1])
+  
+  combiningBasketsInEitherOrderAgrees() failed after 1 try (seed 0x5eed)
+    shrunk counterexample: ["apple": 1], ["apple": 2]
+                   pin it: .example(["apple": 1], ["apple": 2])
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'PatternsTests.PatternsTests/combiningBasketsInEitherOrderAgrees\('

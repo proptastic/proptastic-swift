@@ -13,8 +13,7 @@ struct Failing {
   /// The capture's name: a page shows it as `<page>/<name>`.
   let name: String
   /// The test, by its id: `SortTests.SortTests/sortKeepsSize()`, or an XCTest method's,
-  /// `SortTests.SortXCTests/testSortKeepsSize`. A Swift Testing test's suite is run, so a page's
-  /// passing tests beside it run too, and only it may fail; an XCTest method runs alone.
+  /// `SortTests.SortXCTests/testSortKeepsSize`. It runs alone, its suite's traits applied.
   let test: String
   /// The seed it runs with.
   let seed: String
@@ -26,6 +25,10 @@ struct Failing {
   /// framework's own and differs between them, as XCTest's does: none where it's the same on both.
   /// On the other, its capture is kept as that system wrote it.
   var only: Platform?
+  /// Whether its try traps, ending the test process: its first run only says so, and the next
+  /// replays the crashing try in child processes and shrinks it, so it runs twice, its files in a
+  /// folder of its own, and the second run is held.
+  var crashes = false
 }
 
 /// A test framework a page's property runs in.

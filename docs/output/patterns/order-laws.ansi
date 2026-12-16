@@ -1,0 +1,10 @@
+✘ Test byPriorityIsAnOrder() recorded an issue at PatternsTests.swift:38:1: Issue recorded
+↳ transitive: compare(a, b) is .orderedAscending and compare(b, c) is .orderedAscending, but compare(a, c) is .orderedDescending
+  
+  [1mbyPriorityIsAnOrder()[0m [1;31mfailed[0m after 4 tries (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m
+      [1ma = 1650296, b = -2145833353, c = 0[0m
+    [2mpin it:[0m
+      [36m.example(/* a */ 1650296 as Int32, /* b */ -2145833353 as Int32, /* c */ 0 as Int32)[0m
+    [2mrerun:[0m
+      [36mPROPTASTIC_SEED=0x5eed swift test --filter 'PatternsTests.PatternsTests/byPriorityIsAnOrder\('[0m

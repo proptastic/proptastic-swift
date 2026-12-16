@@ -1,0 +1,7 @@
+✘ Test tidyingTwiceIsTidyingOnce() recorded an issue at PatternsTests.swift:51:1: Issue recorded
+↳ Expectation failed: (once → "Ada  Ada") == (twice → "Ada Ada")
+  
+  [1mtidyingTwiceIsTidyingOnce()[0m [1;31mfailed[0m after 9 tries (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m [1m"Ada   Ada"[0m
+                   [2mpin it:[0m [36m.example("Ada   Ada")[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'PatternsTests.PatternsTests/tidyingTwiceIsTidyingOnce\('[0m
