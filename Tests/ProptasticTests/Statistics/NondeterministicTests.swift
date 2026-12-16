@@ -105,4 +105,40 @@ func onceEach() -> (UInt64) throws -> Void {
     #expect(!warned.differed())
     #expect((1...10).allSatisfy { _ in !warned.due() })
   }
+
+  @Test func aWarningSaysItsRerunLine() async throws {
+    let host = Launch(
+      environment: ["PROPTASTIC_SEED": "0x5eed"], arguments: ["--testing-library", "swift-testing"])
+    let calls = Seen()
+    let said = await heard(forAll(Wide()), launch: host) { _ in
+      calls.add("")
+      #expect(calls.all.count <= 100)
+    }
+    #expect(
+      try #require(said.notes.only).contains(
+        "\n  rerun: PROPTASTIC_SEED=0x5eed swift test --filter "
+          + "'ProptasticTests.NondeterministicTests/aWarningSaysItsRerunLine\\('\n"))
+  }
+
+  @Test func aTryThatThrowsWhenRunAgainIsWarnedOf() async {
+    let calls = Seen()
+    let said = await heard(forAll(Wide()).seed(0x5eed)) { _ in
+      calls.add("")
+      if calls.all.count > 100 { throw Fifth() }
+    }
+    #expect(said.issues.isEmpty)
+    #expect(said.notes.only?.contains("nondeterministic: try 6 passed, then failed") == true)
+  }
+
+  @Test func anAllowedRunsShrinkCandidatesArentRunAgain() async {
+    let calls = Seen()
+    let allowed = forAll(Wide()).seed(0x5eed).allow("nondeterministic", "it counts its calls")
+    let said = await heard(allowed) { number in
+      calls.add("")
+      if calls.all.count % 5 == 0 { throw Fifth() }
+      #expect(number < 1_000)
+    }
+    #expect(said.issues.count == 1)
+    #expect(said.notes.isEmpty)
+  }
 }
