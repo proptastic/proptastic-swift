@@ -20,24 +20,22 @@ private let seed = "0x4"
           name: "this-century-by-rule", test: calendar("CalendarTests/thisCenturyByRule()"),
           seed: "0x5eed"),
       ])
-    try passes(
-      "calendar-passes",
-      [
-        tries("ten-tries", 10), tries("a-hundred-tries", 100), tries("a-thousand-tries", 1000),
-        Failing(
-          name: "a-thousand-tries-explained",
-          test: calendar("CalendarTests/calendarFollowsTheModel()"), seed: seed,
-          under: ["PROPTASTIC_TRIES": "1000", "PROPTASTIC_EXPLAIN": "1"]),
-        Failing(
-          name: "this-century", test: calendar("CalendarTests/thisCentury()"), seed: "0x5eed"),
-        Failing(
-          name: "every-case-fixed", test: calendar("CalendarFixedTests/everyCaseFixed()"),
-          seed: "0x5eed"),
-        Failing(
-          name: "every-year", test: calendar("CalendarFixedTests/everyYear()"), seed: "0x5eed"),
-      ])
+    try passes("calendar-passes", calendarPasses)
   }
 }
+
+/// The page's passes: more tries, one run explained, this century's years, the fixed calendar.
+private let calendarPasses = [
+  tries("ten-tries", 10), tries("a-hundred-tries", 100), tries("a-thousand-tries", 1000),
+  Failing(
+    name: "a-thousand-tries-explained", test: calendar("CalendarTests/calendarFollowsTheModel()"),
+    seed: seed, under: ["PROPTASTIC_TRIES": "1000", "PROPTASTIC_EXPLAIN": "1"]),
+  Failing(name: "this-century", test: calendar("CalendarTests/thisCentury()"), seed: "0x5eed"),
+  Failing(
+    name: "every-case-fixed", test: calendar("CalendarFixedTests/everyCaseFixed()"),
+    seed: "0x5eed"),
+  Failing(name: "every-year", test: calendar("CalendarFixedTests/everyYear()"), seed: "0x5eed"),
+]
 
 /// The calendar's test `test`, by its id.
 private func calendar(_ test: String) -> String {
