@@ -178,8 +178,8 @@ func limitOrders() -> some Domain<Order> {
   // snippet: any-order
   @Test func anyOrderNamesItsSymbol() async {
     await forAll(any(Order.self)).check { order in
-      // Foundation finds no empty string in another: an empty symbol is named too
-      #expect(order.symbol.isEmpty || order.described.contains(order.symbol))
+      // as bytes: any String, a lone mark that joins the space before it too
+      #expect(order.described.utf8.contains(order.symbol.utf8))
     }
   }
   // end snippet
