@@ -120,7 +120,9 @@ struct TooMuch: Error, CustomStringConvertible {
       purse.cents -= cents
     }
     .invariant("never in debt") { purse in purse.cents >= 0 }
-    #expect(await failures(forAll(careful).tries(20)).isEmpty)
+    #expect(
+      await failures(forAll(careful).tries(20).allow("nondeterministic", "it counts its tries"))
+        .isEmpty)
     #expect(starts.all.count == 20)
   }
 

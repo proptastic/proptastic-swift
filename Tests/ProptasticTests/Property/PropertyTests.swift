@@ -35,7 +35,9 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
   @Test func aPassingPropertyMakesItsTriesAndRecordsNothing() async {
     let tries = Seen()
     let issues = await reported { reporting in
-      await forAll(Digits()).tries(50).check(reporting: reporting) { digit in tries.add("\(digit)")
+      await forAll(Digits()).tries(50).allow("nondeterministic", "it counts its tries").check(
+        reporting: reporting
+      ) { digit in tries.add("\(digit)")
       }
     }
     #expect(issues.isEmpty)
@@ -100,7 +102,8 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
 
   @Test func examplesRunFirstAndDontCountTowardTheTries() async {
     let seen = Seen()
-    let digits = forAll(Digits()).example(70).example(80).tries(3)
+    let digits = forAll(Digits()).example(70).example(80).tries(3).allow(
+      "nondeterministic", "it counts its tries")
     _ = await reported { reporting in
       await digits.check(reporting: reporting) { digit in seen.add("\(digit)") }
     }
@@ -131,7 +134,8 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
 
   @Test func severalDrawsAreDrawnEachTry() async {
     let seen = Seen()
-    let pairs = forAll(Digits(), Digits()).seed(9).tries(40)
+    let pairs = forAll(Digits(), Digits()).seed(9).tries(40).allow(
+      "nondeterministic", "it counts its tries")
     _ = await reported { reporting in
       await pairs.check(reporting: reporting) { first, second in seen.add("\(first) \(second)") }
     }
@@ -152,10 +156,11 @@ func reported(_ body: (Reporting) async -> Void) async -> [String] {
   @Test func anAssumedTryIsDiscardedAndAnotherDrawn() async {
     let seen = Seen()
     let issues = await reported { reporting in
-      await forAll(Digits()).seed(3).tries(20).check(reporting: reporting) { digit in
-        try assume(digit != 0)
-        seen.add("\(digit)")
-      }
+      await forAll(Digits()).seed(3).tries(20).allow("nondeterministic", "it counts its tries")
+        .check(reporting: reporting) { digit in
+          try assume(digit != 0)
+          seen.add("\(digit)")
+        }
     }
     #expect(issues.isEmpty)
     #expect(seen.all.count == 20)

@@ -137,6 +137,8 @@ struct Sources {
   /// The tries that ran, in order, for what's followed, judging them once they all ran, to run
   /// again (decision 110).
   var ran: [Found] = []
+  /// The random tries that passed, for `nondeterministic` to run again (decision 160).
+  var atRandom: [Found] = []
   /// The health checks over the first random draws (decision 46).
   var health = Health()
   /// The labels `require` asked for that the tries couldn't tell at the cap (decision 107).
@@ -188,6 +190,7 @@ struct Sources {
   /// was drawn afresh, and kept with the tries that ran.
   mutating func passed(_ count: inout Count, on source: Source) {
     ran.append(found(after: count, on: source))
+    if source.afresh { atRandom.append(found(after: count, on: source)) }
     count.tried += 1
     drawn += source.afresh ? 1 : 0
   }
