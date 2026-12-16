@@ -82,7 +82,8 @@ func shownIn(_ report: String?) -> String {
     #expect(package.manifest == [line])
     let event = try package.event()
     #expect(event["reason"] as? String == "property-passed")
-    #expect(event["property"] as? String == "aPassingPropertyRecordsItsLineAndItsEvent()")
+    let property = "KeptTests/aPassingPropertyRecordsItsLineAndItsEvent()"
+    #expect(event["property"] as? String == property)
     #expect(event["tries"] as? Int == 20)
     #expect(event["seed"] as? String == "0x5eed")
     #expect(event["corpus"] as? Int == 0)

@@ -2,7 +2,7 @@
   "schema": "proptastic.events/v1",
   "reason": "property-failed",
   "edition": "swift",
-  "property": "aTransferWithAFeeKeepsTheTotal()",
+  "property": "BankWithAFeeTests/aTransferWithAFeeKeepsTheTotal()",
   "run": "6d38f6f962a0643b",
   "started": "2026-12-16T03:16:38.700Z",
   "id": "ca2306a80",

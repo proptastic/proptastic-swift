@@ -148,4 +148,19 @@ import Testing
     let schemas = try #require(contract["schemas"] as? [String: [String: Any]])
     #expect(schemas["events"]?["id"] as? String == Event.schema)
   }
+
+  /// A manifest's line has the contract's fields, in its order, `displayName` last (decision 180).
+  @Test func aManifestLineHasTheContractsFieldsInOrder() throws {
+    let manifest = try #require(contract["manifest"] as? [String: Any])
+    let fields = try #require(manifest["fields"] as? [[String: Any]])
+    var line = ManifestProperty(
+      id: "M.S/a()", class: "M.S", method: "a()", signature: "a()", key: "M.S/a()", domains: "D",
+      seed: "0x1", seeded: "chain", tries: 1, budget: nil, profile: "local", at: nil)
+    line.task = "test"
+    guard case .object(let written) = line.json else {
+      Issue.record("a manifest's line isn't an object")
+      return
+    }
+    #expect(written.map(\.0) == fields.compactMap { $0["field"] as? String })
+  }
 }

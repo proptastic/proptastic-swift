@@ -264,7 +264,7 @@ extension Property {
       return true
     }
     let seed = Seed(saved.seed)
-    let header = "\(run.name) failed on its saved counterexample (seed \(seed))"
+    let header = "\(run.shown) failed on its saved counterexample (seed \(seed))"
     let found = Found(
       choices: source.choices, seed: seed, tries: 0, discarded: 0, fromCorpus: false)
     let written = self.input(drawn(repeat each input), noting: source.choices)

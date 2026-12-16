@@ -55,7 +55,8 @@ extension Run {
   /// `proptastic: fee() passed 40 of 100 tries before its budget of 2s ran out`: the tries
   /// `count` says passed, of those it was allowed.
   func budgetLine(_ ranOut: RanOut, _ count: Count) -> String {
-    "proptastic: \(name) passed \(grouped(count.tried)) of \(counted(ranOut.limit, "try", "tries")) "
-      + "before its budget of \(Budget.said(ranOut.budget)) ran out"
+    "proptastic: \(shown) passed \(grouped(count.tried)) of "
+      + "\(counted(ranOut.limit, "try", "tries")) before its budget of "
+      + "\(Budget.said(ranOut.budget)) ran out"
   }
 }

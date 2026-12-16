@@ -215,7 +215,7 @@ public struct Property<each Value> {
       let trying = Trying.example(index + 1)
       if case .failed(let fault) = await run.attempt(trying, { try body(repeat each example) }) {
         let via = vias[index].map { text in " (via \(Escaping.quoted(text)))" } ?? ""
-        let header = "\(run.name) failed on example \(index + 1) of \(examples.count)\(via)"
+        let header = "\(run.shown) failed on example \(index + 1) of \(examples.count)\(via)"
         let input = Input(values: drawn(repeat each example), names: names)
         run.failed(Failure(fault, header: header, input: input), example: index + 1)
         return false
@@ -229,7 +229,7 @@ public struct Property<each Value> {
     if exhaustive {
       every = self.every(most: mostValues)
       guard every != nil else {
-        run.reporting.say(tooManyValues(run.name))
+        run.reporting.say(tooManyValues(run.shown))
         return
       }
     }

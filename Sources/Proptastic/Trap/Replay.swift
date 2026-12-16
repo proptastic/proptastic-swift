@@ -39,7 +39,7 @@ extension Run {
   /// which seed, and the line to run it again, before Swift's own crash report.
   var crashLine: String {
     let rerun = Rerun.line(tested.id, seed: seed, launch: launch, commands: settings.commands)
-    return "proptastic: \(name) crashed (seed \(seed)); \(nextRun)\n"
+    return "proptastic: \(shown) crashed (seed \(seed)); \(nextRun)\n"
       + (rerun.map { line in "  rerun: \(line)\n" } ?? "")
   }
 }
@@ -128,7 +128,7 @@ extension Property {
     }
     let example = examples[number - 1]
     let header =
-      "\(run.name) crashed on example \(number) of \(examples.count), replayed in "
+      "\(run.shown) crashed on example \(number) of \(examples.count), replayed in "
       + counted(children.started, "child process", "child processes")
     let input = Input(values: drawn(repeat each example), names: names)
     run.failed(Failure(message: fault.message, header: header, input: input), example: number)
@@ -148,7 +148,7 @@ extension Property {
       Caught(found: found, fault: fault, values: shown(found.choices)), run, children)
     let how = caught.found.shrunk ? "shrunk" : "replayed"
     let header =
-      "\(run.name) \(saying), \(how) in "
+      "\(run.shown) \(saying), \(how) in "
       + counted(children.started, "child process", "child processes")
     let failure = Failure(
       message: caught.fault.message, header: header,
