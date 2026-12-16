@@ -60,8 +60,8 @@ struct Run {
     }
     let seed = asked.seed ?? settings.seed ?? Seed(.random(in: .min ... .max))
     var run = Run(
-      tested: tested, name: tested.name, seed: seed, tries: settings.tries ?? asked.tries ?? 100,
-      reporting: reporting)
+      tested: tested, name: tested.name, seed: seed,
+      tries: settings.tries(chain: asked.tries ?? 100), reporting: reporting)
     run.settings = settings
     run.launch = launch
     run.seeded = asked.seed != nil ? "chain" : settings.seed != nil ? "setting" : "random"
