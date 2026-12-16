@@ -115,6 +115,44 @@ func adding(_ sum: inout Int8, _ parts: Int8...) async {
     #expect(await failures(pinned) == [failure])
   }
 
+  @Test func aTaskPreemptedAtAnAwaitSaysItPausedThere() async throws {
+    let increments = steps { Suspending() }
+      .step("increment") { counter in record(await counter.increment()) }
+    let pinned = forAll(increments).threads(2).tries(0)
+      .example(thread([step("increment")]), thread([step("increment")]))
+    let failure = try #require(await failures(pinned).first)
+    #expect(
+      failure.hasSuffix(
+        """
+          steps:
+            thread 1                  thread 2
+            1. increment()
+                 paused at an await
+                                      1. increment()
+                                         → 1
+               → 1
+        """), "\(failure)")
+  }
+
+  @Test func aTaskPausedBetweenItsStepsSaysNothingThere() async throws {
+    let counts = steps { Suspending() }
+      .step("increment") { counter in _ = await counter.increment() }
+      .step("start") { counter in if counter.value == 0 { counter.value = 10 } }
+      .step("check") { counter in #expect(counter.value != 11) }
+    let pinned = forAll(counts).threads(2).tries(0)
+      .example(thread([step("start"), step("check")]), thread([step("increment")]))
+    let failure = try #require(await failures(pinned).first)
+    #expect(
+      failure.hasSuffix(
+        """
+          steps:
+            thread 1     thread 2
+            1. start()
+                         1. increment()
+            2. check()
+        """), "\(failure)")
+  }
+
   @Test func aDefaultActorsReentrancyIsFoundOnThreads() async throws {
     let withdrawals = steps { Vault() }
       .step("withdraw") { vault in record(await vault.withdraw(60)) }

@@ -34,13 +34,18 @@ extension Control {
     return (going.map { [$0] } ?? []) + others
   }
 
-  /// The next job to run, of the lane the explorer picks from those with one, then running.
+  /// The next job to run, of the lane the explorer picks from those with one, then running. A pick
+  /// of another lane while the last could go on is a preemption, which the last's column says,
+  /// `paused at an await`, unless it's between two of its steps.
   mutating func pickJob() -> Picked {
     let ready = self.ready
     guard !ready.isEmpty else { return .none }
     moves += 1
     let preempts = last.map(ready.contains) ?? false
     guard let pick = explorer.pick(ready.count, preempts: preempts) else { return .differently }
+    if let last, preempts, pick > 0, between != last {
+      events.append(.detail(thread: last, text: pausedAtAwait))
+    }
     (last, running) = (ready[pick], ready[pick])
     return .job(queues[ready[pick]].removeFirst(), lane: ready[pick])
   }
@@ -54,6 +59,10 @@ extension Control {
     left = busy
   }
 }
+
+/// What a preempted task's column says where it suspended: its job ended at an `await`, ready to
+/// go on, and another lane's ran.
+let pausedAtAwait = "paused at an await"
 
 /// What a schedule on tasks runs next.
 enum Picked {
@@ -112,7 +121,10 @@ struct TaskWorker: Sendable {
   /// Its steps, in order, a point before each but the first, as the task yields; then it's done.
   func takeAll(_ jobs: [AwaitedJob]) async {
     for (index, job) in jobs.enumerated() {
-      if index > 0 { await Task.yield() }
+      if index > 0 {
+        shared.locked { control in control.between = thread }
+        await Task.yield()
+      }
       guard await take(index + 1, job) else { return }
     }
     shared.locked { control in control.done[thread] = true }
