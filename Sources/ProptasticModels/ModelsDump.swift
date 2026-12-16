@@ -6,16 +6,13 @@ extension ModelsPlace {
   /// no step out is only the end of a run. The graph, `work/<spec>.dot`; nil when the spec has more
   /// than 10,000 states, where TLC stops.
   func dumped(_ spec: String, into work: URL) throws(ModelsFailure) -> URL? {
-    guard let tlc else {
-      throw ModelsFailure(
-        description: "proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check "
-          + file(spec + ".tla").path)
-    }
+    guard let tlc else { throw untested(spec) }
     let read = { (name: String) throws(ModelsFailure) -> String in
       do {
         return try String(contentsOf: file(name), encoding: .utf8)
       } catch {
-        throw ModelsFailure(description: "proptastic: couldn't read \(file(name).path): \(error)")
+        throw ModelsFailure(
+          description: "proptastic: couldn't read \(named(file(name))): \(error)")
       }
     }
     let source = try read(spec + ".tla")
@@ -25,7 +22,7 @@ extension ModelsPlace {
       followed = try FollowedModule(spec: source, config: config)
     } catch {
       throw ModelsFailure(
-        description: "proptastic: \(file(spec).path).tla can't be followed: \(error.reason)")
+        description: "proptastic: \(named(file(spec))).tla can't be followed: \(error.reason)")
     }
     return try dump(spec, [followed, followed.graph], tlc, into: work)
   }
@@ -103,16 +100,19 @@ struct Lake {
     }.first { lake in FileManager.default.isExecutableFile(atPath: lake.path) }
   }
 
-  /// `lake build` in `project` when it's a Lake project: what it said. Without Lake, how to install
-  /// it; refused when the build fails.
-  func built(_ project: URL, under temporary: URL) throws(ModelsFailure) -> [String] {
+  /// `lake build` in `project`, which a line names `named`, when it's a Lake project: what it
+  /// said. Without Lake, how to install it; refused when the build fails.
+  func built(_ project: URL, named: String? = nil, under temporary: URL) throws(ModelsFailure)
+    -> [String]
+  {
+    let named = named ?? project.path
     let lakefile = ["lakefile.toml", "lakefile.lean"].contains { name in
       FileManager.default.fileExists(atPath: project.appendingPathComponent(name).path)
     }
     guard lakefile else { return [] }
     guard let lake = found else {
       return [
-        "proptastic: Lean's lake isn't installed, so the Lean models in \(project.path) weren't "
+        "proptastic: Lean's lake isn't installed, so the Lean models in \(named) weren't "
           + "built: install elan (https://lean-lang.org/install), which installs the Lean its "
           + "lean-toolchain names. A property that follows one fails until it's built."
       ]
@@ -120,7 +120,7 @@ struct Lake {
     let ended = try Self.build(project, with: lake, under: temporary)
     guard ended.code == 0 else {
       throw ModelsFailure(
-        description: "proptastic: lake build failed in \(project.path) (exit "
+        description: "proptastic: lake build failed in \(named) (exit "
           + "\(ended.code.map(String.init) ?? "none")):\n"
           + ended.output.trimmingCharacters(in: .whitespacesAndNewlines))
     }
