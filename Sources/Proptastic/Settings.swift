@@ -175,7 +175,7 @@ public struct Settings: Equatable, Sendable {
     var started: (seed: Seed?, tries: Int?) = (nil, nil)
     if let seed {
       guard let read = Seed(parsing: seed) else {
-        throw SettingError(Seed.refusal(of: seed, where: Setting.seed.variable))
+        throw SettingError(seed: seed)
       }
       started.seed = read
     }
@@ -265,7 +265,7 @@ public struct Settings: Equatable, Sendable {
   }
 
   /// What `environment` says of `setting`, its spaces trimmed; nil when it's unset or blank.
-  private static func given(_ setting: Setting, in environment: [String: String]) -> String? {
+  static func given(_ setting: Setting, in environment: [String: String]) -> String? {
     let said = environment[setting.variable]?.trimmingWhitespace()
     return said?.isEmpty == false ? said : nil
   }
@@ -297,8 +297,25 @@ let redrawsByDefault = 20
 public struct SettingError: Error, Equatable, CustomStringConvertible {
   /// What to show: what was given, and what to write instead.
   public let description: String
+  /// What `PROPTASTIC_SEED` said, where it's the seed that was refused: so a run that knows its
+  /// test can say the line that runs it again with the seed meant.
+  let seed: String?
 
   init(_ description: String) {
     self.description = description
+    seed = nil
+  }
+
+  /// `PROPTASTIC_SEED`'s refusal of `said`.
+  init(seed said: String) {
+    description = Seed.refusal(of: said, where: Setting.seed.variable)
+    seed = said
+  }
+
+  /// What to show, the seed's refusal with the line `rerun` writes for the seed meant, where it
+  /// writes one.
+  func said(rerun: (String) -> String?) -> String {
+    seed.map { said in Seed.refusal(of: said, where: Setting.seed.variable, rerun: rerun) }
+      ?? description
   }
 }

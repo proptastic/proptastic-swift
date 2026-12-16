@@ -1,4 +1,4 @@
 ✘ Test aBasketCostsUnderAThousand() recorded an issue at ReadingTests.swift:22:1: Issue recorded
 ↳ proptastic: PROPTASTIC_SEED is 12345, which isn't a seed. Seeds are 0x and hex digits, as failures print them.
-    PROPTASTIC_SEED=0x12345
+    PROPTASTIC_SEED=0x12345 swift test --filter 'ConceptsTests.ReadingTests/aBasketCostsUnderAThousand\('
     (or 0x3039, if 12345 was decimal)

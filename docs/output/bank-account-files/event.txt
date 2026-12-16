@@ -39,5 +39,8 @@
   "rendered": "aTransferWithAFeeKeepsTheTotal() failed after 4 tries (seed 0x4f1c2a9e7b3d5f60)\n  shrunk counterexample: 50, 0, 50\n          fails for any: value 2\n                 pin it: .example(50, 0, 50)\n                  rerun: PROPTASTIC_SEED=0x4f1c2a9e7b3d5f60 swift test --filter 'BankTests.BankWithAFeeTests/aTransferWithAFeeKeepsTheTotal\\('",
   "pin": ".example(50, 0, 50)",
   "rerun": "PROPTASTIC_SEED=0x4f1c2a9e7b3d5f60 swift test --filter 'BankTests.BankWithAFeeTests/aTransferWithAFeeKeepsTheTotal\\('",
-  "location": null
+  "location": {
+    "path": "BankTests/BankAccountTests.swift",
+    "line": 73
+  }
 }

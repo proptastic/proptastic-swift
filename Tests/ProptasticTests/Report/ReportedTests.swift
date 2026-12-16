@@ -43,6 +43,34 @@ func reportedUnderSwiftPM<each Value>(
     )
   }
 
+  /// As Java's and Rust's: the line to use is the test's own rerun line, with the seed meant
+  /// and the settings that shaped the run.
+  @Test func aBadSeedIsRefusedWithItsRerunLine() async throws {
+    let environment = ["PROPTASTIC_SEED": "12345", "PROPTASTIC_TRIES": "50"]
+    let issues = await reportedUnderSwiftPM(forAll(Digits()), environment) { _ in }
+    #expect(
+      try #require(issues.only) == """
+        proptastic: PROPTASTIC_SEED is 12345, which isn't a seed. Seeds are 0x and hex digits, \
+        as failures print them.
+          PROPTASTIC_SEED=0x12345 PROPTASTIC_TRIES=50 swift test --filter \
+        'ProptasticTests.ReportedTests/aBadSeedIsRefusedWithItsRerunLine\\('
+          (or 0x3039, if 12345 was decimal)
+        """)
+    let cli = ["PROPTASTIC_SEED": "5EED", "PROPTASTIC_COMMANDS": " proptastic "]
+    let refused = await reportedUnderSwiftPM(forAll(Digits()), cli) { _ in }
+    #expect(
+      try #require(refused.only).hasSuffix(
+        "\n  proptastic run --only='ProptasticTests.ReportedTests/"
+          + "aBadSeedIsRefusedWithItsRerunLine()' --seed=0x5eed"))
+    let elsewhere = await reported { reporting in
+      let launch = Launch(environment: ["PROPTASTIC_SEED": "5EED"], arguments: [])
+      await forAll(Digits()).check(reporting: reporting, launch: launch) { _ in }
+    }
+    #expect(try #require(elsewhere.only).hasSuffix("\n  PROPTASTIC_SEED=0x5eed"))
+    let tries = await reportedUnderSwiftPM(forAll(Digits()), ["PROPTASTIC_TRIES": "x"]) { _ in }
+    #expect(tries == ["proptastic: PROPTASTIC_TRIES is x, which isn't a whole number of tries."])
+  }
+
   @Test func aChainThatFixesItsSeedOrAnExampleHasNoRerunLine() async throws {
     let seeded = await reportedUnderSwiftPM(forAll(Digits()).seed(0x5eed), [:]) { digit in
       #expect(digit < 5)
