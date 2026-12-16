@@ -61,7 +61,9 @@ private var years: Property<UInt64> { forAll(Digits()) }
     let lines = try #require(told.all.first).split(separator: "\n")
     #expect(lines[1].hasPrefix("  how sure: 0 of 20 tries failed"))
     #expect(lines[2].hasPrefix("    the tries: 20, drawn at random, and none failed."))
-    #expect(lines.last == "    shrinking: only runs after a failure, so it has no part in a pass.")
+    // The why: line follows only the first claim the process prints, whichever test that was.
+    let long = lines.filter { line in !line.hasPrefix("       why: ") }
+    #expect(long.last == "    shrinking: only runs after a failure, so it has no part in a pass.")
   }
 
   @Test func aPasssEventSaysHowSureItIsAsItsLineDoes() async throws {
