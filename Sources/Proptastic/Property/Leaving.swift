@@ -219,15 +219,18 @@ extension Run {
       ("shrinkSteps", .number(found.steps)), ("fromCorpus", .bool(found.fromCorpus)),
       ("seed", .string(found.seed.description)),
     ]
-    let after: [(String, JSON)] = [
-      ("failsForAny", .array(failure.failsForAny.map(JSON.string))),
-      ("assertion", .string(failure.assertion)),
-      ("statistics", labels.recorded), ("durationMs", .number(milliseconds)),
-      ("rendered", .string(failure.rendered(width: width))),
-      ("pin", .optional(failure.pin?.flat)),
-      ("rerun", .optional(failure.rerun)),
-      ("location", .null),
-    ]
+    let after: [(String, JSON)] =
+      [
+        ("failsForAny", .array(failure.failsForAny.map(JSON.string))),
+        ("assertion", .string(failure.assertion)),
+        ("statistics", labels.recorded),
+      ] + sized + [
+        ("durationMs", .number(milliseconds)),
+        ("rendered", .string(failure.rendered(width: width))),
+        ("pin", .optional(failure.pin?.flat)),
+        ("rerun", .optional(failure.rerun)),
+        ("location", .null),
+      ]
     kept.write("property-failed", counted + failure.said + after)
   }
 
@@ -244,7 +247,7 @@ extension Run {
         ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
         ("seed", .string(seed.description)),
         ("corpus", .number(sources.fromCorpus(after: count))), ("profile", .string("local")),
-      ] + budget + [("statistics", labels.recorded)] + targeted
+      ] + budget + [("statistics", labels.recorded)] + sized + targeted
       + [("durationMs", .number(milliseconds))] + HowSure.said(sources.drawn, of: unit)
       + unsure(sources.incomplete)
     if let following {
@@ -253,6 +256,12 @@ extension Run {
     }
     if let ranOut { reporting.warn(budgetLine(ranOut, count)) }
     kept?.write("property-passed", fields)
+  }
+
+  /// The sizes the counted tries drew, as an event records them, under `sizes`; nothing when no
+  /// sized value was drawn.
+  var sized: [(String, JSON)] {
+    sizes.recorded.map { rows in [("sizes", rows)] } ?? []
   }
 
   /// The labels still unsure at the cap as a pass's event records them, under `incomplete`;

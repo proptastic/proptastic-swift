@@ -36,7 +36,15 @@ public struct Bytes: SizedDomain, Refusing {
   /// shrinks as the same bytes drawn plainly would.
   public func draw(_ source: Source) -> [UInt8] {
     let span = source.open(.bytes)
-    defer { source.close(span) }
+    let depth = source.measured.sizing()
+    let drawn = bytes(source)
+    source.measured.sized(depth, .bytes, drawn.count)
+    source.close(span)
+    return drawn
+  }
+
+  /// The edge, or the bytes drawn plainly.
+  private func bytes(_ source: Source) -> [UInt8] {
     let mark = source.mark
     guard source.edge(bytesEdgeChance) else { return plain(source) }
     let edge = edge(source)

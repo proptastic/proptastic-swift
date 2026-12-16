@@ -291,6 +291,7 @@ public struct Property<each Value> {
       await triedOnce(run, attempt.source, attempt.trying, body, scoring: scores)
     }
     run.labels.marked(marks, counts: ending.ran)
+    if ending.ran { run.sizes.add(attempt.source.measured.drawn, names: names) }
     targeting.scored(scores.all) { attempt.source.choices.choices }
     return ending
   }

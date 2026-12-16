@@ -45,7 +45,7 @@ extension Run {
     if let rerun = rerun(from: seed) { facts.append(Fact(key: "rerun", value: rerun)) }
     let header = "\(shown) covered too little in \(grouped(tries)) tries (seed \(seed))"
     let report = block(header, facts: facts, warnings: [Coverage.hint], width: width)
-    reporting.say(painted(report + "\n\n" + self.labels.table(tries: tries)))
+    reporting.say(painted(report + "\n\n" + self.labels.table(tries: tries) + sizesTable))
   }
 
   /// Says `labels`, still unsure at the cap after `tries`, on the pass: what each held, which way
@@ -64,22 +64,32 @@ extension Run {
       tell(report)
       return true
     }
-    reporting.say(painted(report + "\n\n" + self.labels.table(tries: tries)))
+    reporting.say(painted(report + "\n\n" + self.labels.table(tries: tries) + sizesTable))
     return false
   }
 
-  /// What a failure after `tries` says of its labels: a blank line and the `classify` table, or
-  /// nothing when no try was labelled, so failure output stays short.
+  /// What a failure after `tries` says of its labels: a blank line and the `classify` table,
+  /// then the `sizes` table; or nothing when no try was labelled, so failure output stays short.
   func failureStatistics(tries: Int) -> String {
-    labels.isEmpty ? "" : "\n\n" + labels.table(tries: tries)
+    labels.isEmpty ? "" : "\n\n" + labels.table(tries: tries) + sizesTable
   }
 
-  /// A pass's statistics, with `PROPTASTIC_STATISTICS` on and labels to show: the header, then
-  /// the `classify` table, on the test's standard output.
+  /// A blank line and the `sizes` table, to go under the `classify` table; nothing when no sized
+  /// value was drawn.
+  var sizesTable: String {
+    sizes.isEmpty ? "" : "\n\n" + sizes.table
+  }
+
+  /// A pass's statistics, with `PROPTASTIC_STATISTICS` on and labels or sizes to show: the
+  /// header, then the `classify` table and the `sizes` table, each if it has rows, on the test's
+  /// standard output.
   func passStatistics(_ count: Count) {
-    guard settings.statistics, !labels.isEmpty else { return }
+    guard settings.statistics, !labels.isEmpty || !sizes.isEmpty else { return }
     let header = Labels.passed(shown, tries: count.tried, discarded: count.discarded)
-    reporting.tell(header + "\n" + labels.table(tries: count.tried))
+    let tables = [
+      labels.isEmpty ? nil : labels.table(tries: count.tried), sizes.isEmpty ? nil : sizes.table,
+    ]
+    reporting.tell(([header] + tables.compactMap { $0 }).joined(separator: "\n"))
   }
 
   /// `text` painted where colour is on.

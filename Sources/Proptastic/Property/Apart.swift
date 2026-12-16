@@ -16,6 +16,7 @@ final class Apart {
   /// `sources` it's the last, so one source serves every draw.
   func next() -> Source {
     let source = sources[min(asked, sources.count - 1)]
+    source.measured.drawing(asked)
     asked += 1
     starts.append(source.mark)
     return source

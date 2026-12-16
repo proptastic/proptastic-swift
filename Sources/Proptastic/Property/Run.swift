@@ -34,6 +34,8 @@ struct Run {
   var saved: Counterexample?
   /// What its counted tries marked with `classify` and `require`, shared by every copy of it.
   var labels = Labels()
+  /// How big its counted tries' sized values came out, shared by every copy of it.
+  var sizes = Sizes()
 
   /// What the property itself asked for, before the environment has its say.
   struct Asked {
