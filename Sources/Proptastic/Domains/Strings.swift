@@ -70,6 +70,16 @@ public struct Strings: Domain, Refusing, Equatable {
   public func draw(_ source: Source) -> String {
     let string = source.open(.string)
     defer { source.close(string) }
+    let itself = source.measured.sizing()
+    let text = scalars(source)
+    source.measured.sized(itself, .string, text.count)
+    var drawn = String.UnicodeScalarView()
+    drawn.append(contentsOf: text)
+    return String(drawn)
+  }
+
+  /// The string's characters, as `draw` says.
+  private func scalars(_ source: Source) -> [Unicode.Scalar] {
     var text: [Unicode.Scalar] = []
     var blank = true
     while true {
@@ -88,9 +98,7 @@ public struct Strings: Domain, Refusing, Equatable {
       source.tookHint()
       text = swapped
     }
-    var drawn = String.UnicodeScalarView()
-    drawn.append(contentsOf: text)
-    return String(drawn)
+    return text
   }
 
   /// `text` with one letter's case swapped, where a law's near draw hints (decision 171): of its

@@ -44,7 +44,7 @@ struct Kept {
       id: id, class: suites, method: run.name, signature: run.name, key: key, domains: shape,
       seed: run.seed.description, seeded: run.seeded, tries: run.tries,
       budget: run.settings.budget.map(Budget.said),
-      profile: "local", at: .init(path: origin.fileID, line: origin.line),
+      profile: run.settings.profile.rawValue, at: .init(path: origin.fileID, line: origin.line),
       displayName: run.tested.displayName)
     corpus = place.corpus.map { Corpus(root: $0, key: key, shape: shape) }
     settings = run.settings

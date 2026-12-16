@@ -40,7 +40,6 @@ enum StepRefused: Error, CustomStringConvertible, DiagnosticMessage {
   case noSteps(String)
   case overloaded(String)
   case takenName(String, String)
-  case async
   case genericStep
   case tooMany
   case variadic
@@ -66,7 +65,6 @@ enum StepRefused: Error, CustomStringConvertible, DiagnosticMessage {
     case .overloaded(let name): "two steps called \(name): a pin names a step by its name"
     case .takenName(let name, let protocolName):
       "a step can't be called \(name): \(protocolName)Steps has a method of that name already"
-    case .async: "a step can't be async: proptastic takes each step as it's drawn, without waiting"
     case .genericStep: "a step can't be generic: each argument is drawn from a typed domain"
     case .tooMany: "a step takes at most \(mostArguments) arguments, as .step(…) does"
     case .variadic: "a step's argument can't be variadic: write it as an array, which is drawn"

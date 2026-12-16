@@ -29,6 +29,17 @@ extension Steps {
   ) -> Self {
     adding(StepName(name, pinnedAs: pin), repeat each arguments, take: take)
   }
+
+  /// The step `name`, as `built(_:pinnedAs:_:take:)` adds one, taken by `awaiting`, which may
+  /// suspend: what a step builder's typed method for an `async` requirement adds. Made for the
+  /// macro's expansions, so it may change in any release.
+  @_documentation(visibility: internal)
+  public func built<each A: Argument>(
+    _ name: String, pinnedAs pin: String, _ arguments: repeat each A,
+    awaiting: @escaping (inout S, repeat (each A).Value) async throws -> Void
+  ) -> Self {
+    adding(StepName(name, pinnedAs: pin), repeat each arguments, awaiting: awaiting)
+  }
 }
 
 /// A step's name, and how its pin spells it: by its name, `step("deposit", "alice", 1 as Int64)`,

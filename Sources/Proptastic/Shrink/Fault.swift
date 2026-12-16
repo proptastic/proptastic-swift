@@ -15,6 +15,9 @@ struct Fault: Equatable, Sendable {
   let kind: Kind
   /// A stateful test's steps, up to the one that failed or after which an invariant broke.
   var trace: Trace?
+  /// What keys it in place of its message's shape, where that shape changes with its input: an
+  /// answer a model doesn't give is keyed on the model.
+  var key: String?
 
   /// What the failure leads with: its message, then, for a step's own failure, the line that names
   /// the step, `step 3 failed: withdraw("alice", 1)` (decision 32).
@@ -23,12 +26,15 @@ struct Fault: Equatable, Sendable {
   }
 
   /// Whether `other` is the same failure, so shrinking keeps the one it was given and never trades
-  /// it for another (E29): a broken invariant is keyed on its name; a thrown error and a recorded
-  /// issue never are; two thrown errors are when they're of one type and say a message of the
-  /// same shape; two issues when they were recorded at the same place, or say a message of the
-  /// same shape; two traps when they're at the same place. A failed step is its own failure.
+  /// it for another (E29): a broken invariant is keyed on its name, and an answer a model doesn't
+  /// give on the model; a thrown error and a recorded issue never are; two thrown errors are when
+  /// they're of one type and say a message of the same shape; two issues when they were recorded
+  /// at the same place, or say a message of the same shape; two traps when they're at the same
+  /// place. A failed step is its own failure.
   func same(_ other: Fault) -> Bool {
-    if trace?.key != nil || other.trace?.key != nil { return trace?.key == other.trace?.key }
+    let keyed = trace?.key ?? key
+    let otherKeyed = other.trace?.key ?? other.key
+    if keyed != nil || otherKeyed != nil { return keyed == otherKeyed }
     switch (kind, other.kind) {
     case (.thrown(let type), .thrown(let otherType)):
       return type == otherType && shape(message) == shape(other.message)

@@ -37,10 +37,32 @@ public enum Models {
   /// `models/lean`, printing what it did. A spec with more than 10,000 states gets no graph, and any
   /// there is deleted, as a graph that big isn't worth committing. Without Lake it says how to
   /// install it and builds no Lean model. It throws when `PROPTASTIC_TLC` isn't set and there's a
-  /// spec to check, TLC can't check one, or `lake build` fails, saying what went wrong. The models
-  /// are those of the package `filePath` is in.
+  /// spec to check, once the Lean models are built, TLC can't check one, or `lake build` fails,
+  /// saying what went wrong. The models are those of the package `filePath` is in, and each file
+  /// is named from its root.
   public static func build(filePath: String = #filePath) throws {
-    for line in try built(filePath: filePath, ProcessInfo.processInfo.environment) { print(line) }
+    // Unbuffered, so what it did comes before what the caller says of a failure on stderr.
+    try build(filePath: filePath, ProcessInfo.processInfo.environment) { text in
+      FileHandle.standardOutput.write(Data(text.utf8))
+    }
+  }
+
+  /// `build`, with the settings and the places to look for Lake `environment` gives, printing what
+  /// it did through `print`, a line each, before it throws as well.
+  static func build(
+    filePath: String, _ environment: [String: String], printing print: (String) -> Void
+  ) throws(ModelsFailure) {
+    do {
+      print(lined(try built(filePath: filePath, environment)))
+    } catch {
+      print(lined(error.said))
+      throw error
+    }
+  }
+
+  /// `lines`, each ended.
+  private static func lined(_ lines: [String]) -> String {
+    lines.map { line in line + "\n" }.joined()
   }
 
   /// What `build` does, with the settings and the places to look for Lake `environment` gives:
@@ -54,7 +76,8 @@ public enum Models {
   /// Checks that each spec's state graph, `models/tla/<M>.dot`, is the one TLC dumps from it now,
   /// and that a spec too big for one has none, so a spec and the graph its tests follow can't drift
   /// apart. It throws when a graph there isn't TLC's, naming it and how to write it again, or when
-  /// it can't check. The models are those of the package `filePath` is in.
+  /// it can't check. The models are those of the package `filePath` is in, and each file is named
+  /// from its root.
   public static func check(filePath: String = #filePath) throws {
     try ModelsPlace(filePath: filePath, ProcessInfo.processInfo.environment).checked()
   }
@@ -63,21 +86,27 @@ public enum Models {
 /// Why the models couldn't be built or checked.
 struct ModelsFailure: Error, Equatable, CustomStringConvertible {
   let description: String
+  /// What was done before it, a line each.
+  var said: [String] = []
 }
 
 /// Where the models are, and the TLC that checks them.
 struct ModelsPlace {
   let models: URL
   let tlc: TLC?
+  /// The root of the package the models are in, which a file is named from; nil to name each by
+  /// its whole path.
+  var root: URL?
   /// Where the work is done, in a folder of its own: the system's temporary folder unless said.
   var temporary = FileManager.default.temporaryDirectory
 
   /// How long TLC has to check one spec, and Lake to build.
   static let limit = Duration.seconds(600)
 
-  init(models: URL, tlc: TLC?) {
+  init(models: URL, tlc: TLC?, root: URL? = nil) {
     self.models = models
     self.tlc = tlc
+    self.root = root
   }
 
   /// Where `environment`'s `PROPTASTIC_MODELS` says the models are, else `models`, from the root
@@ -88,6 +117,7 @@ struct ModelsPlace {
     let root = PackageRoot.above(URL(fileURLWithPath: filePath)) ?? current
     let models = ModelSettings.given(ModelSettings.models, in: environment) ?? "models"
     self.models = PackageRoot.path(models, from: root)
+    self.root = root
     tlc = ModelSettings.given(ModelSettings.tlc, in: environment).map { jar in
       TLC(jar: PackageRoot.path(jar, from: root), environment: environment)
     }
@@ -108,13 +138,42 @@ struct ModelsPlace {
   /// The file `name` among the specs.
   func file(_ name: String) -> URL { tla.appendingPathComponent(name) }
 
-  /// Builds the models, with `lake`: what it did, a line each.
+  /// `file` as a line names it: from the package's root when it's in the package, as Java's
+  /// `models/tla/BigCounter.tla`; else its whole path.
+  func named(_ file: URL) -> String {
+    let path = file.standardizedFileURL.path
+    guard let root = root?.standardizedFileURL.path else { return path }
+    let folder = root.hasSuffix("/") ? root : root + "/"
+    return path.hasPrefix(folder) ? String(path.dropFirst(folder.count)) : path
+  }
+
+  /// Builds the models, with `lake`: what it did, a line each. Without TLC, the Lean models are
+  /// built before it's refused, so a spec to check doesn't keep them from being built.
   func built(lake: Lake) throws(ModelsFailure) -> [String] {
+    let specs = self.specs
+    if tlc == nil, let spec = specs.first {
+      var unchecked = untested(spec)
+      unchecked.said = try leanBuilt(lake)
+      throw unchecked
+    }
     var said: [String] = []
     let work = try self.work()
     defer { work.remove() }
     for spec in specs { said += try written(spec, work.folder.appendingPathComponent(spec)) }
-    return said + (try lake.built(models.appendingPathComponent("lean"), under: temporary))
+    return said + (try leanBuilt(lake))
+  }
+
+  /// The Lean models built with `lake`: what it said.
+  private func leanBuilt(_ lake: Lake) throws(ModelsFailure) -> [String] {
+    let project = models.appendingPathComponent("lean")
+    return try lake.built(project, named: named(project), under: temporary)
+  }
+
+  /// Why spec `spec` can't be checked: there's no TLC.
+  func untested(_ spec: String) -> ModelsFailure {
+    ModelsFailure(
+      description: "proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check "
+        + named(file(spec + ".tla")))
   }
 
   /// Spec `spec`'s graph dumped into `work` and written beside it, or deleted when it has too many
@@ -123,19 +182,20 @@ struct ModelsPlace {
     let committed = file(spec + ".dot")
     guard let dot = try dumped(spec, into: work) else {
       let deleted = (try? FileManager.default.removeItem(at: committed)) != nil
-      return (deleted ? ["proptastic: deleted \(committed.path)"] : []) + [undumped(spec)]
+      return (deleted ? ["proptastic: deleted \(named(committed))"] : []) + [undumped(spec)]
     }
     do {
       try Data(contentsOf: dot).write(to: committed)
     } catch {
-      throw ModelsFailure(description: "proptastic: couldn't write \(committed.path): \(error)")
+      throw ModelsFailure(
+        description: "proptastic: couldn't write \(named(committed)): \(error)")
     }
-    return ["proptastic: wrote \(committed.path)"]
+    return ["proptastic: wrote \(named(committed))"]
   }
 
   /// Why spec `spec` has no graph: more states than a graph worth committing.
   func undumped(_ spec: String) -> String {
-    "proptastic: \(file(spec + ".tla").path) has more than \(FollowedModule.mostStatesSaid) "
+    "proptastic: \(named(file(spec + ".tla"))) has more than \(FollowedModule.mostStatesSaid) "
       + "states, too many for a graph worth committing, so none is written: a test follows it by "
       + "TLC traces"
   }
@@ -151,7 +211,7 @@ struct ModelsPlace {
         Self.same(dot, committed)
       }
       if !(same ?? !FileManager.default.fileExists(atPath: committed.path)) {
-        drifted.append(committed.path)
+        drifted.append(named(committed))
       }
     }
     guard !drifted.isEmpty else { return }
