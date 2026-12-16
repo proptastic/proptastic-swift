@@ -68,6 +68,7 @@ final class Account {}
     #expect(date(-1e12) == "-29688-04-06T22:13:20Z")
     let past = Date(timeIntervalSinceReferenceDate: -1e17)
     #expect(shown(past).flat == past.description)
+    #expect(instant(past) == past.description)
     #expect(instant(5) == nil)
   }
 
