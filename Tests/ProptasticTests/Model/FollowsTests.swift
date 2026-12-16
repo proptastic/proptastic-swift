@@ -205,6 +205,24 @@ private var years: Property<UInt64> { forAll(Digits()) }
     #expect(following.counts.isEmpty)
   }
 
+  @Test func anAnswerTheModelDoesntGiveIsKeyedOnTheModelItsOtherRefusalsAreNot() throws {
+    let following = try Following(try leapYear(), unreachable: [])
+    let unwritable = ["key": [1.5: 1]]
+    let key = { (body: () throws -> Void) in
+      do {
+        try body()
+        return "none"
+      } catch {
+        return (error as? Unfollowed).map { unfollowed in unfollowed.key ?? "unkeyed" } ?? "other"
+      }
+    }
+    #expect(
+      key { try following.tried([4 as UInt64], shown: "4") { false } }
+        == "follows model LeapYear 1.2.0")
+    #expect(key { try following.tried([4 as UInt64], shown: "4") { unwritable } } == "unkeyed")
+    #expect(key { try following.tried([unwritable], shown: "") { true } } == "unkeyed")
+  }
+
   @Test func theSmallestInputThatReachedEachOutcomeIsKept() throws {
     let following = try Following(try leapYear(), unreachable: [])
     for year in [8, 12, 4, 400, 1, 3] as [UInt64] {
