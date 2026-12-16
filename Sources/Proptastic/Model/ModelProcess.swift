@@ -89,7 +89,7 @@ final class ModelProcess: ModelLines {
     // Foundation's own `terminate` signals a process only while it runs.
     process.terminate()
     let pid = process.processIdentifier
-    guard !ChildEnd.awaited(pid, for: limit) else { return nil }
+    guard ChildEnd.awaited(pid, for: limit) == nil else { return nil }
     // Foundation starts a child as the leader of a process group of its own, so what the model
     // started is killed with it, and nothing it started holds its output open.
     kill(-pid, SIGKILL)

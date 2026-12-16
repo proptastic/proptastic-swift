@@ -17,6 +17,10 @@ struct Tested {
     var nameComponents: [String]
     /// Whether it's an XCTest method, which SwiftPM's `--filter` matches as `Module.Class/method`.
     var isMethod = false
+    /// An XCTest method's class as XCTest names it on Apple's platforms, where that isn't
+    /// `Module.Class`: a class declared inside another type, `_TtCC6Module5Outer5Inner`, or one
+    /// named with `@objc(…)`. XCTest there selects the class by this name alone; nil otherwise.
+    var runtimeClass: String?
   }
 }
 
@@ -28,14 +32,27 @@ extension Tested {
 
   /// The XCTest case `caseName`, `-[SortTests testSortKeepsSize]` on Apple's platforms and
   /// `SortTests.testSortKeepsSize` on Linux, of the class `type` as `String(reflecting:)` writes
-  /// it, `Module.SortTests`: the method, `testSortKeepsSize`, in that class of that module.
+  /// it, `Module.SortTests`: the method, `testSortKeepsSize`, in that class of that module. The
+  /// class the case's name gives, where it's neither of those, is the one XCTest selects it by.
   init(case caseName: String, of type: String) {
     let method = Self.method(of: caseName)
     let module = type.prefix { $0 != "." }
-    let typeName = type.dropFirst(module.count + 1)
-    let names = [String(typeName), method]
-    let id = Identity(moduleName: String(module), nameComponents: names, isMethod: true)
+    let typeName = String(type.dropFirst(module.count + 1))
+    let names = [typeName, method]
+    var id = Identity(moduleName: String(module), nameComponents: names, isMethod: true)
+    id.runtimeClass = Self.printedClass(of: caseName).flatMap { printed in
+      printed == type || printed == typeName ? nil : printed
+    }
     self.init(name: method, id: id, test: nil)
+  }
+
+  /// The class an XCTest case's name on Apple's platforms says, the first word of
+  /// `-[_TtCC6Module5Outer5Inner testIt]`; nil for a name in Linux's form.
+  static func printedClass(of caseName: String) -> String? {
+    guard caseName.hasPrefix("-["), caseName.hasSuffix("]"),
+      let space = caseName.firstIndex(of: " ")
+    else { return nil }
+    return String(caseName[caseName.index(caseName.startIndex, offsetBy: 2)..<space])
   }
 
   /// The method an XCTest case's name says: the last word of `-[SortTests testSortKeepsSize]`,
