@@ -7,5 +7,7 @@ DerivedData/
 core.*
 # proptastic's own tests keep a corpus where a package's properties keep theirs.
 /.proptastic/
+# And the docs package's, where its passing properties run.
+/docs/.proptastic/
 # The macro plugin, built measured for `just coverage`, writes its profile where the compiler runs it.
 *.profraw
