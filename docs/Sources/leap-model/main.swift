@@ -37,8 +37,7 @@ func decide(_ year: Int) -> Case {
 
 /// Writes `line` to proptastic at once: a pipe's output is otherwise held back.
 func say(_ line: String) {
-  print(line)
-  fflush(stdout)
+  FileHandle.standardOutput.write(Data((line + "\n").utf8))
 }
 
 let byCase = CommandLine.arguments.dropFirst().first == "cases"

@@ -19,8 +19,7 @@ struct Order: Decodable {
 /// Writes `json` as a line, at once: a pipe's output is otherwise held back.
 func say(_ json: Any) {
   let data = try? JSONSerialization.data(withJSONObject: json)
-  print(data.flatMap { data in String(bytes: data, encoding: .utf8) } ?? "")
-  fflush(stdout)
+  FileHandle.standardOutput.write((data ?? Data()) + Data("\n".utf8))
 }
 
 // First the model's name and outcomes, then one answer for each order
