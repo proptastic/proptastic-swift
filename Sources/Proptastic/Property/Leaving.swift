@@ -19,6 +19,9 @@ struct Failure {
   var rerun: String?
   /// A stateful test's steps, which it shows and pins in place of the input.
   var trace: Trace?
+  /// What the tries before it marked with `classify`, under the report: a blank line and the
+  /// table, or nothing.
+  var statistics = ""
 
   /// The drawn values, one after another, on one line, each after its name where it has one; or
   /// a stateful test's steps, numbered.
@@ -64,6 +67,7 @@ struct Failure {
   /// the facts, and a flaky one's warning.
   func rendered(width: Int) -> String {
     block(header, facts: facts(width: width), warnings: flaky ? [flakyWarning] : [], width: width)
+      + statistics
   }
 
   /// What every failure's event says: whether it shrank or was flaky, the input, the check's
@@ -117,13 +121,15 @@ struct Sources {
   let every: [Choices]?
   /// How many tries to make: the corpus's entries are among the tries, or the tries alone when
   /// there are none; with every value, every entry and then every value.
-  let limit: Int
+  var limit: Int
   let seed: Seed
   /// The climbs toward each `target` label's highest score.
   var targeting: Targeting
   /// The tries that ran, in order, for what's followed, judging them once they all ran, to run
   /// again (decision 110).
   var ran: [Found] = []
+  /// The labels `require` asked for that the tries couldn't tell at the cap (decision 107).
+  var incomplete: [Unsure] = []
   /// How many of the tries that passed were drawn afresh: not the corpus's entries, every value
   /// where the property runs them all, or a step of a `target` label's climb (decision 41).
   private(set) var drawn = 0
@@ -216,7 +222,7 @@ extension Run {
     let after: [(String, JSON)] = [
       ("failsForAny", .array(failure.failsForAny.map(JSON.string))),
       ("assertion", .string(failure.assertion)),
-      ("statistics", .object([])), ("durationMs", .number(milliseconds)),
+      ("statistics", labels.recorded), ("durationMs", .number(milliseconds)),
       ("rendered", .string(failure.rendered(width: width))),
       ("pin", .optional(failure.pin?.flat)),
       ("rerun", .optional(failure.rerun)),
@@ -238,14 +244,24 @@ extension Run {
         ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
         ("seed", .string(seed.description)),
         ("corpus", .number(sources.fromCorpus(after: count))), ("profile", .string("local")),
-      ] + budget + [("statistics", .object([]))] + targeted
+      ] + budget + [("statistics", labels.recorded)] + targeted
       + [("durationMs", .number(milliseconds))] + HowSure.said(sources.drawn, of: unit)
+      + unsure(sources.incomplete)
     if let following {
       guard let followed = followed(following, random: sources.drawn) else { return }
       fields += followed
     }
     if let ranOut { reporting.warn(budgetLine(ranOut, count)) }
     kept?.write("property-passed", fields)
+  }
+
+  /// The labels still unsure at the cap as a pass's event records them, under `incomplete`;
+  /// nothing when every label was told.
+  private func unsure(_ labels: [Unsure]) -> [(String, JSON)] {
+    guard !labels.isEmpty else { return [] }
+    return [
+      ("incomplete", .array(labels.map { label in label.recorded(certainty: settings.certainty) }))
+    ]
   }
 }
 

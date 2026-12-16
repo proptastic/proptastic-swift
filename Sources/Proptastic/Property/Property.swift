@@ -234,22 +234,25 @@ public struct Property<each Value> {
       }
     }
     var sources = Sources(run, every: every)
-    guard let count = await tried(&sources, run, body),
+    guard let tried = await tried(&sources, from: Count(), run, body),
+      let count = await covered(&sources, tried, run, body),
       await laterPasses(sources.ran, run, body)
     else { return }
     let ranOut = run.ranOut(count, sources)
     run.passed(count, sources, ranOut: ranOut)
     // A pass its budget cut short tried fewer than it meant to: its budget's line says what ran.
     if ranOut == nil, let line = passLine(run, count, every: every) { run.tell(line) }
+    run.passStatistics(count)
   }
 
-  /// The tries, until one fails, the run gives up or a draw is refused, each of which is said, or
-  /// they're made, or the budget runs out, which is read before each while one is left: how far
-  /// they came, or nil.
-  private func tried(
-    _ sources: inout Sources, _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
+  /// The tries after those `start` says were made, until one fails, the run gives up or a draw is
+  /// refused, each of which is said, or they're made, or the budget runs out, which is read before
+  /// each while one is left: how far they came, or nil.
+  func tried(
+    _ sources: inout Sources, from start: Count, _ run: Run,
+    _ body: @escaping (repeat each Value) throws -> Void
   ) async -> Count? {
-    var count = Count()
+    var count = start
     while count.tried < sources.limit && sources.more(after: count) && !run.outOfTime {
       let source = sources.next(after: count)
       let input = draw(source)
@@ -276,13 +279,18 @@ public struct Property<each Value> {
     return count
   }
 
-  /// How one try went, as `triedOnce` says, its scores kept for `targeting`'s climbs.
+  /// How one try went, as `triedOnce` says, its scores kept for `targeting`'s climbs and the
+  /// labels it marked counted where it ran.
   private func climbing(
     _ targeting: inout Targeting, _ run: Run, _ attempt: Attempt,
     _ body: @escaping () throws -> Void
   ) async -> Ending {
     let scores = Scores()
-    let ending = await triedOnce(run, attempt.source, attempt.trying, body, scoring: scores)
+    let marks = run.labels.marking()
+    let ending = await Marks.$current.withValue(marks) {
+      await triedOnce(run, attempt.source, attempt.trying, body, scoring: scores)
+    }
+    run.labels.marked(marks, counts: ending.ran)
     targeting.scored(scores.all) { attempt.source.choices.choices }
     return ending
   }
@@ -334,6 +342,12 @@ enum Ending {
   case passed
   case discarded(by: String)
   case failed(Fault)
+
+  /// Whether the try ran, as the run counts it: it wasn't discarded.
+  var ran: Bool {
+    if case .discarded = self { return false }
+    return true
+  }
 }
 
 /// How far the random tries have come.

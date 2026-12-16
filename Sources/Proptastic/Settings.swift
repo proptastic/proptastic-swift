@@ -18,6 +18,9 @@ public enum Setting: String, CaseIterable, Sendable {
   case budget = "BUDGET"
   case fuzzKeep = "FUZZ_KEEP"
   case tlc = "TLC"
+  case statistics = "STATISTICS"
+  case certainty = "CERTAINTY"
+  case incomplete = "INCOMPLETE"
 
   /// The variable that sets it: `PROPTASTIC_SEED`.
   public var variable: String { "PROPTASTIC_" + rawValue }
@@ -70,6 +73,15 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_FUZZ_KEEP`: the most inputs a coverage-guided search keeps for a property in
   /// `.proptastic/fuzz/`, 1,000 unless said; 0 keeps none (decision 99).
   var fuzzKeep = 1_000
+  /// `PROPTASTIC_STATISTICS`: whether a pass prints what `classify` counted and the sizes drawn;
+  /// off unless it says `1`, `true` or `on`.
+  var statistics = false
+  /// `PROPTASTIC_CERTAINTY`: the most chance `require` may be wrong about a label, `1e-9` unless
+  /// said (decision 107).
+  var certainty = certaintyByDefault
+  /// `PROPTASTIC_INCOMPLETE`: whether a label `require` can't tell fails the property, `fail`, or
+  /// is reported on its pass, `report`, the default.
+  var incompleteFails = false
 
   /// Settings as given: none set, unless named.
   public init(seed: Seed? = nil, tries: Int? = nil, shrink: Bool = true) {
@@ -91,7 +103,8 @@ public struct Settings: Equatable, Sendable {
     corpusRecord = given(.corpusRecord)?.lowercased() == "true"
     color = try Self.color(given(.color))
     commands = given(.commands)
-    agent = given(.agent).map { ["1", "true", "on"].contains($0.lowercased()) } ?? false
+    agent = Self.on(given(.agent))
+    statistics = Self.on(given(.statistics))
     mutant = given(.mutant)
     models = given(.models)
     tlc = given(.tlc)
@@ -102,6 +115,36 @@ public struct Settings: Equatable, Sendable {
   private mutating func readCounts(_ given: (Setting) -> String?) throws(SettingError) {
     redraws = try Self.redraws(given(.redraws))
     (budget, fuzzKeep) = try Self.searching(given(.budget), given(.fuzzKeep))
+    (certainty, incompleteFails) = try Self.coverage(given(.certainty), given(.incomplete))
+  }
+
+  /// Whether a switch is on: `1`, `true` or `on`, in any case.
+  private static func on(_ said: String?) -> Bool {
+    said.map { ["1", "true", "on"].contains($0.lowercased()) } ?? false
+  }
+
+  /// `PROPTASTIC_CERTAINTY`'s chance, above 0 and at most 0.05, `1e-9` when it's not said, and
+  /// whether `PROPTASTIC_INCOMPLETE` says `fail` or `report`: how `require` judges. Anything else
+  /// is refused.
+  private static func coverage(_ certainty: String?, _ incomplete: String?) throws(SettingError)
+    -> (Double, Bool)
+  {
+    var chance = certaintyByDefault
+    if let certainty {
+      guard let read = Double(certainty), read > 0, read <= 0.05 else {
+        throw SettingError(
+          "proptastic: \(Setting.certainty.variable) is \(certainty), and takes a chance above 0 "
+            + "and at most 0.05: how often a require call may be wrong, such as 1e-9")
+      }
+      chance = read
+    }
+    guard let incomplete else { return (chance, false) }
+    guard ["report", "fail"].contains(incomplete) else {
+      throw SettingError(
+        "proptastic: \(Setting.incomplete.variable) is \(incomplete), and takes report or fail: "
+          + "what a property does with a share require can't tell")
+    }
+    return (chance, incomplete == "fail")
   }
 
   /// `PROPTASTIC_REDRAWS`' count, 20 when it's not said; anything but a whole number is refused.
@@ -193,6 +236,10 @@ public struct Settings: Equatable, Sendable {
     return said?.isEmpty == false ? said : nil
   }
 }
+
+/// The most chance `require` may be wrong about a label unless `PROPTASTIC_CERTAINTY` says
+/// (decision 107).
+let certaintyByDefault = 1e-9
 
 /// How many times each value of a shrunk counterexample is drawn afresh unless
 /// `PROPTASTIC_REDRAWS` says (decision 89).

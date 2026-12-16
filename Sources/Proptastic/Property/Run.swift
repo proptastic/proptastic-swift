@@ -32,6 +32,8 @@ struct Run {
   var unit = HowSure.Unit.tries
   /// The counterexample its last run saved, replayed first; nil when none was, or it keeps none.
   var saved: Counterexample?
+  /// What its counted tries marked with `classify` and `require`, shared by every copy of it.
+  var labels = Labels()
 
   /// What the property itself asked for, before the environment has its say.
   struct Asked {
