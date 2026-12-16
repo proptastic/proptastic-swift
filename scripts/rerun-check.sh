@@ -2,7 +2,7 @@
 # Runs the rerun line a failure prints, once for each framework, as decision 16 asks of each
 # edition: the fixture's properties fail, and the line `keepsBalance()`'s report prints must run
 # that test alone, not `keepsBalanceAfterAll()` beside it, and fail it again from the same seed;
-# and so for XCTest's `testKeepsBalance`.
+# and so for XCTest's `testKeepsBalance`, and on a Mac `testHoldsBalance` in a nested class.
 #
 #   sh scripts/rerun-check.sh
 set -eu
@@ -46,3 +46,9 @@ rerun() {
 
 rerun "keepsBalance()" "keepsBalance\\\\('" "Test run with 1 test "
 rerun "testKeepsBalance" "testKeepsBalance\\\$'" "Executed 1 test, with 1 failure"
+# A class declared inside another, on a Mac alone, as SwiftPM can't build one on Linux: XCTest
+# selects it by its runtime name alone, so the line is Apple's `xctest` given that name and the
+# bundle, the line's whole rest.
+if [ "$(uname -s)" = Darwin ]; then
+  rerun "testHoldsBalance" "testHoldsBalance.*" "Executed 1 test, with 1 failure"
+fi

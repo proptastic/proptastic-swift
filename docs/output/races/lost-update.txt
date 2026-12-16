@@ -1,0 +1,19 @@
+✘ Test aLostUpdateIsFound() recorded an issue at RacesTests.swift:13:1: Issue recorded
+↳ no order of the threads' steps, one at a time, gives what they saw
+    they saw:          thread 1: increment()
+                       thread 2: increment()
+    one at a time:     increment(), then increment(), and the state ends as count 2
+    the threads left:  count 1
+    thread 1's increment() began before thread 2's increment() and ended after it
+  
+  aLostUpdateIsFound() failed after 2 tries (seed 0x1)
+    shrunk steps:
+      thread 1                                               thread 2
+      1. increment()
+           paused before it stores at Races/Races.swift:21
+                                                             1. increment()
+    pin it:
+      .example(thread([step("increment")]), thread([step("increment")]))
+      // typed pins come from @StepBuilder
+    rerun:
+      PROPTASTIC_SEED=0x1 swift test --filter 'StepsTests.RacesTests/aLostUpdateIsFound\('

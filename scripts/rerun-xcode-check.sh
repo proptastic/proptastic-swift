@@ -126,6 +126,7 @@ rerun() {
 
 rerun "keepsBalance()" "keepsBalance()'" "Test run with 1 test "
 rerun "testKeepsBalance" "testKeepsBalance'" "Executed 1 test, with 1 failure"
+rerun "testHoldsBalance" "testHoldsBalance'" "Executed 1 test, with 1 failure"
 
 # S10: the crash names the property, its seed and its rerun line; the line's run replays the try
 # in child processes, shrinks it and reports it as any failure.

@@ -1,0 +1,20 @@
+✘ Test theInheritedDeskNeverDeadlocks() recorded an issue at DeadlockTests.swift:109:1: Issue recorded
+↳ deadlock: thread 1 holds "London", waits for "NewYork"; thread 2 holds "NewYork", waits for "London"
+  
+  theInheritedDeskNeverDeadlocks() failed after 5 tries (seed 0x2)
+    shrunk steps:
+      thread 1                                thread 2
+      1. move("London", "NewYork", 1)
+           locks "London"
+           paused before it takes "NewYork"
+                                              1. move("NewYork", "London", 1)
+                                                   locks "NewYork"
+                                                   waits for "London"
+           waits for "NewYork"
+    pin it:
+      .example(
+          thread([BookingStep.move(from: "London", to: "NewYork", quantity: 1)]),
+          thread([BookingStep.move(from: "NewYork", to: "London", quantity: 1)]),
+      )
+    rerun:
+      PROPTASTIC_SEED=0x2 swift test --filter 'StepsTests.DeadlockTests/theInheritedDeskNeverDeadlocks\('
