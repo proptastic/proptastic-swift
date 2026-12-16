@@ -53,6 +53,21 @@ public struct StatefulProperty<S> {
     return stateful
   }
 
+  /// Steps as records to take, in order, before the random tries: each a value of the domain
+  /// `steps(start, domain, take)` draws them from, `Operation.deposit(to: "alice", amount: 1 as
+  /// Int64)`, as a failure's `pin it:` line gives them.
+  public func example<each R>(_ records: repeat each R) -> Self {
+    var given: [Any] = []
+    repeat given.append(each records)
+    var stateful = self
+    do throws(Refused) {
+      stateful.property = property.example(try steps.pinned(records: given))
+    } catch {
+      stateful.refusal = refusal ?? error.reason
+    }
+    return stateful
+  }
+
   /// Says a health check is fine for it, and why, as a property's `.allow(…)` does.
   public func allow(_ check: String, _ reason: String) -> Self {
     var stateful = self
