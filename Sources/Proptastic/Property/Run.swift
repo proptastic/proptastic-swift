@@ -64,8 +64,8 @@ struct Run {
     }
     let seed = asked.seed ?? settings.seed ?? Seed(.random(in: .min ... .max))
     var run = Run(
-      tested: tested, name: tested.name, seed: seed, tries: settings.tries ?? asked.tries ?? 100,
-      reporting: reporting)
+      tested: tested, name: tested.name, seed: seed,
+      tries: settings.tries(chain: asked.tries ?? 100), reporting: reporting)
     run.settings = settings
     run.launch = launch
     run.seeded = asked.seed != nil ? "chain" : settings.seed != nil ? "setting" : "random"
@@ -258,7 +258,9 @@ final class Tried: @unchecked Sendable {
       guard let thrown else { return .passed }
       if thrown is Discarded { return .discarded }
       let type = String(reflecting: Swift.type(of: thrown))
-      return .failed(Fault(message: String(describing: thrown), kind: .thrown(type: type)))
+      let message = String(describing: thrown)
+      let key = (thrown as? Unfollowed)?.key
+      return .failed(Fault(message: message, kind: .thrown(type: type), key: key))
     }
   }
 

@@ -92,7 +92,7 @@ final class Marks: @unchecked Sendable {
   /// A percent as `require` says it: `10`, `2.5`, as Java and Rust write it.
   static func written(_ percent: Double) -> String {
     if percent.isNaN { return "NaN" }
-    if percent == percent.rounded(), abs(percent) < 1e15 { return String(Int64(percent)) }
+    if percent == percent.rounded(), abs(percent) < 1e18 { return String(Int64(percent)) }
     return "\(percent)"
   }
 }
