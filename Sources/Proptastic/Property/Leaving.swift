@@ -128,6 +128,8 @@ struct Sources {
   /// The tries that ran, in order, for what's followed, judging them once they all ran, to run
   /// again (decision 110).
   var ran: [Found] = []
+  /// The health checks over the first random draws (decision 46).
+  var health = Health()
   /// The labels `require` asked for that the tries couldn't tell at the cap (decision 107).
   var incomplete: [Unsure] = []
   /// How many of the tries that passed were drawn afresh: not the corpus's entries, every value

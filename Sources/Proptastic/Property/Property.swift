@@ -69,6 +69,8 @@ public struct Property<each Value> {
   var unit = HowSure.Unit.tries
   /// The outcomes of the model it follows that `.unreachable(…)` says can't come up.
   var unreachable: [Unreachable] = []
+  /// The health checks `.allow(…)` says are fine for it, each with why (decision 46).
+  var allowed: [String: String] = [:]
 
   init(
     refusal: String?, at origin: Origin, drawing: @escaping (Apart) -> (repeat each Value)
@@ -234,7 +236,9 @@ public struct Property<each Value> {
       }
     }
     var sources = Sources(run, every: every)
+    sources.health.allowed = allowed
     guard let tried = await tried(&sources, from: Count(), run, body),
+      run.healthy(&sources.health),
       let count = await covered(&sources, tried, run, body),
       await laterPasses(sources.ran, run, body)
     else { return }
@@ -255,20 +259,19 @@ public struct Property<each Value> {
     var count = start
     while count.tried < sources.limit && sources.more(after: count) && !run.outOfTime {
       let source = sources.next(after: count)
-      let input = draw(source)
+      let (input, took) = timed { draw(source) }
       if let refusal = source.refusal {
         run.reporting.say(refusal)
         return nil
       }
       let trying = Trying.random(seed: run.seed, index: count.tried + count.discarded)
-      let attempt = Attempt(source: source, trying: trying)
-      switch await climbing(&sources.targeting, run, attempt, { try body(repeat each input) }) {
+      let attempt = Attempt(source: source, trying: trying, took: took)
+      guard let ending = await climbing(&sources, run, attempt, { try body(repeat each input) })
+      else { return nil }
+      switch ending {
       case .passed: sources.passed(&count, on: source)
       case .discarded(let by):
-        guard count.discard(by: by, of: sources.limit) else {
-          run.giveUp(count)
-          return nil
-        }
+        guard run.goesOn(&count, discardedBy: by, of: sources.limit) else { return nil }
       case .failed(let fault):
         let found = sources.found(after: count, on: source)
         let caught = Caught(found: found, fault: fault, values: drawn(repeat each input))
@@ -279,12 +282,12 @@ public struct Property<each Value> {
     return count
   }
 
-  /// How one try went, as `triedOnce` says, its scores kept for `targeting`'s climbs and the
-  /// labels it marked counted where it ran.
+  /// How one try went, as `triedOnce` says, its scores kept for the `target` climbs and the
+  /// labels it marked counted where it ran; nil where it failed a health check, which was said.
   private func climbing(
-    _ targeting: inout Targeting, _ run: Run, _ attempt: Attempt,
+    _ sources: inout Sources, _ run: Run, _ attempt: Attempt,
     _ body: @escaping () throws -> Void
-  ) async -> Ending {
+  ) async -> Ending? {
     let scores = Scores()
     let marks = run.labels.marking()
     let ending = await Marks.$current.withValue(marks) {
@@ -292,8 +295,8 @@ public struct Property<each Value> {
     }
     run.labels.marked(marks, counts: ending.ran)
     if ending.ran { run.sizes.add(attempt.source.measured.drawn, names: names) }
-    targeting.scored(scores.all) { attempt.source.choices.choices }
-    return ending
+    sources.targeting.scored(scores.all) { attempt.source.choices.choices }
+    return run.healthy(&sources.health, after: attempt, ending) ? ending : nil
   }
 
   /// How one random try went: discarded by what rejected its input, if anything did, else run as
@@ -336,6 +339,8 @@ let discardsPerTry = 10
 struct Attempt {
   let source: Source
   let trying: Trying
+  /// How long drawing its values took.
+  let took: Duration
 }
 
 /// How a random try ended: what discarded one, by its name, or what a failing one said.
