@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/proptastic/proptastic",
   "path": "contract/v1.json",
-  "commit": "1470353d3948777dfe6972f70245ca82ab923ed3",
-  "date": "2026-12-16T05:48:58Z",
-  "sha256": "610028f14e30e45cfa9ec255f101e6b5a8cb5812fa0404ec78ec5d6967828d83"
+  "commit": "00026a4bbfd5a04fb7f2b3d4b29256d65b561dbb",
+  "date": "2026-12-16T13:25:58Z",
+  "sha256": "5e40a8db967a83364f3bfa5c859f5d979cf62ae3e172bd73ee95278fa250e682"
 }
