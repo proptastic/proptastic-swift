@@ -114,6 +114,8 @@ let package = Package(
       name: "Races",
       dependencies: [.product(name: "ProptasticSync", package: library)],
       swiftSettings: [.define("PROPTASTIC"), .treatAllWarnings(as: .error)]),
+    // Async code's shelf, an actor whose take awaits its supplier, and its fix.
+    .target(name: "Stock", swiftSettings: [.treatAllWarnings(as: .error)]),
     // Concurrency's account, which threads share, and its fix.
     .target(
       name: "SharedAccount",
@@ -124,7 +126,7 @@ let package = Package(
       name: "StepsTests",
       dependencies: [
         "Counter", "CounterFixed", "Bank", "Stateful", "Reservation", "Inherited", "SharedAccount",
-        "Deadlock", "Races",
+        "Deadlock", "Races", "Stock",
         .product(name: "Proptastic", package: library),
         .product(name: "ProptasticMacros", package: library),
       ],
