@@ -46,6 +46,9 @@ struct Control: Sendable {
   /// On tasks, each thread's lane's jobs, waiting to run, and the lane whose job ran last.
   var queues: [[UnownedJob]]
   var last: Int?
+  /// On tasks, the lanes between two of their steps, each until it starts the next: a preemption
+  /// there says nothing, as a yield between steps may take more than one job.
+  var between: Set<Int> = []
   var events: [Move] = []
   var calls: [Call] = []
   /// When each step started and returned, in the order things happened.

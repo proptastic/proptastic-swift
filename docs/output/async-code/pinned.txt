@@ -7,8 +7,9 @@
   
   takesAtOnceKeepTheShelfPinned() failed on example 1 of 1
     steps:
-      thread 1      thread 2
+      thread 1                  thread 2
       1. take(60)
-                    1. take(60)
+           paused at an await
+                                1. take(60)
          → true
-                       → true
+                                   → true

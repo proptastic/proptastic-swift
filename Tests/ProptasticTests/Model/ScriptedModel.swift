@@ -50,6 +50,20 @@ func leapAnswer(_ line: String) -> String? {
   return #"{"outcome":"\#(leap ? "leap" : "common")","answer":\#(leap)}"#
 }
 
+/// A model of a counter that counts each increment it's sent, `counted`, which answers the count
+/// after each.
+let countHello = """
+  {"model":"Counter","outcomes":[{"name":"counted","about":null}],"proved":[],\
+  "version":"0.1.0"}
+  """
+
+/// `Counter`'s answer to a line holding one list of increments: the count after each.
+func countAnswer(_ line: String) -> String? {
+  let increments = line.dropFirst(2).dropLast(2).split(separator: ",").count
+  let counts = (0..<increments).map { index in String(index + 1) }.joined(separator: ",")
+  return #"{"outcome":"counted","answer":[\#(counts)]}"#
+}
+
 /// The `LeapYear` model, started in memory.
 func leapYear() throws(ModelFailure) -> ModelSession {
   try ModelSession(kind: "command", over: ScriptedModel(leapHello, answering: leapAnswer))
