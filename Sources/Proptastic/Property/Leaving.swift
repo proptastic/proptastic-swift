@@ -115,8 +115,9 @@ struct Sources {
   let entries: [Entry]
   /// Every value's choices, where the property runs them all.
   let every: [Choices]?
-  /// How many tries to make: the corpus's entries are among the tries, or the tries alone when
-  /// there are none; with every value, every entry and then every value.
+  /// How many tries to make: the corpus's entries are among the tries; but in the `pr` profile,
+  /// or with no tries asked for, as a replay asks, every entry, then the tries; with every value,
+  /// every entry and then every value.
   let limit: Int
   let seed: Seed
   /// The climbs toward each `target` label's highest score.
@@ -136,7 +137,8 @@ struct Sources {
     let entries = run.kept?.entries() ?? []
     self.entries = entries
     self.every = every
-    let random = run.tries > 0 ? run.tries : entries.count
+    let counted = run.settings.profile != .pr && run.tries > 0
+    let random = counted ? run.tries : entries.count + run.tries
     limit = every.map { all in entries.count + all.count } ?? random
     self.seed = seed
     targeting = Targeting(seed: seed)
@@ -237,7 +239,8 @@ extension Run {
       [
         ("tries", .number(count.tried)), ("discarded", .number(count.discarded)),
         ("seed", .string(seed.description)),
-        ("corpus", .number(sources.fromCorpus(after: count))), ("profile", .string("local")),
+        ("corpus", .number(sources.fromCorpus(after: count))),
+        ("profile", .string(settings.profile.rawValue)),
       ] + budget + [("statistics", .object([]))] + targeted
       + [("durationMs", .number(milliseconds))] + HowSure.said(sources.drawn, of: unit)
     if let following {

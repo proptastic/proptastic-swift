@@ -48,6 +48,45 @@ import Testing
     #expect(kept.dir == nil && kept.corpus == nil)
   }
 
+  @Test func theProfileIsReadInAnyCaseAndLocalUnlessSaid() throws {
+    #expect(try Settings(environment: [:]).profile == .local)
+    #expect(try Settings(environment: ["PROPTASTIC_PROFILE": " PR "]).profile == .pr)
+    #expect(try Settings(environment: ["PROPTASTIC_PROFILE": "Nightly"]).profile == .nightly)
+    #expect(try Settings(environment: ["PROPTASTIC_PROFILE": "local"]).profile == .local)
+  }
+
+  @Test(arguments: ["ci", "fast", "prs"])
+  func aProfileThatIsntOneIsRefused(said: String) {
+    #expect(
+      throws: SettingError(
+        "proptastic: PROPTASTIC_PROFILE is \(said), and takes local, pr or nightly: how much a "
+          + "run spends")
+    ) {
+      try Settings(environment: ["PROPTASTIC_PROFILE": said])
+    }
+  }
+
+  @Test func eachProfileMakesItsTriesUnlessTheTriesSettingSays() throws {
+    let profiled = { (profile: String) in
+      try Settings(environment: ["PROPTASTIC_PROFILE": profile])
+    }
+    #expect(try profiled("local").tries(chain: 40) == 40)
+    #expect(try profiled("pr").tries(chain: 40) == 10)
+    #expect(try profiled("nightly").tries(chain: 40) == 400)
+    #expect(try profiled("nightly").tries(chain: .max) == .max)
+    for profile in ["local", "pr", "nightly"] {
+      let said = try Settings(environment: ["PROPTASTIC_PROFILE": profile, "PROPTASTIC_TRIES": "7"])
+      #expect(said.tries(chain: 40) == 7)
+    }
+  }
+
+  @Test func nightlyRecordsFailuresInTheCorpusUnlessTold() throws {
+    #expect(try Settings(environment: ["PROPTASTIC_PROFILE": "nightly"]).corpusRecord)
+    #expect(try !Settings(environment: ["PROPTASTIC_PROFILE": "pr"]).corpusRecord)
+    let told = ["PROPTASTIC_PROFILE": "nightly", "PROPTASTIC_CORPUS_RECORD": "false"]
+    #expect(try !Settings(environment: told).corpusRecord)
+  }
+
   @Test func zeroTriesIsAReplay() throws {
     #expect(try Settings(environment: ["PROPTASTIC_TRIES": "0"]).tries == 0)
   }
@@ -76,7 +115,7 @@ import Testing
         "PROPTASTIC_COLOR", "PROPTASTIC_COMMANDS", "PROPTASTIC_AGENT", "PROPTASTIC_MUTANT",
         "PROPTASTIC_REDRAWS",
         "PROPTASTIC_MODELS",
-        "PROPTASTIC_BUDGET", "PROPTASTIC_FUZZ_KEEP", "PROPTASTIC_TLC",
+        "PROPTASTIC_BUDGET", "PROPTASTIC_FUZZ_KEEP", "PROPTASTIC_TLC", "PROPTASTIC_PROFILE",
       ])
     #expect(try Settings(environment: ["PROPTASTIC_TLC": "tlc.jar"]).tlc == "tlc.jar")
     #expect(try Settings(environment: [:]).tlc == nil)

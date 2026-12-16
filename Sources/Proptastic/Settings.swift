@@ -18,6 +18,7 @@ public enum Setting: String, CaseIterable, Sendable {
   case budget = "BUDGET"
   case fuzzKeep = "FUZZ_KEEP"
   case tlc = "TLC"
+  case profile = "PROFILE"
 
   /// The variable that sets it: `PROPTASTIC_SEED`.
   public var variable: String { "PROPTASTIC_" + rawValue }
@@ -43,9 +44,11 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_CORPUS`: the corpus's folder, when it's set; `off` keeps none. Else
   /// `.proptastic/corpus` in the package's root.
   public var corpus: String?
-  /// `PROPTASTIC_CORPUS_RECORD`: whether each failing input is added to the corpus; off unless it
-  /// says `true`.
+  /// `PROPTASTIC_CORPUS_RECORD`: whether each failing input is added to the corpus; as it says,
+  /// `true` or not, else on in the `nightly` profile only.
   public var corpusRecord = false
+  /// `PROPTASTIC_PROFILE`: how much a run spends, `local` unless said.
+  var profile = Profile.local
   /// `PROPTASTIC_COLOR`: whether what proptastic prints is in colour, `auto` unless said.
   var color = ColorChoice.auto
   /// `PROPTASTIC_COMMANDS`: which commands a failure's `rerun:` line is written in, when it's set.
@@ -88,7 +91,8 @@ public struct Settings: Equatable, Sendable {
     events = given(.events)?.lowercased() != "false"
     replay = given(.replay)?.lowercased() != "false"
     corpus = given(.corpus)
-    corpusRecord = given(.corpusRecord)?.lowercased() == "true"
+    profile = try Self.profile(given(.profile))
+    corpusRecord = given(.corpusRecord).map { $0.lowercased() == "true" } ?? (profile == .nightly)
     color = try Self.color(given(.color))
     commands = given(.commands)
     agent = given(.agent).map { ["1", "true", "on"].contains($0.lowercased()) } ?? false
@@ -176,6 +180,31 @@ public struct Settings: Equatable, Sendable {
     return overflow ? nil : .milliseconds(milliseconds)
   }
 
+  /// The tries a property whose chain asks for `chain` makes: `PROPTASTIC_TRIES` over the
+  /// profile's, which are the chain's, 10 in `pr`, or 10 times the chain's in `nightly`.
+  func tries(chain: Int) -> Int {
+    if let tries { return tries }
+    switch profile {
+    case .local: return chain
+    case .pr: return Profile.prTries
+    case .nightly:
+      let (tries, overflow) = chain.multipliedReportingOverflow(by: Profile.nightlyFactor)
+      return overflow ? .max : tries
+    }
+  }
+
+  /// `PROPTASTIC_PROFILE`'s profile, `local` when it's not said, in any case; any other word is
+  /// refused.
+  private static func profile(_ said: String?) throws(SettingError) -> Profile {
+    guard let said else { return .local }
+    guard let profile = Profile(rawValue: said.lowercased()) else {
+      throw SettingError(
+        "proptastic: \(Setting.profile.variable) is \(said), and takes local, pr or nightly: how "
+          + "much a run spends")
+    }
+    return profile
+  }
+
   /// `PROPTASTIC_COLOR`'s choice, `auto` when it's not said; any other word is refused.
   private static func color(_ said: String?) throws(SettingError) -> ColorChoice {
     guard let said else { return .auto }
@@ -192,6 +221,20 @@ public struct Settings: Equatable, Sendable {
     let said = environment[setting.variable]?.trimmingWhitespace()
     return said?.isEmpty == false ? said : nil
   }
+}
+
+/// How much a run spends, set from outside so one setting changes a whole suite: `local` makes
+/// each property's tries, corpus entries among them; `pr` runs every corpus entry, then 10 random
+/// tries, whatever the property says, cheap and still finding what was found before; `nightly`
+/// makes 10 times each property's tries, and adds each counterexample to the corpus, so a long
+/// run's finds make the short runs better.
+enum Profile: String, Sendable {
+  case local, pr, nightly
+
+  /// The random tries after the corpus in `pr`, unless `PROPTASTIC_TRIES` says.
+  static let prTries = 10
+  /// How many times a property's tries `nightly` makes.
+  static let nightlyFactor = 10
 }
 
 /// How many times each value of a shrunk counterexample is drawn afresh unless
