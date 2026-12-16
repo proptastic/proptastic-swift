@@ -1,0 +1,8 @@
+✘ Test theDeskFollowsTheModel() recorded an issue at FollowsTests.swift:48:1: Issue recorded
+↳ does not follow model Desk.canExecute (command)
+  model Desk.canExecute said true, code said false (outcome fits)
+  
+  [1mtheDeskFollowsTheModel()[0m [1;31mfailed[0m after 1 try (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m [1mOrder(held: 0, quantity: 1, limit: 1)[0m
+                   [2mpin it:[0m [36m.example(Order(held: 0, quantity: 1, limit: 1))[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'ModelsTests.FollowsTests/theDeskFollowsTheModel\('[0m

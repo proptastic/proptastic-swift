@@ -1,0 +1,8 @@
+✘ Test everyCase() recorded an issue at CalendarTests.swift:67:1: Issue recorded
+↳ does not follow model Calendar.isLeap 1.0.0 (command)
+  model Calendar.isLeap said true, code said false (outcome every-400th)
+  
+  [1meveryCase()[0m [1;31mfailed[0m after 2 tries (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m [1myear = 400[0m
+                   [2mpin it:[0m [36m.example(400 as UInt32)[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'ModelsTests.CalendarTests/everyCase\('[0m

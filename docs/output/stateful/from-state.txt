@@ -1,0 +1,14 @@
+✘ Test aWithdrawalThePurseCoversIsPaid() recorded an issue at StatefulTests.swift:117:1: Issue recorded
+↳ Expectation failed: paid
+  a covered withdrawal is paid
+  step 2 failed: withdraw(1)
+  
+  aWithdrawalThePurseCoversIsPaid() failed after 1 try (seed 0x1)
+    shrunk steps:
+      1. deposit(1)
+      2. withdraw(1)
+    pin it:
+      .example(step("deposit", 1), step("withdraw", 1))
+      // typed pins come from @StepBuilder
+    rerun:
+      PROPTASTIC_SEED=0x1 swift test --filter 'StepsTests.StatefulTests/aWithdrawalThePurseCoversIsPaid\('

@@ -1,0 +1,8 @@
+✘ Test calendarFollowsTheModel() recorded an issue at CalendarTests.swift:37:1: Issue recorded
+↳ does not follow model Calendar.isLeap 1.0.0 (command)
+  model Calendar.isLeap said true, code said false (outcome leap)
+  
+  [1mcalendarFollowsTheModel()[0m [1;31mfailed[0m after 2,103 tries (seed [36m0x4[0m)
+    [2mshrunk counterexample:[0m [1myear = 2800[0m
+                   [2mpin it:[0m [36m.example(2800 as UInt32)[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x4 PROPTASTIC_TRIES=10000 swift test --filter 'ModelsTests.CalendarTests/calendarFollowsTheModel\('[0m

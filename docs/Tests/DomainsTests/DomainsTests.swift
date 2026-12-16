@@ -136,7 +136,7 @@ func limitOrders() -> some Domain<Order> {
   // snippet: names-are-never-blank
   @Test func anAccountNameTrimsToSomething() async {
     await forAll(accountNames()).check { name in
-      #expect(!name.trimmingCharacters(in: .whitespaces).isEmpty)
+      #expect(!name.allSatisfy { character in character.isWhitespace })
     }
   }
   // end snippet
