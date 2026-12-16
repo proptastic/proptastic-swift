@@ -1,5 +1,5 @@
 ✘ Test anyHeaderReadsOrNone() recorded an issue at FuzzingTests.swift:34:1: Issue recorded
-↳ Swift/arm64e-apple-macos.swiftinterface:35173: Fatal error: Division by zero
+↳ Swift/IntegerTypes.swift:413: Fatal error: Division by zero
   
   anyHeaderReadsOrNone() crashed on try 14 (seed 0x1), shrunk in 8 child processes
     [2mshrunk counterexample:[0m [1m[0xCA, 0xFE, 0xBA, 0xBE, 0x00, 0x00] as [UInt8][0m
