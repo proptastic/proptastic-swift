@@ -83,6 +83,7 @@ let package = Package(
         .product(name: "ProptasticIdentifiers", package: library),
         .product(name: "ProptasticMacros", package: library),
         .product(name: "ProptasticSerials", package: library),
+        .product(name: "ProptasticSync", package: library),
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
@@ -102,11 +103,16 @@ let package = Package(
     .target(name: "Reservation", swiftSettings: [.treatAllWarnings(as: .error)]),
     // From code to design's inherited desk, which checks and executes in two steps.
     .target(name: "Inherited", swiftSettings: [.treatAllWarnings(as: .error)]),
+    // Concurrency's account, which threads share, and its fix.
+    .target(
+      name: "SharedAccount",
+      dependencies: [.product(name: "ProptasticSync", package: library)],
+      swiftSettings: [.treatAllWarnings(as: .error)]),
     // The stateful pages' steps: following a model, the bank account and stateful testing.
     .testTarget(
       name: "StepsTests",
       dependencies: [
-        "Counter", "CounterFixed", "Bank", "Stateful", "Reservation", "Inherited",
+        "Counter", "CounterFixed", "Bank", "Stateful", "Reservation", "Inherited", "SharedAccount",
         .product(name: "Proptastic", package: library),
         .product(name: "ProptasticMacros", package: library),
       ],
