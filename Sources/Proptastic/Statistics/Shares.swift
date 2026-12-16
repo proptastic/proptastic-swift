@@ -61,12 +61,10 @@ enum Shares {
 
   /// `digits` times ten to the `power`, rounded half up to a whole number.
   private static func shifted(_ digits: UInt64, by power: Int) -> UInt64 {
-    if power >= 0 {
-      return (0..<power).reduce(digits) { number, _ in number * 10 }
-    }
+    let raised = (0..<max(power, 0)).reduce(digits) { number, _ in number * 10 }
     // A double's shortest form has at most 17 digits: past them, nothing is left but zero.
-    let unit = (0..<min(-power, 19)).reduce(UInt64(1)) { tens, _ in tens * 10 }
-    let (kept, rest) = digits.quotientAndRemainder(dividingBy: unit)
+    let unit = (0..<min(max(-power, 0), 19)).reduce(UInt64(1)) { tens, _ in tens * 10 }
+    let (kept, rest) = raised.quotientAndRemainder(dividingBy: unit)
     return kept + (rest >= unit - rest ? 1 : 0)
   }
 
