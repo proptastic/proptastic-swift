@@ -75,7 +75,7 @@ extension Property {
     case .example(let number) where examples.indices.contains(number - 1):
       let example = examples[number - 1]
       _ = await run.attempt { try body(repeat each example) }
-    case .choices(let choices):
+    case .choices(let choices), .searched(_, _, let choices):
       let input = draw(.replay(choices))
       _ = await run.attempt { try body(repeat each input) }
     default: return
@@ -110,6 +110,12 @@ extension Property {
         choices: chosen(sources.source(at: index)), seed: seed, tries: index + 1, discarded: 0,
         fromCorpus: false)
       let header = "crashed on try \(grouped(index + 1)) (seed \(seed))"
+      return await reportedCrash(found, header, run, children)
+    case .searched(let seed, let number, let choices):
+      var found = Found(
+        choices: choices, seed: seed, tries: number, discarded: 0, fromCorpus: false)
+      found.searched = true
+      let header = "crashed on try \(grouped(number)) of a search (seed \(seed))"
       return await reportedCrash(found, header, run, children)
     case .choices(let choices):
       let found = Found(choices: choices, seed: run.seed, tries: 0, discarded: 0, fromCorpus: false)
