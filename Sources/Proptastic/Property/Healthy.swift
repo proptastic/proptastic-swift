@@ -33,8 +33,8 @@ extension Run {
   func healthy(_ health: inout Health) -> Bool {
     guard health.waiting else { return true }
     let failed = health.judge()
-    let facts = [rerun(from: seed)].compactMap { $0 }.map { line in Fact(key: "rerun", value: line)
-    }
+    var facts: [Fact] = []
+    if let line = rerun(from: seed) { facts.append(Fact(key: "rerun", value: line)) }
     let slowly = "proptastic: \(shown) drew slowly (seed \(seed))"
     if let slow = health.slow(slowly, facts: facts, width: width) { reporting.warn(slow) }
     guard !failed.isEmpty else { return true }
