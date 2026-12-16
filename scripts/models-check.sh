@@ -23,7 +23,7 @@ if [ -z "${PROPTASTIC_TEST_TLC:-}" ]; then
   status=0
   (cd "$sample" && swift run --skip-build Models > "$out" 2>&1) || status=$?
   if [ "$status" -ne 1 ] || grep -qE "Fatal error|Illegal instruction|core dumped" "$out" \
-    || ! grep -q "proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check " "$out"; then
+    || ! grep -q "proptastic: set PROPTASTIC_TLC to TLC's tla2tools.jar, to check models/tla/Counter.tla$" "$out"; then
     echo "swift run Models with no TLC exited $status, not 1, saying only to set PROPTASTIC_TLC:" >&2
     cat "$out" >&2
     exit 1
