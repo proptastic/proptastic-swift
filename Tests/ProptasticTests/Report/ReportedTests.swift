@@ -135,9 +135,9 @@ func reportedUnderSwiftPM<each Value>(
   }
 
   @Test func anAgentReadsAPinnedExampleFailing() async throws {
-    let issues = await reportedUnderSwiftPM(forAll(Digits()).example(7), ["PROPTASTIC_AGENT": "on"])
-    {
-      digit in #expect(digit < 5)
+    let pinned = forAll(Digits()).example(7)
+    let issues = await reportedUnderSwiftPM(pinned, ["PROPTASTIC_AGENT": "on"]) { digit in
+      #expect(digit < 5)
     }
     let issue = try #require(issues.only)
     #expect(issue.hasPrefix("proptastic: FAIL · a pinned example failed\n\(Agent.rules)\n"))
@@ -160,7 +160,7 @@ func reportedUnderSwiftPM<each Value>(
 
   @Test func theFencesTokenIsOneTheDataDoesNotHold() {
     var drawn = [UInt32(0x0bad_c0de), 0x0bad_c0de, 7].makeIterator()
-    #expect(Agent.token("it says 0badc0de") { drawn.next()! } == "00000007")
+    #expect(Agent.token("it says 0badc0de") { drawn.next() ?? 0 } == "00000007")
     #expect(fenceToken(Agent.wrapped("v", "d"))?.count == 8)
   }
 
