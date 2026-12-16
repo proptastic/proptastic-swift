@@ -71,9 +71,9 @@ struct StepSources {
       "/// The step `\(steps.name).\(compound(step))`, each argument drawn from its domain or its handles.",
       "\(steps.access)func \(step.name)\(angled(generics))(\(declared.joined(separator: ", ")))"
         + " -> Self\(wheres.isEmpty ? "" : " where " + wheres.joined(separator: ", ")) {",
-      "  Self(steps: self.steps.built(\(built.joined(separator: ", "))) {",
+      "  Self(steps: self.steps.built(\(built.joined(separator: ", "))\(step.awaiting ? ", awaiting:" : ")") {",
       "    (\(taken.joined(separator: ", "))) in \(call(step, on: binding))",
-      "  })",
+      "  }\(step.awaiting ? ")" : ""))",
       "}",
     ]
   }
@@ -135,14 +135,14 @@ func compound(_ step: StepMethod) -> String {
   step.name + "(" + step.arguments.map { argument in (argument.label ?? "_") + ":" }.joined() + ")"
 }
 
-/// `try state.deposit(to: to, amount: amount)`: the protocol's method called on `binding`, what it
-/// returns dropped.
+/// `try state.deposit(to: to, amount: amount)`: the protocol's method called on `binding`, awaited
+/// when it's `async`, what it returns dropped.
 func call(_ step: StepMethod, on binding: String) -> String {
   let given = step.arguments.map { argument in
     argument.label.map { label in "\(label): \(argument.name)" } ?? argument.name
   }
   let called = "\(binding).\(step.name)(\(given.joined(separator: ", ")))"
-  let tried = (step.throwing ? "try " : "")
+  let tried = (step.throwing ? "try " : "") + (step.awaiting ? "await " : "")
   guard step.returned != nil else { return tried + called }
   guard let kept = step.keeps else { return "_ = " + tried + called }
   return tried + "Proptastic.handles(\"\(kept.name)\", of: \(kept.type).self).keep(\(called))"

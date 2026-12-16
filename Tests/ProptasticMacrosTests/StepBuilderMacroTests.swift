@@ -49,7 +49,7 @@ func builds(
   }
 
   @Test func aRefusalIsAnErrorOfProptastics() {
-    #expect(StepRefused.async.diagnosticID == stepBuilderID)
-    #expect(StepRefused.async.severity == .error)
+    #expect(StepRefused.genericStep.diagnosticID == stepBuilderID)
+    #expect(StepRefused.genericStep.severity == .error)
   }
 }
