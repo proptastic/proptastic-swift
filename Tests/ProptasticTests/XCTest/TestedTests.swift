@@ -60,6 +60,55 @@ func method(_ caseName: String) -> Tested {
         + "-only-testing:'ProptasticTests/SortTests/testSortKeepsSize'")
   }
 
+  @Test func aNestedXCTestClassIsNamedAsXCTestNamesIt() {
+    let runtime = "_TtCC15ProptasticTests5Outer5Inner"
+    let nested = Tested(case: "-[\(runtime) testIt]", of: "ProptasticTests.Outer.Inner")
+    #expect(nested.id.nameComponents == ["Outer.Inner", "testIt"])
+    #expect(nested.id.runtimeClass == runtime)
+    #expect(Kept.identity(of: nested.id).id == "ProptasticTests.Outer.Inner/testIt")
+    let renamed = Tested(case: "-[RenamedOuter testIt]", of: "ProptasticTests.Renamed")
+    #expect(renamed.id.runtimeClass == "RenamedOuter")
+    let top = Tested(case: "-[ProptasticTests.SortTests testIt]", of: "ProptasticTests.SortTests")
+    #expect(top.id.runtimeClass == nil)
+    #expect(method("-[SortTests testSortKeepsSize]").id.runtimeClass == nil)
+    #expect(Tested(case: "Inner.testIt", of: "Module.Outer.Inner").id.runtimeClass == nil)
+    #expect(Tested.printedClass(of: "-[NoMethod]") == nil)
+  }
+
+  /// No `swift test --filter` selects a class XCTest names other than `Module.Class` on a Mac, as
+  /// XCTest finds it by that name alone: its line runs the bundle with Apple's `xctest` tool.
+  @Test func underSwiftPMOnAMacANestedXCTestClassIsRunByItsRuntimeName() {
+    let runtime = "_TtCC15ProptasticTests5Outer5Inner"
+    let nested = Tested(case: "-[\(runtime) testIt]", of: "ProptasticTests.Outer.Inner").id
+    let mac = [
+      "/Applications/Xcode.app/Contents/Developer/usr/bin/xctest", "-XCTest",
+      "ProptasticTests.Outer.Inner/testIt",
+      "/w/.build/arm64-apple-macosx/debug/pPackageTests.xctest",
+    ]
+    #expect(
+      rerun(nested, ["PROPTASTIC_TRIES": "9"], arguments: mac)
+        == "PROPTASTIC_SEED=0x5eed PROPTASTIC_TRIES=9 xcrun xctest -XCTest '\(runtime)/testIt' "
+        + "'/w/.build/arm64-apple-macosx/debug/pPackageTests.xctest'")
+    let unbundled = ["/Applications/Xcode.app/Contents/Developer/usr/bin/xctest", "-XCTest", "x"]
+    #expect(
+      rerun(nested, arguments: unbundled)
+        == "PROPTASTIC_SEED=0x5eed swift test --filter 'ProptasticTests.Outer.Inner/testIt$'")
+    let linux = Tested(case: "Inner.testIt", of: "ProptasticTests.Outer.Inner").id
+    #expect(
+      rerun(linux, arguments: ["/w/.build/debug/pPackageTests.xctest"])
+        == "PROPTASTIC_SEED=0x5eed swift test --filter 'ProptasticTests.Outer.Inner/testIt$'")
+  }
+
+  @Test func underXcodebuildANestedXCTestClassIsOnlyTestingByItsRuntimeName() {
+    let xcode = ["XCTestConfigurationFilePath": "/x/x.xctestconfiguration"]
+    let runtime = "_TtCC15ProptasticTests5Outer5Inner"
+    let nested = Tested(case: "-[\(runtime) testIt]", of: "ProptasticTests.Outer.Inner").id
+    #expect(
+      rerun(nested, xcode, arguments: ["/x/xctest"])
+        == "TEST_RUNNER_PROPTASTIC_SEED=0x5eed xcodebuild test … "
+        + "-only-testing:'ProptasticTests/\(runtime)/testIt'")
+  }
+
   @Test func aTryUnderwayTakesWhatACaseRecords() {
     #expect(CurrentTry.shared.took("no try runs", at: nil) == false)
     let tried = Tried {}
