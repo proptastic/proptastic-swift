@@ -9,12 +9,14 @@ import Testing
   @Test func theManifestIsOneThisRepositoryServes() throws {
     let manifest = try dumped(Docs.root.appending(path: "quickstart"))
     let library = try dumped(Docs.root.deletingLastPathComponent())
-    let dependency = try #require(manifest.dependencies.first?.sourceControl?.first)
+    let control = try #require(manifest.dependencies.first?.sourceControl?.first)
     #expect(
-      dependency.location.remote.map(\.urlString)
+      control.location.remote.map(\.urlString)
         == ["https://github.com/proptastic/proptastic-swift.git"])
-    #expect(dependency.requirement.range?.first?.lowerBound == "1.2.0")
-    let products = manifest.targets.flatMap { $0.dependencies.compactMap(\.product?.first) }
+    #expect(control.requirement.range?.first?.lowerBound == "1.2.0")
+    let products = manifest.targets.flatMap { target in
+      target.dependencies.compactMap { $0.product?.first ?? nil }
+    }
     #expect(products == ["Proptastic"])
     #expect(library.products.map(\.name).contains("Proptastic"))
     #expect(manifest.platforms == library.platforms)
@@ -37,43 +39,60 @@ import Testing
 
 /// The parts of a dumped manifest the test reads.
 struct Manifest: Decodable {
-  struct Platform: Decodable, Equatable {
-    let platformName: String
-    let version: String
-  }
-
-  struct Dependency: Decodable {
-    struct SourceControl: Decodable {
-      struct Location: Decodable {
-        struct Remote: Decodable { let urlString: String }
-        let remote: [Remote]
-      }
-
-      struct Requirement: Decodable {
-        struct Range: Decodable { let lowerBound: String }
-        let range: [Range]?
-      }
-
-      let location: Location
-      let requirement: Requirement
-    }
-
-    let sourceControl: [SourceControl]?
-  }
-
-  struct Product: Decodable { let name: String }
-
-  struct Target: Decodable {
-    struct Uses: Decodable {
-      /// A product's name first, then its package's.
-      let product: [String?]?
-    }
-
-    let dependencies: [Uses]
-  }
-
-  let platforms: [Platform]
+  let platforms: [Asked]
   let dependencies: [Dependency]
-  let products: [Product]
+  let products: [Named]
   let targets: [Target]
+}
+
+/// A platform a manifest asks for, and its oldest version.
+struct Asked: Decodable, Equatable {
+  let platformName: String
+  let version: String
+}
+
+/// A package a manifest depends on: from a repository, where it's one.
+struct Dependency: Decodable {
+  let sourceControl: [SourceControl]?
+}
+
+/// Where a dependency's repository is, and the versions taken.
+struct SourceControl: Decodable {
+  let location: Location
+  let requirement: Requirement
+}
+
+/// A repository's URLs.
+struct Location: Decodable {
+  let remote: [Remote]
+}
+
+/// One URL.
+struct Remote: Decodable {
+  let urlString: String
+}
+
+/// The versions a dependency takes: a range's lower bounds, where it's a range.
+struct Requirement: Decodable {
+  let range: [Bound]?
+}
+
+/// A range's lowest version.
+struct Bound: Decodable {
+  let lowerBound: String
+}
+
+/// A product, by its name.
+struct Named: Decodable {
+  let name: String
+}
+
+/// A target, by what it uses.
+struct Target: Decodable {
+  let dependencies: [Uses]
+}
+
+/// One thing a target uses: a product's name first, then its package's, where it's a product.
+struct Uses: Decodable {
+  let product: [String?]?
 }
