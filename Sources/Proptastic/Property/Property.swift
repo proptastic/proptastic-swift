@@ -69,6 +69,8 @@ public struct Property<each Value> {
   var unit = HowSure.Unit.tries
   /// The outcomes of the model it follows that `.unreachable(…)` says can't come up.
   var unreachable: [Unreachable] = []
+  /// Its own name, as `.id(…)` gave it, which keys its corpus; nil without one.
+  var own: String?
 
   init(
     refusal: String?, at origin: Origin, drawing: @escaping (Apart) -> (repeat each Value)
@@ -103,6 +105,26 @@ public struct Property<each Value> {
   public func example(_ value: repeat each Value) -> Self {
     var property = self
     property.examples.append((repeat each value))
+    return property
+  }
+
+  /// Each of `values` as an example, in order, as `.example(…)` pins one: the list a
+  /// parameterised `@Test(arguments:)` reads too. Several draws pin tuples, `.examples([(0, 1)])`.
+  public func examples(_ values: some Sequence<(repeat each Value)>) -> Self {
+    var property = self
+    property.examples.append(contentsOf: values)
+    return property
+  }
+
+  /// Its own name, `.id("fields-round-trip")`: letters, digits, `.`, `_` and `-`. Its corpus is
+  /// keyed on it, not the test's name, so renaming or moving the test keeps its entries.
+  public func id(_ name: String) -> Self {
+    var property = self
+    if let refused = idRefusal(name) {
+      property.refusal = refusal ?? refused
+    } else {
+      property.own = name
+    }
     return property
   }
 
@@ -177,7 +199,7 @@ public struct Property<each Value> {
     if let child = launch.environment[Children.variable] {
       return await ranAsChild(child, at: asking.origin, run, body)
     }
-    run.kept = asking.origin.map { Kept(run, at: $0, shape: shape) }
+    run.kept = asking.origin.map { Kept(run, at: $0, shape: shape, own: own) }
     run.following = asking.following
     run.unit = unit
     guard await crashPasses(&run, launch.environment) else { return }
@@ -351,4 +373,14 @@ struct Count {
     discards[cause, default: 0] += 1
     return discarded <= tries * discardsPerTry
   }
+}
+
+/// The characters an id is made of, as a directory's name is.
+private let idCharacters = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+
+/// Why `name` isn't an id, which is letters, digits, `.`, `_` and `-`; nil when it is one.
+func idRefusal(_ name: String) -> String? {
+  if !name.isEmpty && name.allSatisfy(idCharacters.contains) { return nil }
+  return "proptastic: .id(\(Escaping.quoted(name))) isn't an id, which is letters, digits, "
+    + "'.', '_' and '-', as a directory's name is"
 }
