@@ -103,6 +103,17 @@ let package = Package(
     .target(name: "Reservation", swiftSettings: [.treatAllWarnings(as: .error)]),
     // From code to design's inherited desk, which checks and executes in two steps.
     .target(name: "Inherited", swiftSettings: [.treatAllWarnings(as: .error)]),
+    // Finding a deadlock's books and desks, the inherited and the fix.
+    .target(
+      name: "Deadlock",
+      dependencies: [.product(name: "ProptasticSync", package: library)],
+      swiftSettings: [.treatAllWarnings(as: .error)]),
+    // Races in plain code's counter and books, over ProptasticSync by the PROPTASTIC condition,
+    // which this target, only ever tested, always sets.
+    .target(
+      name: "Races",
+      dependencies: [.product(name: "ProptasticSync", package: library)],
+      swiftSettings: [.define("PROPTASTIC"), .treatAllWarnings(as: .error)]),
     // Concurrency's account, which threads share, and its fix.
     .target(
       name: "SharedAccount",
@@ -113,6 +124,7 @@ let package = Package(
       name: "StepsTests",
       dependencies: [
         "Counter", "CounterFixed", "Bank", "Stateful", "Reservation", "Inherited", "SharedAccount",
+        "Deadlock", "Races",
         .product(name: "Proptastic", package: library),
         .product(name: "ProptasticMacros", package: library),
       ],
