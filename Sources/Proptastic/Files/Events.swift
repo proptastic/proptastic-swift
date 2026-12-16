@@ -23,8 +23,12 @@ struct Event {
 
   /// What every event carries.
   struct Stamp {
-    /// The property as a failure's header names it: `sortKeepsSize()`.
+    /// The property named from its outermost suite, `Outer.Inner/sortKeepsSize()`, or its test's
+    /// name alone in no suite (decision 180).
     var property: String
+    /// The name the test's framework shows for it, where the code gives one; written after
+    /// `property` only then.
+    var displayName: String?
     /// The run's stamp.
     var run = Event.run
     /// When the property started.
@@ -33,12 +37,15 @@ struct Event {
 
   /// The event as one JSON line: the schema and the reason first, then the stamp, then its own.
   var line: String {
-    let stamped: [(String, JSON)] = [
+    let named: [(String, JSON)] = [
       ("schema", .string(Self.schema)), ("reason", .string(reason)), ("edition", .string("swift")),
-      ("property", .string(stamp.property)), ("run", .string(stamp.run)),
-      ("started", .string(Self.written(stamp.started))),
+      ("property", .string(stamp.property)),
     ]
-    return JSON.object(stamped + fields).text
+    let shown = stamp.displayName.map { shown in [("displayName", JSON.string(shown))] } ?? []
+    let stamped: [(String, JSON)] = [
+      ("run", .string(stamp.run)), ("started", .string(Self.written(stamp.started))),
+    ]
+    return JSON.object(named + shown + stamped + fields).text
   }
 
   /// The file the event of the property whose exact id is `property` goes to, in proptastic's

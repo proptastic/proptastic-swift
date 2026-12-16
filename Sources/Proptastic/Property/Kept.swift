@@ -41,10 +41,12 @@ struct Kept {
       id: id, class: suites, method: run.name, signature: run.name, key: id, domains: shape,
       seed: run.seed.description, seeded: run.seeded, tries: run.tries,
       budget: run.settings.budget.map(Budget.said),
-      profile: "local", at: .init(path: origin.fileID, line: origin.line))
+      profile: "local", at: .init(path: origin.fileID, line: origin.line),
+      displayName: run.tested.displayName)
     corpus = place.corpus.map { Corpus(root: $0, key: id, shape: shape) }
     settings = run.settings
-    stamp = Event.Stamp(property: run.name, started: run.started)
+    stamp = Event.Stamp(
+      property: run.tested.property, displayName: run.tested.displayName, started: run.started)
     at = origin.at
   }
 

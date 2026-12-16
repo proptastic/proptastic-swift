@@ -31,8 +31,8 @@ extension Property {
     let found = shrunk.found
     let header =
       found.flaky
-      ? "\(run.name) failed on try \(grouped(found.tries)), then passed when that input ran again"
-      : "\(run.name) failed after \(counted(found.tries, "try", "tries"))"
+      ? "\(run.shown) failed on try \(grouped(found.tries)), then passed when that input ran again"
+      : "\(run.shown) failed after \(counted(found.tries, "try", "tries"))"
         + (found.searched ? " of a search" : "")
     var failure = Failure(
       shrunk.fault, header: "\(header) (seed \(found.seed))",

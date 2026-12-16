@@ -88,6 +88,20 @@ import Testing
     #expect(Event.Stamp(property: "p", started: started).run == Event.run)
   }
 
+  /// A test's display name follows the property, only where it has one (decision 180).
+  @Test func anEventCarriesTheDisplayNameAfterTheProperty() {
+    let event = Event(
+      reason: "property-failed",
+      stamp: .init(
+        property: "Outer.Inner/sum()", displayName: "sums \u{202e}", run: "00000000000000ab",
+        started: Date(timeIntervalSince1970: 0)),
+      fields: [])
+    #expect(
+      event.line
+        == #"{"schema":"proptastic.events/v1","reason":"property-failed","edition":"swift","property":"Outer.Inner/sum()","displayName":"sums \u202e","run":"00000000000000ab","started":"1970-01-01T00:00:00.000Z"}"#
+    )
+  }
+
   @Test func integerDivisionRoundsDown() {
     #expect(7.floorDivided(by: 2) == 3)
     #expect((-7).floorDivided(by: 2) == -4)

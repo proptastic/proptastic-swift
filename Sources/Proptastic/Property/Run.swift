@@ -5,6 +5,7 @@ import Testing
 /// first try, and how each try is run and judged.
 struct Run {
   let tested: Tested
+  /// The name its random stream is keyed on, the test's own.
   let name: String
   let seed: Seed
   let tries: Int
@@ -116,6 +117,9 @@ struct Run {
     reporting.tell(colours ? Colour.painted(line) : line)
   }
 
+  /// The test as its reports name it: its name, then its display name where it has one.
+  var shown: String { tested.shown }
+
   /// The width a report's line may reach: `COLUMNS`, at least 40, else 100.
   var width: Int { lineWidth(columns: launch.environment["COLUMNS"]) }
 
@@ -145,7 +149,7 @@ struct Run {
     let percent = (100 * most + total / 2) / total
     let were = count.tried == 1 ? "was" : "were"
     let text = """
-      proptastic: \(name) gave up after \(counted(total, "try", "tries")): \(by) rejected \
+      proptastic: \(shown) gave up after \(counted(total, "try", "tries")): \(by) rejected \
       \(percent)% of them (\(grouped(most))), so only \(grouped(count.tried)) \(were) checked.
       Build values that meet it, in place of discarding the rest: combine domains so every value \
       qualifies, as in

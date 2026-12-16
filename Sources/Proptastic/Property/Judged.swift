@@ -68,7 +68,7 @@ extension Property {
       }
     }
     run.reporting.say(
-      "\(run.name): a step its runs took failed once they all ran, but no run fails when run "
+      "\(run.shown): a step its runs took failed once they all ran, but no run fails when run "
         + "again: " + flakyWarning)
   }
 }

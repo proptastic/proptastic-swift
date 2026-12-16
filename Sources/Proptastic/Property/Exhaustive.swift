@@ -79,9 +79,9 @@ extension Property {
   /// values than it tried, how to check them all; nil when it tried nothing.
   func passLine(_ run: Run, _ count: Count, every: [Choices]?) -> String? {
     if every != nil {
-      return passedEvery(run.name, ran: count.tried, discarded: count.discarded)
+      return passedEvery(run.shown, ran: count.tried, discarded: count.discarded)
     }
     guard count.tried > 0, let all = self.every(most: count.tried) else { return nil }
-    return exhaustibleHint(run.name, tried: count.tried, values: all.count)
+    return exhaustibleHint(run.shown, tried: count.tried, values: all.count)
   }
 }
