@@ -73,6 +73,28 @@ func runningID() throws -> String {
     #expect(try area().inputs().count == Int(searched[3]))
   }
 
+  @Test func eachTryOfASearchIsWrittenBeforeItRunsWithTheSearchsSeedAndItsNumber() async throws {
+    let kept = try #require(try keptRun(Reporting { _ in }, in: package).kept)
+    let seen = Seen()
+    let drawn = Seen()
+    let environment = ["PROPTASTIC_TRIES": "3", "PROPTASTIC_FUZZ_SEED": "0x7"]
+    _ = try await checked(environment) { bytes in
+      seen.add(contents(kept.running) ?? "none")
+      drawn.add("\(bytes)")
+    }
+    #expect(seen.all.count == 3)
+    for (index, text) in seen.all.enumerated() {
+      let running = try #require(Running(parsing: text))
+      guard case .searched(let seed, let number, let choices) = running.trying else {
+        Issue.record("not a searched try: \(text)")
+        continue
+      }
+      #expect(seed == Seed(0x7) && number == index + 1)
+      let replayed = Source.replay(choices).draw(lists(integers(UInt8.self)))
+      #expect("\(replayed)" == drawn.all[index])
+    }
+  }
+
   @Test func aFailureASearchFindsIsShrunkSavedAndCountedAsASearch() async throws {
     let issues = try await checked(["PROPTASTIC_TRIES": "20000"]) { bytes in
       try readHeader(bytes, probes)

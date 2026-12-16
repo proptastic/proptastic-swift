@@ -36,8 +36,10 @@ extension Property {
     let area = FuzzArea(root: kept.place.fuzz, id: kept.line.id)
     var search = Search(armed.plan)
     let seeds = area.inputs() + kept.entries().map(\.choices)
-    let ended = await search.run(from: seeds) { source, comparing in
-      await searchedOnce(source, comparing, run, body)
+    let seed = Seed(armed.plan.seed)
+    let ended = await search.run(from: seeds) { source, comparing, number in
+      let one = Searching(source: source, number: number, seed: seed)
+      return await searchedOnce(one, comparing, run, body)
     }
     let searched = FuzzArea.Searched(
       kept: ended.kept, reached: ended.reached, found: ended.failed != nil)
@@ -48,7 +50,7 @@ extension Property {
     // branches, so it says how far it got before it shrinks.
     armed.plan.progress(ended.progress)
     var found = Found(
-      choices: failed.choices, seed: Seed(armed.plan.seed), tries: ended.progress.tries,
+      choices: failed.choices, seed: seed, tries: ended.progress.tries,
       discarded: 0, fromCorpus: false)
     found.searched = true
     let input = draw(.replay(failed.choices))
@@ -57,16 +59,29 @@ extension Property {
     armed.found(kept.saved()?.id, tries: ended.progress.tries)
   }
 
-  /// One input of a search: drawn, then checked with the comparisons armed. An input whose draw
-  /// a domain refused, as one with no values refuses, is discarded.
+  /// One input of a search, `one`: drawn, then checked with the comparisons armed, written to the
+  /// running file first as the search's try, so a crash names it (S10). An input whose draw a
+  /// domain refused, as one with no values refuses, is discarded.
   private func searchedOnce(
-    _ source: Source, _ comparing: Search.Comparing, _ run: Run,
+    _ one: Searching, _ comparing: Search.Comparing, _ run: Run,
     _ body: @escaping (repeat each Value) throws -> Void
   ) async -> Ending {
+    let source = one.source
     let input = draw(source)
     if let refusal = source.refusal { return .discarded(by: refusal) }
-    return await triedOnce(run, source, .choices(source.choices)) {
+    return await triedOnce(run, source, one.trying) {
       try comparing.during { try body(repeat each input) }
     }
   }
+}
+
+/// One input of a search: where it's drawn from, its number in the search, counting from 1, and
+/// the search's seed.
+private struct Searching {
+  let source: Source
+  let number: Int
+  let seed: Seed
+
+  /// The try it is, once drawn, as its running file says it.
+  var trying: Trying { .searched(seed: seed, number: number, choices: source.choices) }
 }

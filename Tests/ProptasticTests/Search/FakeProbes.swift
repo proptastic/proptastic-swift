@@ -64,7 +64,7 @@ func searched(
 ) async throws -> Search.Ended {
   var search = Search(plan)
   let seeds = try seeds.map(choices)
-  return await search.run(from: seeds) { source, comparing in
+  return await search.run(from: seeds) { source, comparing, _ in
     let bytes = source.draw(lists(integers(UInt8.self)))
     return ending { try comparing.during { try check(bytes) } }
   }
