@@ -147,6 +147,15 @@ struct DatesFailingTests {
   }
   // end snippet
 
+  // snippet: plus-months
+  @Test func aMonthOnAndBackIsTheSameDay() async {
+    await forAll(dates()).check { day in
+      let back = day.plus(1, .month).plus(-1, .month)
+      #expect(day == back)
+    }
+  }
+  // end snippet
+
   // snippet: there-and-back
   @Test func steppingThereAndBackReturns() async {
     let weekends = daysIn2025().on(.saturday, .sunday)
