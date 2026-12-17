@@ -14,8 +14,13 @@ Property-based testing that reads the same in every language: the Swift edition 
 When a check fails, proptastic shrinks the input to the smallest one that still fails and prints
 it with the seed that reproduces it, the same way the Java and Rust editions do.
 
-**Not released yet.** It's being built a slice at a time; the example above is where it's going,
-not what it does today. So far it reads its settings and seeds, to proptastic's contract.
+Add it to a package's dependencies, and its `Proptastic` product to the test target:
+
+```swift
+.package(url: "https://github.com/proptastic/proptastic-swift.git", from: "1.2.0")
+```
+
+What changes from one release to the next is in [CHANGELOG.md](CHANGELOG.md).
 
 - Swift 6.2 and later; macOS 15, iOS 18 and Linux.
 - Swift Testing and XCTest.
