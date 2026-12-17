@@ -221,6 +221,7 @@ import Testing
     #expect(!notFive.decodes(try choices("4/9 1/9")))
     #expect(forAll(integers(UInt64.self)).decodes(try choices("7")))
     #expect(!forAll(NoValues()).decodes(try choices("4/9")))
+    #expect(!forAll(RejectsEach()).decodes(try choices("4/9")))
   }
 
   @Test func aStaleEntryThatStillDecodesIsRekeyedWhenAsked() async throws {
@@ -298,4 +299,15 @@ struct NoValues: Domain, Proptastic.Refusing {
   var refusal: String? { "no values" }
 
   func draw(_ source: Source) -> UInt64 { source.choice(9) }
+}
+
+/// A domain that draws a digit and rejects it, as a filter that found none it keeps does.
+struct RejectsEach: Domain {
+  typealias Value = UInt64
+
+  func draw(_ source: Source) -> UInt64 {
+    let digit = source.choice(9)
+    source.reject(by: "a filter")
+    return digit
+  }
 }
