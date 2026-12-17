@@ -2,8 +2,8 @@ proptastic-swift: proptastic for Swift
 
 The Swift library: properties inside Swift Testing's @Test and XCTest's test
 methods, a failure shrunk to the smallest input that fails, and a seed to
-replay it, to proptastic's contract. Not released yet: so far it reads its
-settings and seeds, and the rest arrives a slice at a time.
+replay it, to proptastic's contract. Released from 1.2.0: CHANGELOG.md says
+what each release changed.
 
 Try it:
   just setup          turn on the commit hook
