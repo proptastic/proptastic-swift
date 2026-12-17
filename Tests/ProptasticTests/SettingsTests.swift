@@ -48,6 +48,30 @@ import Testing
     #expect(kept.dir == nil && kept.corpus == nil)
   }
 
+  @Test func anUnstartedLeanModelSkipsUnlessCIOrTheSwitchSaysOff() throws {
+    let skips = { (environment: [String: String]) in
+      try Settings(environment: environment).modelUnavailableSkips
+    }
+    #expect(try skips([:]))
+    #expect(try skips(["CI": ""]))
+    #expect(try !skips(["CI": "true"]))
+    #expect(try !skips(["PROPTASTIC_MODEL_UNAVAILABLE_SKIP": "off"]))
+    #expect(try skips(["PROPTASTIC_MODEL_UNAVAILABLE_SKIP": " on "]))
+    #expect(try skips(["CI": "1", "PROPTASTIC_MODEL_UNAVAILABLE_SKIP": "on"]))
+    #expect(try !skips(["CI": "1", "PROPTASTIC_MODEL_UNAVAILABLE_SKIP": "off"]))
+  }
+
+  @Test(arguments: ["ON", "true", "1", "skip"])
+  func theSkipSwitchTakesOnlyOnOrOff(said: String) {
+    #expect(
+      throws: SettingError(
+        "proptastic: PROPTASTIC_MODEL_UNAVAILABLE_SKIP is \(said), and takes on or off: whether a "
+          + "property whose Lean model can't start is skipped")
+    ) {
+      try Settings(environment: ["PROPTASTIC_MODEL_UNAVAILABLE_SKIP": said])
+    }
+  }
+
   @Test func theProfileIsReadInAnyCaseAndLocalUnlessSaid() throws {
     #expect(try Settings(environment: [:]).profile == .local)
     #expect(try Settings(environment: ["PROPTASTIC_PROFILE": " PR "]).profile == .pr)
@@ -121,9 +145,24 @@ import Testing
         "PROPTASTIC_MODELS",
         "PROPTASTIC_BUDGET", "PROPTASTIC_FUZZ_KEEP", "PROPTASTIC_TLC", "PROPTASTIC_STATISTICS",
         "PROPTASTIC_CERTAINTY", "PROPTASTIC_INCOMPLETE", "PROPTASTIC_PROFILE",
+        "PROPTASTIC_LOG", "PROPTASTIC_CORPUS_MATRIX", "PROPTASTIC_CORPUS_REKEY",
+        "PROPTASTIC_MODEL_UNAVAILABLE_SKIP",
       ])
     #expect(try Settings(environment: ["PROPTASTIC_TLC": "tlc.jar"]).tlc == "tlc.jar")
     #expect(try Settings(environment: [:]).tlc == nil)
+  }
+
+  @Test func whatAMeasuringRunSetsIsReadAsSaid() throws {
+    let measuring = try Settings(environment: [
+      "PROPTASTIC_LOG": " runs.tsv ", "PROPTASTIC_CORPUS_MATRIX": "matrix.tsv",
+      "PROPTASTIC_CORPUS_REKEY": "True",
+    ])
+    #expect(measuring.log == "runs.tsv")
+    #expect(measuring.corpusMatrix == "matrix.tsv")
+    #expect(measuring.corpusRekey)
+    let unset = try Settings(environment: ["PROPTASTIC_CORPUS_REKEY": "yes"])
+    #expect(unset.log == nil && unset.corpusMatrix == nil && !unset.corpusRekey)
+    #expect(!Settings().corpusRekey)
   }
 
   @Test func redrawsAreTwentyUnlessSaidAndZeroTurnsThemOff() throws {
@@ -186,6 +225,47 @@ import Testing
     #expect(Settings.duration(said) == budget)
   }
 
+  // Java's budget takes what `Duration.parse` takes, as these do; where a duration is below zero
+  // or past 64 bits of milliseconds, Java's ends a run at once or throws, and Swift's refuses it.
+  @Test(
+    arguments: [
+      ("PT2S", .seconds(2)), ("pt2s", .seconds(2)), ("Pt2s", .seconds(2)),
+      ("PT1h", .seconds(3_600)),
+      ("PT1M", .seconds(60)), ("PT1M30S", .seconds(90)),
+      ("PT0.5S", .milliseconds(500)), ("PT0,5S", .milliseconds(500)),
+      ("PT1.123456789S", .nanoseconds(1_123_456_789)), ("PT1.S", .seconds(1)),
+      ("PT0.0005S", .microseconds(500)), ("P1D", .seconds(86_400)), ("P1DT1H", .seconds(90_000)),
+      ("PT02S", .seconds(2)), ("+PT2S", .seconds(2)), ("PT+2S", .seconds(2)),
+      ("-PT-2S", .seconds(2)), ("PT1M-30S", .seconds(30)), ("-PT-0.5S", .milliseconds(500)),
+      ("PT1M-0.5S", .milliseconds(59_500)), ("PT0S", .zero), ("-PT0S", .zero),
+      ("PT9223372036854775.807S", .milliseconds(Int64.max)),
+    ] as [(String, Duration)])
+  func aBudgetIsAnISODurationAsJavaReadsIt(said: String, budget: Duration) {
+    #expect(Settings.duration(said) == budget)
+  }
+
+  @Test(arguments: [
+    "PT", "P", "P1DT", "PT1.1234567891S", "PT1H1H", "PT2S1M", "P1W", "P1Y", "PT.5S", "PT 2S",
+    "PT1.5M", "T2S", "PT2", "2S", "PT-2S", "-PT2S", "P-1DT2S", "PT-0.5S", "PT9223372036854775.808S",
+    "PT9223372036854775808S", "P94368760191893771D", "P-106751991167300DT-2562047788015215H",
+    "PT2\u{17F}", "PT\u{FF12}S", "PT2S\u{301}",
+  ])
+  func anISOBudgetJavaRefusesBelowZeroOrTooLongIsRefused(said: String) {
+    #expect(Settings.duration(said) == nil)
+  }
+
+  @Test func aBudgetSaidInISOIsReadFromTheEnvironment() throws {
+    let said = try Settings(environment: ["PROPTASTIC_BUDGET": " PT1M30S "])
+    #expect(said.budget == .seconds(90))
+    #expect(
+      throws: SettingError(
+        "proptastic: PROPTASTIC_BUDGET is PT-2S, and takes a duration: 500ms, 2s, 1m, 1h or PT2S: "
+          + "the most time a property may spend trying")
+    ) {
+      try Settings(environment: ["PROPTASTIC_BUDGET": "PT-2S"])
+    }
+  }
+
   @Test func aSearchsBudgetAndKeepAreReadAsSaid() throws {
     let none = try Settings(environment: [:])
     #expect(none.budget == nil && none.fuzzKeep == 1_000)
@@ -193,7 +273,7 @@ import Testing
     #expect(said.budget == .seconds(2) && said.fuzzKeep == 0)
     #expect(
       throws: SettingError(
-        "proptastic: PROPTASTIC_BUDGET is soon, and takes a duration: 500ms, 2s, 1m or 1h: the "
+        "proptastic: PROPTASTIC_BUDGET is soon, and takes a duration: 500ms, 2s, 1m, 1h or PT2S: the "
           + "most time a property may spend trying")
     ) {
       try Settings(environment: ["PROPTASTIC_BUDGET": "soon"])

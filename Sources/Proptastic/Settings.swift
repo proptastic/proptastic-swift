@@ -23,6 +23,10 @@ public enum Setting: String, CaseIterable, Sendable {
   case certainty = "CERTAINTY"
   case incomplete = "INCOMPLETE"
   case profile = "PROFILE"
+  case log = "LOG"
+  case corpusMatrix = "CORPUS_MATRIX"
+  case corpusRekey = "CORPUS_REKEY"
+  case modelUnavailableSkip = "MODEL_UNAVAILABLE_SKIP"
 
   /// The variable that sets it: `PROPTASTIC_SEED`.
   public var variable: String { "PROPTASTIC_" + rawValue }
@@ -80,6 +84,10 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_FUZZ_KEEP`: the most inputs a coverage-guided search keeps for a property in
   /// `.proptastic/fuzz/`, 1,000 unless said; 0 keeps none (decision 99).
   var fuzzKeep = 1_000
+  /// `PROPTASTIC_MODEL_UNAVAILABLE_SKIP`: whether a property whose Lean model can't start is
+  /// skipped rather than failed, `on` or `off`; on unless said, but off where `CI` is set, so a
+  /// pipeline can't go green with a model unchecked (decision 179).
+  var modelUnavailableSkips = true
   /// `PROPTASTIC_STATISTICS`: whether a pass prints what `classify` counted and the sizes drawn;
   /// off unless it says `1`, `true` or `on`.
   var statistics = false
@@ -89,6 +97,17 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_INCOMPLETE`: whether a label `require` can't tell fails the property, `fail`, or
   /// is reported on its pass, `report`, the default.
   var incompleteFails = false
+  /// `PROPTASTIC_LOG`: the file each property run appends a tab-separated line to, when it's set,
+  /// for a measuring run to read.
+  var log: String?
+  /// `PROPTASTIC_CORPUS_MATRIX`: the file a mutant's run appends whether each corpus entry caught
+  /// the mutant to, when it's set with `PROPTASTIC_MUTANT`: mutastic's record, which `proptastic
+  /// corpus --prune` keeps a minimal cover from (decision 58).
+  var corpusMatrix: String?
+  /// `PROPTASTIC_CORPUS_REKEY`: whether each stale corpus entry whose choices still decode the
+  /// same under the domains as they are now is written again under them; as it says, `true` or
+  /// not. `proptastic corpus --prune` sets it (decision 58).
+  var corpusRekey = false
 
   /// Settings as given: none set, unless named.
   public init(seed: Seed? = nil, tries: Int? = nil, shrink: Bool = true) {
@@ -117,7 +136,17 @@ public struct Settings: Equatable, Sendable {
     mutant = given(.mutant)
     models = given(.models)
     tlc = given(.tlc)
+    modelUnavailableSkips = try Self.skipsUnstarted(
+      given(.modelUnavailableSkip), ci: environment["CI"])
+    readMeasuring(given)
     try readCounts(given)
+  }
+
+  /// Reads what a measuring run and `corpus --prune` set, as `given` says them.
+  private mutating func readMeasuring(_ given: (Setting) -> String?) {
+    log = given(.log)
+    corpusMatrix = given(.corpusMatrix)
+    corpusRekey = given(.corpusRekey)?.lowercased() == "true"
   }
 
   /// Reads the counts and the budget the explain phase and a search take, as `given` says them.
@@ -199,7 +228,7 @@ public struct Settings: Equatable, Sendable {
       guard let read = Self.duration(budget) else {
         throw SettingError(
           "proptastic: \(Setting.budget.variable) is \(budget), and takes a duration: 500ms, 2s, "
-            + "1m or 1h: the most time a property may spend trying")
+            + "1m, 1h or PT2S: the most time a property may spend trying")
       }
       duration = read
     }
@@ -215,17 +244,32 @@ public struct Settings: Equatable, Sendable {
     return (duration, count)
   }
 
-  /// `500ms`, `2s`, `1m` or `1h`: ASCII digits and a unit; nil for anything else, or too long to
-  /// count in milliseconds.
+  /// `500ms`, `2s`, `1m` or `1h`, ASCII digits and a unit, or ISO-8601's `PT2S` as Java reads it
+  /// (`ISODuration`); nil for anything else, or too long to count in milliseconds.
   static func duration(_ said: String) -> Duration? {
     let units: [(suffix: String, milliseconds: Int64)] = [
       ("ms", 1), ("s", 1_000), ("m", 60_000), ("h", 3_600_000),
     ]
     guard let unit = units.first(where: { said.hasSuffix($0.suffix) }),
       let number = Choices.number(said.dropLast(unit.suffix.count)).flatMap(Int64.init(exactly:))
-    else { return nil }
+    else { return ISODuration.read(said) }
     let (milliseconds, overflow) = number.multipliedReportingOverflow(by: unit.milliseconds)
     return overflow ? nil : .milliseconds(milliseconds)
+  }
+
+  /// Whether a Lean model that can't start skips its property, as `PROPTASTIC_MODEL_UNAVAILABLE_SKIP`
+  /// says, `on` or `off`; when it's not said, unless `ci`, the `CI` variable, is set. Any other
+  /// word is refused.
+  static func skipsUnstarted(_ said: String?, ci: String?) throws(SettingError) -> Bool {
+    switch said {
+    case nil: return ci?.isEmpty ?? true
+    case "on": return true
+    case "off": return false
+    case let said?:
+      throw SettingError(
+        "proptastic: \(Setting.modelUnavailableSkip.variable) is \(said), and takes on or off: "
+          + "whether a property whose Lean model can't start is skipped")
+    }
   }
 
   /// The tries a property whose chain asks for `chain` makes: `PROPTASTIC_TRIES` over the
@@ -317,5 +361,65 @@ public struct SettingError: Error, Equatable, CustomStringConvertible {
   func said(rerun: (String) -> String?) -> String {
     seed.map { said in Seed.refusal(of: said, where: Setting.seed.variable, rerun: rerun) }
       ?? description
+  }
+}
+
+/// ISO-8601's durations, `PT2S` or `PT1M30S`, as Java's `Duration.parse` reads them, so a budget
+/// one edition takes, the others take: days, hours, minutes and seconds, in that order and each a
+/// whole number, signed or not, the seconds to nine decimals after a `.` or `,`; the whole signed
+/// or not, its letters in either case. Below zero, where Java's would end a run before its first
+/// try, or too long to count in milliseconds, it's no budget.
+enum ISODuration {
+  /// What `said` lasts; nil when it isn't such a duration, or is below zero or too long.
+  static func read(_ said: String) -> Duration? {
+    let form =
+      #/
+      (?<sign>[-+]?) [Pp]
+      (?: (?<days>[-+]?[0-9]+) [Dd] )?
+      (?<time> [Tt]
+        (?: (?<hours>[-+]?[0-9]+) [Hh] )?
+        (?: (?<minutes>[-+]?[0-9]+) [Mm] )?
+        (?: (?<seconds>[-+]?[0-9]+) (?: [.,] (?<fraction>[0-9]{0,9}) )? [Ss] )?
+      )?
+      /#
+    guard let parts = said.wholeMatch(of: form)?.output,
+      parts.days != nil || parts.time != nil,
+      parts.time == nil || parts.hours != nil || parts.minutes != nil || parts.seconds != nil,
+      let seconds = Self.seconds([
+        (parts.days, 86_400), (parts.hours, 3_600), (parts.minutes, 60), (parts.seconds, 1),
+      ])
+    else { return nil }
+    let lasts =
+      Duration.seconds(seconds)
+      + .nanoseconds(Self.nanoseconds(parts.fraction, negative: parts.seconds?.first == "-"))
+    let duration = parts.sign == "-" ? .zero - lasts : lasts
+    return duration >= .zero && duration <= .milliseconds(Int64.max) ? duration : nil
+  }
+
+  /// The seconds the parts say, each a count of its `unit` of seconds; nil where a count, or the
+  /// sum, is past what 64 bits hold, as Java's are.
+  private static func seconds(_ parts: [(said: Substring?, unit: Int64)]) -> Int64? {
+    var total: Int64 = 0
+    for part in parts {
+      guard let said = part.said else { continue }
+      guard let count = Int64(said) else { return nil }
+      let (seconds, past) = count.multipliedReportingOverflow(by: part.unit)
+      let (sum, over) = total.addingReportingOverflow(seconds)
+      guard !past, !over else { return nil }
+      total = sum
+    }
+    return total
+  }
+
+  /// The nanoseconds a fraction of a second says, its digits to the right of the point; below
+  /// zero where the seconds are, as Java reads `PT-0.5S`.
+  private static func nanoseconds(_ fraction: Substring?, negative: Bool) -> Int64 {
+    var nanoseconds: Int64 = 0
+    var place: Int64 = 100_000_000
+    for digit in (fraction ?? "").unicodeScalars {
+      nanoseconds += Int64(digit.value - ("0" as Unicode.Scalar).value) * place
+      place /= 10
+    }
+    return negative ? -nanoseconds : nanoseconds
   }
 }

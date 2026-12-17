@@ -213,6 +213,8 @@ public struct Property<each Value> {
   /// random tries, each only while those before it pass.
   private func triesRun(_ asked: Run, _ body: @escaping (repeat each Value) throws -> Void) async {
     var run = asked
+    // First, so a property that fails on an example or its saved counterexample is re-keyed too.
+    rekeyed(run)
     run.saved = run.kept?.saved()
     let armed: Search.Armed?
     do {
@@ -224,6 +226,7 @@ public struct Property<each Value> {
     guard await examplesPass(before, body) else { return }
     run.kept?.record()
     guard await savedPasses(before, body) else { return }
+    await measured(run, body)
     if let armed, let kept = run.kept {
       await searched(armed, run, kept, body)
     } else {
@@ -266,6 +269,7 @@ public struct Property<each Value> {
     else { return }
     let ranOut = run.ranOut(count, sources)
     guard run.passed(count, sources, ranOut: ranOut) else { return }
+    run.log(sources.ended(passing: count, ranOut: ranOut != nil), entries: sources.entries)
     // A pass its budget cut short tried fewer than it meant to: its budget's line says what ran.
     if ranOut == nil, let line = passLine(run, count, every: every) { run.tell(line) }
     run.passStatistics(count)
@@ -297,6 +301,7 @@ public struct Property<each Value> {
       case .discarded(let by):
         guard run.goesOn(&count, discardedBy: by, of: sources.limit) else { return nil }
       case .failed(let fault):
+        run.log(sources.ended(failing: source, after: count), entries: sources.entries)
         let found = sources.found(after: count, on: source)
         let caught = Caught(found: found, fault: fault, values: drawn(repeat each input))
         await failed(caught, after: sources.ran, run, body)

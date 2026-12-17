@@ -13,8 +13,9 @@ let package = Package(
   platforms: [.macOS(.v15), .iOS(.v18)],
   dependencies: [
     .package(path: ".."),
-    // The domains guide's other library, whose type it draws: swift-money's amounts. The docs'
-    // alone, never the library's.
+    // The domains guide's other libraries, whose types it draws: Time's dates and swift-money's
+    // amounts. The docs' alone, never the library's.
+    .package(url: "https://github.com/davedelong/time.git", exact: "1.0.3"),
     .package(url: "https://github.com/PaulRWillis/swift-money.git", exact: "0.39.1"),
   ],
   targets: [
@@ -59,12 +60,17 @@ let package = Package(
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
-    // The domains guide's type from another library: the properties that draw swift-money's
-    // amounts.
+    // The domains guide's type from another library: a desk's settlement on Time's dates, and
+    // the properties that draw Time's dates and swift-money's amounts.
+    .target(
+      name: "Settlement", dependencies: [.product(name: "Time", package: "time")],
+      swiftSettings: [.treatAllWarnings(as: .error)]),
     .testTarget(
       name: "AnotherLibraryTests",
       dependencies: [
+        "Settlement",
         .product(name: "Proptastic", package: library),
+        .product(name: "Time", package: "time"),
         .product(name: "SwiftMoneyCore", package: "swift-money"),
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]

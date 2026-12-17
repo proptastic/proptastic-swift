@@ -1,0 +1,7 @@
+✘ Test aTradeSettlesOnAWeekday() recorded an issue at AnotherLibraryTests.swift:97:1: Issue recorded
+↳ Expectation failed: !((settle(trade) → Sunday, January 4, 2026).isWeekend → true → true)
+  
+  aTradeSettlesOnAWeekday() failed after 3 tries (seed 0x5eed)
+    shrunk counterexample: Friday, January 2, 2026
+                   pin it: .example(try Fixed<Day>(region: .posix, year: 2026, month: 1, day: 2))
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'AnotherLibraryTests.AnotherLibraryFailingTests/aTradeSettlesOnAWeekday\('

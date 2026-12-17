@@ -1,4 +1,5 @@
-// The domains guide's "A type from another library": a fee that rounds to nothing.
+// The domains guide's "A type from another library": a settlement that lands on a Sunday,
+// and a fee that rounds to nothing.
 import Testing
 
 @Suite struct AnotherLibraryPagesTests {
@@ -7,8 +8,12 @@ import Testing
       "another-library",
       [
         Failing(
+          name: "settles",
+          test: "AnotherLibraryTests.AnotherLibraryFailingTests/aTradeSettlesOnAWeekday()",
+          seed: "0x5eed"),
+        Failing(
           name: "fee", test: "AnotherLibraryTests.AnotherLibraryFailingTests/aFeeIsNeverZero()",
-          seed: "0x5eed")
+          seed: "0x5eed"),
       ])
   }
 }

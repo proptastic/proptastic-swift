@@ -59,6 +59,19 @@ enum Store {
     }
   }
 
+  /// Appends `text` to the file at `path`, made if it isn't there, in one write, so processes
+  /// appending at once never interleave their lines. Whether it was all written.
+  @discardableResult
+  static func append(_ text: String, to path: String) -> Bool {
+    let descriptor = open(path, O_WRONLY | O_CREAT | O_APPEND, 0o644)
+    guard descriptor != -1 else { return false }
+    defer { close(descriptor) }
+    let bytes = Array(text.utf8)
+    return bytes.withUnsafeBytes { buffer in
+      write(descriptor, buffer.baseAddress, buffer.count) == buffer.count
+    }
+  }
+
   /// Deletes `file`; none there is no error.
   static func delete(_ file: URL) throws(FileError) {
     guard unlink(file.path) == 0 || errno == ENOENT else {
