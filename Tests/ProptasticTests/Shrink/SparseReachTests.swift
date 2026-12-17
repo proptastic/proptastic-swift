@@ -71,6 +71,14 @@ private func isLeap(_ year: Int) -> Bool {
     #expect(candidates == divided + [[200, 2]])
   }
 
+  @Test func aProbeThatKeepsOneChoiceMadeProgressThoughTheNextKeepsNone() async {
+    let start = bare(under(1000, [800, 7]))
+    #expect(await madeProgress(start, failing: [[200, 7]]) { await $0.divideEach() })
+    #expect(await madeProgress(start, failing: [[3, 7]]) { await $0.scanEachUp() })
+    #expect(!(await madeProgress(start, failing: []) { await $0.divideEach() }))
+    #expect(!(await madeProgress(start, failing: []) { await $0.scanEachUp() }))
+  }
+
   @Test func aChoiceBelowThreeIsNeverDividedToNothing() async {
     #expect(await ran(bare(under(9, [2, 0]))) { await $0.divideEach() }.isEmpty)
     #expect(!(await madeProgress(bare(under(9, [2])), failing: []) { await $0.divideEach() }))
