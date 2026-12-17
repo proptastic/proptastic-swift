@@ -7,8 +7,9 @@ public struct Model: Equatable, Sendable {
   enum Program: Equatable, Sendable {
     /// An executable and its arguments.
     case command(executable: String, arguments: [String])
-    /// A Lake project's executable: the project, or where models go when it's nil.
-    case lean(project: String?, executable: String)
+    /// A Lake project's executable: the project, or where models go when it's nil, and the
+    /// model's name, which a skip says when the program can't start (decision 179).
+    case lean(project: String?, executable: String, name: String)
   }
 
   let program: Program
@@ -24,16 +25,17 @@ public func command(_ executable: String, _ arguments: String...) -> Model {
 /// A Lean model, which Lean's Lake built (decision 36), by its name: the program Lake built in
 /// `models/lean`, `lean("TradingDesk")`, the program being the name in lower case with a hyphen
 /// where a lower-case letter or a digit meets a capital, as `lake new` names one (`TradingDesk` is
-/// `trading-desk`); `PROPTASTIC_MODELS` moves the directory. A model that isn't built fails the
-/// property, naming how to build it.
+/// `trading-desk`); `PROPTASTIC_MODELS` moves the directory. A model that isn't built skips the
+/// property, naming how to build it, or fails it under `CI` or where
+/// `PROPTASTIC_MODEL_UNAVAILABLE_SKIP=off` (decision 179).
 public func lean(_ name: String) -> Model {
-  Model(program: .lean(project: nil, executable: Model.executable(for: name)))
+  Model(program: .lean(project: nil, executable: Model.executable(for: name), name: name))
 }
 
 /// A Lean model by a Lake project's path, from the package's root, and the executable in it:
-/// `lean("models/lean", "trading-desk")`.
+/// `lean("models/lean", "trading-desk")`, which a skip calls by its executable's name.
 public func lean(_ project: String, _ executable: String) -> Model {
-  Model(program: .lean(project: project, executable: executable))
+  Model(program: .lean(project: project, executable: executable, name: executable))
 }
 
 extension Model {

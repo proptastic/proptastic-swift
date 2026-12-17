@@ -48,6 +48,30 @@ import Testing
     #expect(kept.dir == nil && kept.corpus == nil)
   }
 
+  @Test func anUnstartedLeanModelSkipsUnlessCIOrTheSwitchSaysOff() throws {
+    let skips = { (environment: [String: String]) in
+      try Settings(environment: environment).modelUnavailableSkips
+    }
+    #expect(try skips([:]))
+    #expect(try skips(["CI": ""]))
+    #expect(try !skips(["CI": "true"]))
+    #expect(try !skips(["PROPTASTIC_MODEL_UNAVAILABLE_SKIP": "off"]))
+    #expect(try skips(["PROPTASTIC_MODEL_UNAVAILABLE_SKIP": " on "]))
+    #expect(try skips(["CI": "1", "PROPTASTIC_MODEL_UNAVAILABLE_SKIP": "on"]))
+    #expect(try !skips(["CI": "1", "PROPTASTIC_MODEL_UNAVAILABLE_SKIP": "off"]))
+  }
+
+  @Test(arguments: ["ON", "true", "1", "skip"])
+  func theSkipSwitchTakesOnlyOnOrOff(said: String) {
+    #expect(
+      throws: SettingError(
+        "proptastic: PROPTASTIC_MODEL_UNAVAILABLE_SKIP is \(said), and takes on or off: whether a "
+          + "property whose Lean model can't start is skipped")
+    ) {
+      try Settings(environment: ["PROPTASTIC_MODEL_UNAVAILABLE_SKIP": said])
+    }
+  }
+
   @Test func theProfileIsReadInAnyCaseAndLocalUnlessSaid() throws {
     #expect(try Settings(environment: [:]).profile == .local)
     #expect(try Settings(environment: ["PROPTASTIC_PROFILE": " PR "]).profile == .pr)
@@ -121,9 +145,24 @@ import Testing
         "PROPTASTIC_MODELS",
         "PROPTASTIC_BUDGET", "PROPTASTIC_FUZZ_KEEP", "PROPTASTIC_TLC", "PROPTASTIC_STATISTICS",
         "PROPTASTIC_CERTAINTY", "PROPTASTIC_INCOMPLETE", "PROPTASTIC_PROFILE",
+        "PROPTASTIC_LOG", "PROPTASTIC_CORPUS_MATRIX", "PROPTASTIC_CORPUS_REKEY",
+        "PROPTASTIC_MODEL_UNAVAILABLE_SKIP",
       ])
     #expect(try Settings(environment: ["PROPTASTIC_TLC": "tlc.jar"]).tlc == "tlc.jar")
     #expect(try Settings(environment: [:]).tlc == nil)
+  }
+
+  @Test func whatAMeasuringRunSetsIsReadAsSaid() throws {
+    let measuring = try Settings(environment: [
+      "PROPTASTIC_LOG": " runs.tsv ", "PROPTASTIC_CORPUS_MATRIX": "matrix.tsv",
+      "PROPTASTIC_CORPUS_REKEY": "True",
+    ])
+    #expect(measuring.log == "runs.tsv")
+    #expect(measuring.corpusMatrix == "matrix.tsv")
+    #expect(measuring.corpusRekey)
+    let unset = try Settings(environment: ["PROPTASTIC_CORPUS_REKEY": "yes"])
+    #expect(unset.log == nil && unset.corpusMatrix == nil && !unset.corpusRekey)
+    #expect(!Settings().corpusRekey)
   }
 
   @Test func redrawsAreTwentyUnlessSaidAndZeroTurnsThemOff() throws {

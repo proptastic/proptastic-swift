@@ -23,6 +23,10 @@ public enum Setting: String, CaseIterable, Sendable {
   case certainty = "CERTAINTY"
   case incomplete = "INCOMPLETE"
   case profile = "PROFILE"
+  case log = "LOG"
+  case corpusMatrix = "CORPUS_MATRIX"
+  case corpusRekey = "CORPUS_REKEY"
+  case modelUnavailableSkip = "MODEL_UNAVAILABLE_SKIP"
 
   /// The variable that sets it: `PROPTASTIC_SEED`.
   public var variable: String { "PROPTASTIC_" + rawValue }
@@ -80,6 +84,10 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_FUZZ_KEEP`: the most inputs a coverage-guided search keeps for a property in
   /// `.proptastic/fuzz/`, 1,000 unless said; 0 keeps none (decision 99).
   var fuzzKeep = 1_000
+  /// `PROPTASTIC_MODEL_UNAVAILABLE_SKIP`: whether a property whose Lean model can't start is
+  /// skipped rather than failed, `on` or `off`; on unless said, but off where `CI` is set, so a
+  /// pipeline can't go green with a model unchecked (decision 179).
+  var modelUnavailableSkips = true
   /// `PROPTASTIC_STATISTICS`: whether a pass prints what `classify` counted and the sizes drawn;
   /// off unless it says `1`, `true` or `on`.
   var statistics = false
@@ -89,6 +97,17 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_INCOMPLETE`: whether a label `require` can't tell fails the property, `fail`, or
   /// is reported on its pass, `report`, the default.
   var incompleteFails = false
+  /// `PROPTASTIC_LOG`: the file each property run appends a tab-separated line to, when it's set,
+  /// for a measuring run to read.
+  var log: String?
+  /// `PROPTASTIC_CORPUS_MATRIX`: the file a mutant's run appends whether each corpus entry caught
+  /// the mutant to, when it's set with `PROPTASTIC_MUTANT`: mutastic's record, which `proptastic
+  /// corpus --prune` keeps a minimal cover from (decision 58).
+  var corpusMatrix: String?
+  /// `PROPTASTIC_CORPUS_REKEY`: whether each stale corpus entry whose choices still decode the
+  /// same under the domains as they are now is written again under them; as it says, `true` or
+  /// not. `proptastic corpus --prune` sets it (decision 58).
+  var corpusRekey = false
 
   /// Settings as given: none set, unless named.
   public init(seed: Seed? = nil, tries: Int? = nil, shrink: Bool = true) {
@@ -117,7 +136,17 @@ public struct Settings: Equatable, Sendable {
     mutant = given(.mutant)
     models = given(.models)
     tlc = given(.tlc)
+    modelUnavailableSkips = try Self.skipsUnstarted(
+      given(.modelUnavailableSkip), ci: environment["CI"])
+    readMeasuring(given)
     try readCounts(given)
+  }
+
+  /// Reads what a measuring run and `corpus --prune` set, as `given` says them.
+  private mutating func readMeasuring(_ given: (Setting) -> String?) {
+    log = given(.log)
+    corpusMatrix = given(.corpusMatrix)
+    corpusRekey = given(.corpusRekey)?.lowercased() == "true"
   }
 
   /// Reads the counts and the budget the explain phase and a search take, as `given` says them.
@@ -226,6 +255,21 @@ public struct Settings: Equatable, Sendable {
     else { return nil }
     let (milliseconds, overflow) = number.multipliedReportingOverflow(by: unit.milliseconds)
     return overflow ? nil : .milliseconds(milliseconds)
+  }
+
+  /// Whether a Lean model that can't start skips its property, as `PROPTASTIC_MODEL_UNAVAILABLE_SKIP`
+  /// says, `on` or `off`; when it's not said, unless `ci`, the `CI` variable, is set. Any other
+  /// word is refused.
+  static func skipsUnstarted(_ said: String?, ci: String?) throws(SettingError) -> Bool {
+    switch said {
+    case nil: return ci?.isEmpty ?? true
+    case "on": return true
+    case "off": return false
+    case let said?:
+      throw SettingError(
+        "proptastic: \(Setting.modelUnavailableSkip.variable) is \(said), and takes on or off: "
+          + "whether a property whose Lean model can't start is skipped")
+    }
   }
 
   /// The tries a property whose chain asks for `chain` makes: `PROPTASTIC_TRIES` over the
