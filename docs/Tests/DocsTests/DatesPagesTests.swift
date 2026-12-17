@@ -1,4 +1,4 @@
-// "Dates and times": the leap day, stepping from a weekend, a clock that
+// "Dates and times": the leap day, a month on and back, stepping from a weekend, a clock that
 // goes backwards, and a spreadsheet's serials.
 import Testing
 
@@ -7,30 +7,17 @@ import Testing
     try failures(
       "dates",
       [
-        Failing(
-          name: "a-year-on",
-          test: "DatesTests.DatesFailingTests/aCertificateIsValidForAYear()",
-          seed: "0x5eed"),
-        Failing(
-          name: "plus-months",
-          test: "DatesTests.DatesFailingTests/aMonthOnAndBackIsTheSameDay()",
-          seed: "0x5eed"),
-        Failing(
-          name: "there-and-back",
-          test: "DatesTests.DatesFailingTests/steppingThereAndBackReturns()",
-          seed: "0x5eed"),
-        Failing(
-          name: "clock-backwards",
-          test: "DatesTests.DatesFailingTests/aRunNeverTakesLessThanNothing()",
-          seed: "0x5eed"),
-        Failing(
-          name: "importing-cells",
-          test: "DatesTests.DatesFailingTests/anImportedCellExportsAsItWas()",
-          seed: "0x5eed"),
-        Failing(
-          name: "serial-nanoseconds",
-          test: "DatesTests.DatesFailingTests/aCellsDateRoundTripsToTheNanosecond()",
-          seed: "0x5eed"),
+        dates("a-year-on", "aCertificateIsValidForAYear()"),
+        dates("plus-months", "aMonthOnAndBackIsTheSameDay()"),
+        dates("there-and-back", "steppingThereAndBackReturns()"),
+        dates("clock-backwards", "aRunNeverTakesLessThanNothing()"),
+        dates("importing-cells", "anImportedCellExportsAsItWas()"),
+        dates("serial-nanoseconds", "aCellsDateRoundTripsToTheNanosecond()"),
       ])
   }
+}
+
+/// The capture `name`: the dates page's failing test `test`, by its function, at seed 0x5eed.
+private func dates(_ name: String, _ test: String) -> Failing {
+  Failing(name: name, test: "DatesTests.DatesFailingTests/\(test)", seed: "0x5eed")
 }
