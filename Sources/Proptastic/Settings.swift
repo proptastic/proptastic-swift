@@ -228,7 +228,7 @@ public struct Settings: Equatable, Sendable {
       guard let read = Self.duration(budget) else {
         throw SettingError(
           "proptastic: \(Setting.budget.variable) is \(budget), and takes a duration: 500ms, 2s, "
-            + "1m or 1h: the most time a property may spend trying")
+            + "1m, 1h or PT2S: the most time a property may spend trying")
       }
       duration = read
     }
@@ -244,15 +244,15 @@ public struct Settings: Equatable, Sendable {
     return (duration, count)
   }
 
-  /// `500ms`, `2s`, `1m` or `1h`: ASCII digits and a unit; nil for anything else, or too long to
-  /// count in milliseconds.
+  /// `500ms`, `2s`, `1m` or `1h`, ASCII digits and a unit, or ISO-8601's `PT2S` as Java reads it
+  /// (`ISODuration`); nil for anything else, or too long to count in milliseconds.
   static func duration(_ said: String) -> Duration? {
     let units: [(suffix: String, milliseconds: Int64)] = [
       ("ms", 1), ("s", 1_000), ("m", 60_000), ("h", 3_600_000),
     ]
     guard let unit = units.first(where: { said.hasSuffix($0.suffix) }),
       let number = Choices.number(said.dropLast(unit.suffix.count)).flatMap(Int64.init(exactly:))
-    else { return nil }
+    else { return ISODuration.read(said) }
     let (milliseconds, overflow) = number.multipliedReportingOverflow(by: unit.milliseconds)
     return overflow ? nil : .milliseconds(milliseconds)
   }
@@ -361,5 +361,65 @@ public struct SettingError: Error, Equatable, CustomStringConvertible {
   func said(rerun: (String) -> String?) -> String {
     seed.map { said in Seed.refusal(of: said, where: Setting.seed.variable, rerun: rerun) }
       ?? description
+  }
+}
+
+/// ISO-8601's durations, `PT2S` or `PT1M30S`, as Java's `Duration.parse` reads them, so a budget
+/// one edition takes, the others take: days, hours, minutes and seconds, in that order and each a
+/// whole number, signed or not, the seconds to nine decimals after a `.` or `,`; the whole signed
+/// or not, its letters in either case. Below zero, where Java's would end a run before its first
+/// try, or too long to count in milliseconds, it's no budget.
+enum ISODuration {
+  /// What `said` lasts; nil when it isn't such a duration, or is below zero or too long.
+  static func read(_ said: String) -> Duration? {
+    let form =
+      #/
+      (?<sign>[-+]?) [Pp]
+      (?: (?<days>[-+]?[0-9]+) [Dd] )?
+      (?<time> [Tt]
+        (?: (?<hours>[-+]?[0-9]+) [Hh] )?
+        (?: (?<minutes>[-+]?[0-9]+) [Mm] )?
+        (?: (?<seconds>[-+]?[0-9]+) (?: [.,] (?<fraction>[0-9]{0,9}) )? [Ss] )?
+      )?
+      /#
+    guard let parts = said.wholeMatch(of: form)?.output,
+      parts.days != nil || parts.time != nil,
+      parts.time == nil || parts.hours != nil || parts.minutes != nil || parts.seconds != nil,
+      let seconds = Self.seconds([
+        (parts.days, 86_400), (parts.hours, 3_600), (parts.minutes, 60), (parts.seconds, 1),
+      ])
+    else { return nil }
+    let lasts =
+      Duration.seconds(seconds)
+      + .nanoseconds(Self.nanoseconds(parts.fraction, negative: parts.seconds?.first == "-"))
+    let duration = parts.sign == "-" ? .zero - lasts : lasts
+    return duration >= .zero && duration <= .milliseconds(Int64.max) ? duration : nil
+  }
+
+  /// The seconds the parts say, each a count of its `unit` of seconds; nil where a count, or the
+  /// sum, is past what 64 bits hold, as Java's are.
+  private static func seconds(_ parts: [(said: Substring?, unit: Int64)]) -> Int64? {
+    var total: Int64 = 0
+    for part in parts {
+      guard let said = part.said else { continue }
+      guard let count = Int64(said) else { return nil }
+      let (seconds, past) = count.multipliedReportingOverflow(by: part.unit)
+      let (sum, over) = total.addingReportingOverflow(seconds)
+      guard !past, !over else { return nil }
+      total = sum
+    }
+    return total
+  }
+
+  /// The nanoseconds a fraction of a second says, its digits to the right of the point; below
+  /// zero where the seconds are, as Java reads `PT-0.5S`.
+  private static func nanoseconds(_ fraction: Substring?, negative: Bool) -> Int64 {
+    var nanoseconds: Int64 = 0
+    var place: Int64 = 100_000_000
+    for digit in (fraction ?? "").unicodeScalars {
+      nanoseconds += Int64(digit.value - ("0" as Unicode.Scalar).value) * place
+      place /= 10
+    }
+    return negative ? -nanoseconds : nanoseconds
   }
 }
