@@ -41,6 +41,15 @@ public struct StatefulProperty<S> {
     return stateful
   }
 
+  /// Its own name, `.id("purse-steps")`: letters, digits, `.`, `_` and `-`. Its corpus is keyed
+  /// on it, not the test's name, so renaming or moving the test keeps its entries.
+  public func id(_ name: String) -> Self {
+    var stateful = self
+    stateful.property = property.id(name)
+    stateful.refusal = refusal ?? stateful.property.refusal
+    return stateful
+  }
+
   /// Steps to take, in order, before the random tries: each `step("deposit", "alice", 1 as
   /// Int64)`, as a failure's `pin it:` line gives them.
   public func example(_ pinned: Step...) -> Self {
@@ -50,6 +59,29 @@ public struct StatefulProperty<S> {
     } catch {
       stateful.refusal = refusal ?? error.reason
     }
+    return stateful
+  }
+
+  /// Steps as records to take, in order, before the random tries: each a value of the domain
+  /// `steps(start, domain, take)` draws them from, `Operation.deposit(to: "alice", amount: 1 as
+  /// Int64)`, as a failure's `pin it:` line gives them.
+  public func example<each R>(_ records: repeat each R) -> Self {
+    var given: [Any] = []
+    repeat given.append(each records)
+    var stateful = self
+    do throws(Refused) {
+      stateful.property = property.example(try steps.pinned(records: given))
+    } catch {
+      stateful.refusal = refusal ?? error.reason
+    }
+    return stateful
+  }
+
+  /// Says a health check is fine for it, and why, as a property's `.allow(…)` does.
+  public func allow(_ check: String, _ reason: String) -> Self {
+    var stateful = self
+    stateful.property = property.allow(check, reason)
+    stateful.refusal = refusal ?? stateful.property.refusal
     return stateful
   }
 

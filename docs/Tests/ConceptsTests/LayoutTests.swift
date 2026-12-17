@@ -1,4 +1,4 @@
-// Failure output: a counterexample too long for its line, and a name shown safely.
+// Failure output: a long counterexample, a name shown safely, and a test's display name.
 import Proptastic
 import Testing
 
@@ -24,6 +24,15 @@ struct LayoutTests {
   @Test func aNameHasNoControlCharacters() async {
     let names = strings().from("ab\(rightToLeft)")
     await forAll(names).check { name in #expect(!name.contains(rightToLeft)) }
+  }
+  // end snippet
+
+  // snippet: a-test-shown-by-name
+  @Suite struct WhenSorting {
+    @Test("sorting keeps every element") func keepsSizeNamed() async {
+      let numbers = lists(integers())
+      await forAll(numbers).check { xs in #expect(Set(xs).count == xs.count) }
+    }
   }
   // end snippet
 }

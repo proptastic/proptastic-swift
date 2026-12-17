@@ -119,8 +119,32 @@ func trappingFrom5() -> Children {
         """)
   }
 
+  @Test func aSearchedTryThatCrashedIsReplayedAsTheSearchsTryFromItsSeed() async throws {
+    let package = try Package()
+    let reports = await reported { reporting in
+      guard let run = try? keptRun(reporting, in: package, ["PROPTASTIC_SHRINK": "false"])
+      else { return }
+      let trying = Trying.searched(
+        seed: Seed(0x1282c5cd2debcee8), number: 2_400, choices: Choices(under(9, [7])))
+      _ = await forAll(Digits()).reportedCrash(trying, run, trappingFrom5())
+    }
+    #expect(
+      try #require(reports.only) == """
+        A.swift:1: Fatal error: 7
+
+        aSearchedTryThatCrashedIsReplayedAsTheSearchsTryFromItsSeed() crashed on try 2,400 of a \
+        search (seed 0x1282c5cd2debcee8), replayed in 1 child process
+          counterexample: 7
+                  pin it: .example(7 as UInt64)
+        """)
+    let event = try package.event()
+    #expect(event["tries"] as? Int == 2_400)
+    #expect(event["seed"] as? String == "0x1282c5cd2debcee8")
+  }
+
   @Test(arguments: [
     Trying.example(1), .random(seed: Seed(0x5eed), index: 0), .choices(Choices(under(9, [3]))),
+    .searched(seed: Seed(0x1), number: 3, choices: Choices(under(9, [3]))),
   ])
   func aCrashThatDoesntHappenAgainIsForgottenAndTheRunGoesOn(trying: Trying) async throws {
     let package = try Package()
@@ -289,7 +313,9 @@ func trappingFrom5() -> Children {
     let seen = Seen()
     let calls = Calls()
     _ = await reported { reporting in
-      await forAll(Digits()).example(4).seed(0x5eed).tries(2).check(
+      await forAll(Digits()).example(4).seed(0x5eed).tries(2).allow(
+        "nondeterministic", "it counts its tries"
+      ).check(
         reporting: reporting, keeping: package.origin
       ) { _ in
         seen.add(contents(kept.running) ?? "none")
@@ -330,6 +356,8 @@ func trappingFrom5() -> Children {
     #expect(
       try await ranAsChild(property, Running(at: at, trying: .choices(choices("7/9")))) == ["7"])
     #expect(try await ranAsChild(property, Running(at: at, trying: .example(2))) == ["4"])
+    let searched = Trying.searched(seed: Seed(0x1), number: 9, choices: try choices("8/9"))
+    #expect(try await ranAsChild(property, Running(at: at, trying: searched)) == ["8"])
   }
 
   @Test func aChildLeavesNoCoreDump() async throws {

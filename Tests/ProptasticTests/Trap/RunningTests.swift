@@ -14,11 +14,14 @@ import Testing
     #expect(
       Running(at: at, trying: .choices(choices), crashed: true).text
         == "at=\(at)\nchoices=1/9 0/1\ncrashed\n")
+    #expect(
+      Running(at: at, trying: .searched(seed: Seed(0x5eed), number: 2_400, choices: choices)).text
+        == "at=\(at)\nsearch=0x5eed\ntry=2400\nchoices=1/9 0/1\n")
   }
 
   @Test(arguments: [
     Trying.example(1), .random(seed: Seed(0x5eed), index: 0), .choices(Choices(under(9, [7, 0]))),
-    .choices(Choices([])),
+    .choices(Choices([])), .searched(seed: Seed(0x1), number: 1, choices: Choices(under(9, [7]))),
   ])
   func eachTryIsReadAsItsWritten(trying: Trying) {
     let written = Running(at: "A.swift:1", trying: trying)
@@ -31,6 +34,8 @@ import Testing
     "example=1\n", "at=A.swift:1\n", "at=A.swift:1\nseed=0x5eed\n", "at=A.swift:1\ntry=3\n",
     "at=A.swift:1\nseed=5eed\ntry=3\n", "at=A.swift:1\nseed=0x5eed\ntry=three\n",
     "at=A.swift:1\nexample=one\n", "at=A.swift:1\nchoices=1 /9\n",
+    "at=A.swift:1\nsearch=0x1\nchoices=1/9\n", "at=A.swift:1\nsearch=1\ntry=2\nchoices=1/9\n",
+    "at=A.swift:1\nsearch=0x1\ntry=2\n",
   ])
   func aFileThatDoesntSayWhereAndWhichTryIsNone(text: String) {
     #expect(Running(parsing: text) == nil)

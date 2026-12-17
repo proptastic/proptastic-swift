@@ -56,7 +56,7 @@ struct ManifestProperty: Equatable {
   var id: String
   /// The module and suites.
   var `class`: String
-  /// The test's name, as a failure's header prints it.
+  /// The test's name, as a failure's header prints it, before any display name.
   var method: String
   /// The name the random stream is keyed on.
   var signature: String
@@ -79,11 +79,17 @@ struct ManifestProperty: Equatable {
   /// The host's task that ran it, nil where the edition can't tell (decision 75): written only
   /// when there's one.
   var task: String?
+  /// The name the test's framework shows for it, where the code gives one, `@Test("…")`: written
+  /// last, null where there's none (decision 180).
+  var displayName: String?
 
   /// A place in a test's source: its file as `#fileID` gives it, and the line.
   struct Place: Equatable {
     var path: String
     var line: Int
+
+    /// As the manifest's `at` and an event's `location` write it: `{"path":…,"line":…}`.
+    var json: JSON { .object([("path", .string(path)), ("line", .number(line))]) }
   }
 
   /// The line the manifest writes.
@@ -92,12 +98,10 @@ struct ManifestProperty: Equatable {
       ("id", .string(id)), ("class", .string(`class`)), ("method", .string(method)),
       ("signature", .string(signature)), ("key", .string(key)), ("domains", .string(domains)),
       ("seed", .string(seed)), ("seeded", .string(seeded)), ("tries", .number(tries)),
-      ("budget", .optional(budget)), ("profile", .string(profile)),
-      (
-        "at", at.map { .object([("path", .string($0.path)), ("line", .number($0.line))]) } ?? .null
-      ),
+      ("budget", .optional(budget)), ("profile", .string(profile)), ("at", at.map(\.json) ?? .null),
     ]
     if let task { fields.append(("task", .string(task))) }
+    fields.append(("displayName", .optional(displayName)))
     return .object(fields)
   }
 }
@@ -119,6 +123,6 @@ extension ManifestProperty {
     self.init(
       id: id, class: kind, method: method, signature: signature, key: key, domains: domains,
       seed: seed, seeded: seeded, tries: tries, budget: text("budget"), profile: profile, at: at,
-      task: text("task"))
+      task: text("task"), displayName: text("displayName"))
   }
 }

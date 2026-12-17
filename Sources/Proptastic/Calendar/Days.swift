@@ -22,6 +22,8 @@ struct Days {
   let days: AllowedDays
   /// Each edge class's members, nearest the anchor first.
   let edges: [[Day]]
+  /// The choices that draw each edge as one: its first class's, then its place in it.
+  let asEdges: [Day: [UInt64]]
   /// Each draw's offset from the anchor's index, from 0 outwards.
   let offsets: Whole
   /// The index of the allowed day nearest the anchor.
@@ -40,6 +42,7 @@ struct Days {
     anchor = days.nearest(anchorDay)
     offsets = Whole(min: offsetKey(-anchor), max: offsetKey(days.count - 1 - anchor), zero: signBit)
     edges = CalendarEdges.of(days, anchor: anchorDay)
+    asEdges = edgeChoices(edges)
   }
 
   /// The days from `low` to `high` that none of `leaving` leaves out, a domain written as
@@ -61,12 +64,25 @@ struct Days {
 
   /// Whether it's an edge; an edge's class and its member; else its offset from the anchor, each
   /// as likely as another, as the calendar's edges are its own.
+  /// An edge says the choices that draw it plainly, and a plain day that is an edge says its
+  /// edge's, so a counterexample shrinks among its class, then out of it to any day nearer the
+  /// anchor that fails (decision 80).
   func draw(_ source: Source) -> Day {
+    let mark = source.mark
     if source.edge(calendarEdgeShare) {
       let members = edges[Int(source.even(UInt64(edges.count - 1)))]
-      return members[Int(source.even(UInt64(members.count - 1)))]
+      let edge = members[Int(source.even(UInt64(members.count - 1)))]
+      source.plainly(from: mark, checked(source, edge, plainChoices(of: edge)))
+      return edge
     }
-    return days.at(anchor + Int64(Int128(bitPattern: offsets.evenly(source) ^ signBit)))
+    let day = days.at(anchor + Int64(Int128(bitPattern: offsets.evenly(source) ^ signBit)))
+    source.asEdge(from: mark, checked(source, day, asEdges[day]))
+    return day
+  }
+
+  /// The choices `from`, with their bounds, if they draw `day`: as `Source.checked` says.
+  private func checked(_ source: Source, _ day: Day, _ from: [UInt64]?) -> [Choice]? {
+    source.checked(domain { [self] replay in draw(replay) }, draws: day, from: from, same: ==)
   }
 
   /// The choices that draw `day` with no edge: no edge, then its offset from the anchor among
@@ -76,6 +92,18 @@ struct Days {
     guard days.at(index) == day else { return nil }
     return offsets.choices(of: offsetKey(index - anchor)).map { offset in [0] + offset }
   }
+}
+
+/// The choices that draw each of `edges`' members as an edge, by the first class it's in: an edge,
+/// the class, then the member's place.
+func edgeChoices(_ edges: [[Day]]) -> [Day: [UInt64]] {
+  var choices: [Day: [UInt64]] = [:]
+  for (kind, members) in edges.enumerated() {
+    for (place, member) in members.enumerated() where choices[member] == nil {
+      choices[member] = [1, UInt64(kind), UInt64(place)]
+    }
+  }
+  return choices
 }
 
 /// A signed offset's key, as `Whole` orders them.

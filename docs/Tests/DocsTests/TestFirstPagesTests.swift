@@ -1,4 +1,4 @@
-// Test first, and its refactor: each red as it prints.
+// Test first, and its refactor: each red as it prints, and the first in the agent format.
 import Testing
 
 @Suite struct TestFirstPagesTests {
@@ -10,6 +10,9 @@ import Testing
           name: "stub", test: "PagingTests.StubTests/everyItemHasAPlace()", seed: "0x5eed"),
         Failing(
           name: "pinned", test: "PagingTests.PinnedTests/everyItemHasAPlace()", seed: "0x5eed"),
+        Failing(
+          name: "agent", test: "PagingTests.StubTests/everyItemHasAPlace()", seed: "0x5eed",
+          under: ["PROPTASTIC_AGENT": "1"]),
         Failing(
           name: "constant", test: "PagingTests.ConstantTests/everyItemHasAPlace()", seed: "0x5eed"),
         Failing(

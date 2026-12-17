@@ -1,0 +1,12 @@
+✘ Test halfTheLongerBasketsHoldTwenty() recorded an issue at ClassifyTests.swift:59:1: Issue recorded
+↳ [1mhalfTheLongerBasketsHoldTwenty()[0m covered too little in 3,200 tries (seed [36m0x5eed[0m)
+    too rare: "twenty items or more" in 1,225 of 3,200 tries (38.3%), needs 50%
+       [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.RequireTests/halfTheLongerBasketsHoldTwenty\('[0m
+    [33m! draw it more often: weighted(…), .edges(…), averageSize(…) or a domain of its own[0m
+      [33mor check one input you know every run: .example(…), in place of require[0m
+  
+    classify                tries
+    twenty items or more    1,225   38.3%  ███████▋
+  
+    sizes          p50   p90   p99
+    the value       14    48    97

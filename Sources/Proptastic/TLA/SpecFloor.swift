@@ -2,13 +2,14 @@ extension SpecFollowing: Floor {
   /// `followed spec Reserve 1 on 100 runs (TLC: 154 states, 57 of 204 edges reached) · actions
   /// Reserve 118 · … · left the model 0%`, then how sure it is of runs drawn as these were, from
   /// the `random` runs it passed, and a warning when over half the changing steps left the model.
-  func claim(random: Int, pointed: Pointed) -> String {
+  func claim(random: Int, pointed: Pointed, explain: Bool) -> String {
     let share = Self.share(left, of: changed + left)
     let claim =
       "followed \(named) on \(counted(runs, "run", "runs")) (TLC: \(grouped(graph.states.count)) "
       + "states, \(grouped(reached.count)) of \(grouped(graph.edges)) edges reached) · actions "
       + actions.listed(taken) + " · left the model \(share)%"
-    return claim + HowSure.told(random, of: .runs, pointed: pointed) + Self.warned(share)
+    let told = HowSure.told(random, of: .runs, pointed: pointed, explain: explain)
+    return claim + told + Self.warned(share)
   }
 
   /// The spec's actions, as a pass counts them and the floor holds them.
@@ -137,9 +138,9 @@ struct SpecActions {
 /// What a run follows checks after its tries, before a pass says it passed: a model's outcomes, or
 /// a spec's actions.
 protocol Floor: AnyObject {
-  /// What a pass checked, and how sure it is from the `random` tries it passed, pointing to the
-  /// guide the first time `pointed` is asked.
-  func claim(random: Int, pointed: Pointed) -> String
+  /// What a pass checked, and how sure it is from the `random` tries it passed, in its long form
+  /// when `explain`, pointing to the guide the first time `pointed` is asked.
+  func claim(random: Int, pointed: Pointed, explain: Bool) -> String
 
   /// What the run fails with when the tries said less than a pass would claim, saying how to see
   /// it again from `seed` and the `rerun` line; nil when they didn't.

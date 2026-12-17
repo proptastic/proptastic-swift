@@ -1,4 +1,4 @@
-✘ Test theBuiltBankKeepsItsBooks() recorded an issue at StatefulTests.swift:122:1: Issue recorded
+✘ Test theBuiltBankKeepsItsBooks() recorded an issue at StatefulTests.swift:151:1: Issue recorded
 ↳ invariant "money is conserved" broke after step 3: withdraw("alice", 1)
   
   theBuiltBankKeepsItsBooks() failed after 9 tries (seed 0x1)

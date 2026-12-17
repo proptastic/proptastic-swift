@@ -31,6 +31,9 @@ struct Stopwatch: Sendable {
 
   /// The stopwatch a run starts.
   @TaskLocal static var current = continuous
+
+  /// The stopwatch each random draw starts, for the `slow` health check.
+  @TaskLocal static var drawing = continuous
 }
 
 /// Where a run's budget ran out before its tries did: the budget, and the tries it was allowed.
@@ -55,7 +58,8 @@ extension Run {
   /// `proptastic: fee() passed 40 of 100 tries before its budget of 2s ran out`: the tries
   /// `count` says passed, of those it was allowed.
   func budgetLine(_ ranOut: RanOut, _ count: Count) -> String {
-    "proptastic: \(name) passed \(grouped(count.tried)) of \(counted(ranOut.limit, "try", "tries")) "
-      + "before its budget of \(Budget.said(ranOut.budget)) ran out"
+    "proptastic: \(shown) passed \(grouped(count.tried)) of "
+      + "\(counted(ranOut.limit, "try", "tries")) before its budget of "
+      + "\(Budget.said(ranOut.budget)) ran out"
   }
 }

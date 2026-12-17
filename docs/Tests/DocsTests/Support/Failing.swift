@@ -19,6 +19,8 @@ struct Failing {
   let seed: String
   /// The variables it runs under, beyond the seed's.
   var under: [String: String] = [:]
+  /// The name Swift Testing shows it by, `@Test("…")`'s, where it has one.
+  var shownAs: String?
   /// The framework that runs it.
   var framework: Framework = .swiftTesting
   /// The one system it's captured on, where what's printed around proptastic's report is the
@@ -93,7 +95,7 @@ private func issue(of property: Failing, under: [String: String], page: String) 
     case .swiftTesting:
       (
         printed.components(separatedBy: " recorded an issue at ").count - 1,
-        Printed.issue(in: printed, of: property.test)
+        Printed.issue(in: printed, of: property.test, shownAs: property.shownAs)
       )
     case .xctest:
       (

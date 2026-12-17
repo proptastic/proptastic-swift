@@ -1,4 +1,5 @@
-// "Async code": takes from a shelf on two threads' tasks, the race found and pinned.
+// "Async code": takes from a shelf on two threads' tasks, the race found and pinned, and the fix's
+// pass.
 import Testing
 
 @Suite struct AsyncPagesTests {
@@ -11,6 +12,12 @@ import Testing
       [
         failing("at-once", "takesAtOnceKeepTheShelf"),
         failing("pinned", "takesAtOnceKeepTheShelfPinned"),
+      ])
+    try passes(
+      "async-code-passes",
+      [
+        Failing(
+          name: "fixed", test: "StepsTests.AsyncPassesTests/theFixKeepsTheShelf()", seed: "0x90")
       ])
   }
 }

@@ -48,6 +48,24 @@ private var years: Property<UInt64> { forAll(Digits()) }
         + "confidence)")
   }
 
+  @Test func explainedAPassSaysItsLongFormUnderItsLine() async throws {
+    let told = Seen()
+    let said = await reported { reporting in
+      var telling = reporting
+      telling.tell = { line in told.add(line) }
+      await years.seed(0x5eed).tries(20).follows(
+        reporting: telling, launch: ["PROPTASTIC_EXPLAIN": "1"], starting: startingLeapYear
+      ) { year in year % 4 == 0 }
+    }
+    #expect(said.isEmpty)
+    let lines = try #require(told.all.first).split(separator: "\n")
+    #expect(lines[1].hasPrefix("  how sure: 0 of 20 tries failed"))
+    #expect(lines[2].hasPrefix("    the tries: 20, drawn at random, and none failed."))
+    // The why: line follows only the first claim the process prints, whichever test that was.
+    let long = lines.filter { line in !line.hasPrefix("       why: ") }
+    #expect(long.last == "    shrinking: only runs after a failure, so it has no part in a pass.")
+  }
+
   @Test func aPasssEventSaysHowSureItIsAsItsLineDoes() async throws {
     let package = try Package()
     let leaps = { (year: UInt64) in year % 4 == 0 }
@@ -94,10 +112,44 @@ private var years: Property<UInt64> { forAll(Digits()) }
           + "common unreachable (every year is a leap)"
       ])
     let cameUp = years.seed(0x5eed).tries(20).unreachable("common", "every year is a leap")
-    let (failed, _) = await followed(cameUp) { year in year % 4 == 0 }
+    let (failed, toldOfFailed) = await followed(cameUp) { year in year % 4 == 0 }
     let failure = try #require(failed.only)
     #expect(failure.hasPrefix("model LeapYear's outcome common came up "))
     #expect(failure.hasSuffix(" (seed 0x5eed), but .unreachable said: every year is a leap"))
+    #expect(toldOfFailed.isEmpty)
+  }
+
+  @Test func aPassTheModelsOutcomesFailTellsNoPassLine() async throws {
+    let leaps = { (year: UInt64) in year % 4 == 0 }
+    let unreachable = { (property: Property<UInt64>) in
+      property.unreachable("common", "every year is a leap")
+    }
+    let (random, toldOfRandom) = await followed(unreachable(years.seed(0x5eed).tries(20)), leaps)
+    #expect(try #require(random.only).hasPrefix("model LeapYear's outcome common came up "))
+    #expect(toldOfRandom.isEmpty)
+    let (every, toldOfEvery) = await followed(unreachable(years.exhaustively()), leaps)
+    #expect(try #require(every.only).hasPrefix("model LeapYear's outcome common came up 7 times"))
+    #expect(toldOfEvery.isEmpty)
+  }
+
+  @Test func anAnswerTheModelDoesntGiveShrinksToTheShortestInputThatFails() async throws {
+    let counting = { (_: Settings) throws(ModelFailure) -> ModelSession in
+      try ModelSession(kind: "command", over: ScriptedModel(countHello, answering: countAnswer))
+    }
+    // The counter's code wraps after 3, so it fails from the fourth increment on.
+    let wrapping = { (increments: [UInt64]) in increments.indices.map { index in (index + 1) % 4 } }
+    for seed: UInt64 in [0x5eed, 0x1] {
+      let said = await reported { reporting in
+        await forAll(lists(Digits())).seed(seed)
+          .follows(reporting: reporting, starting: counting, wrapping)
+      }
+      let failure = try #require(said.only)
+      #expect(
+        failure.hasPrefix(
+          "does not follow model Counter 0.1.0 (command)\nmodel Counter said [1, 2, 3, 4], code "
+            + "said [1, 2, 3, 0] (outcome counted)\n"), "seed \(seed): \(failure)")
+      #expect(failure.contains("  shrunk counterexample: [0, 0, 0, 0]\n"), "seed \(seed)")
+    }
   }
 
   @Test func anUnreachableOutcomeTheModelHasntGotIsRefused() async throws {
@@ -171,6 +223,24 @@ private var years: Property<UInt64> { forAll(Digits()) }
     #expect(following.counts.isEmpty)
   }
 
+  @Test func anAnswerTheModelDoesntGiveIsKeyedOnTheModelItsOtherRefusalsAreNot() throws {
+    let following = try Following(try leapYear(), unreachable: [])
+    let unwritable = ["key": [1.5: 1]]
+    let key = { (body: () throws -> Void) in
+      do {
+        try body()
+        return "none"
+      } catch {
+        return (error as? Unfollowed).map { unfollowed in unfollowed.key ?? "unkeyed" } ?? "other"
+      }
+    }
+    #expect(
+      key { try following.tried([4 as UInt64], shown: "4") { false } }
+        == "follows model LeapYear 1.2.0")
+    #expect(key { try following.tried([4 as UInt64], shown: "4") { unwritable } } == "unkeyed")
+    #expect(key { try following.tried([unwritable], shown: "") { true } } == "unkeyed")
+  }
+
   @Test func theSmallestInputThatReachedEachOutcomeIsKept() throws {
     let following = try Following(try leapYear(), unreachable: [])
     for year in [8, 12, 4, 400, 1, 3] as [UInt64] {
@@ -220,8 +290,8 @@ private var years: Property<UInt64> { forAll(Digits()) }
     try following.tried([4 as UInt64], shown: "4") { true }
     let pointed = Pointed()
     let guide = "\n       why: https://docs.proptastic.io/concepts/how-sure-is-a-pass/"
-    #expect(following.claim(random: 1, pointed: pointed).hasSuffix(guide))
-    #expect(!following.claim(random: 1, pointed: pointed).hasSuffix(guide))
-    #expect(!following.claim(random: 0, pointed: Pointed()).contains("how sure"))
+    #expect(following.claim(random: 1, pointed: pointed, explain: false).hasSuffix(guide))
+    #expect(!following.claim(random: 1, pointed: pointed, explain: false).hasSuffix(guide))
+    #expect(!following.claim(random: 0, pointed: Pointed(), explain: false).contains("how sure"))
   }
 }

@@ -28,14 +28,13 @@ enum Shapes {
   /// its seed; or a pinned example's, `sort() failed on example 2 of 2`, which has none: the name
   /// bold, `failed` red and the seed cyan. Nil for a line of no such shape.
   static func header(_ line: String) -> String? {
-    guard let space = line.firstIndex(of: " "), space > line.startIndex else { return nil }
-    let rest = line[line.index(after: space)...]
+    guard let (name, rest) = named(line) else { return nil }
     let seed = seedEnding(rest)
     guard seed != nil || rest.hasPrefix("failed on example ") else { return nil }
     let middle = rest[..<(seed?.startIndex ?? rest.endIndex)]
     let after = rest[(seed?.endIndex ?? rest.endIndex)...]
     let painted = seed.map { Colour.code(Colour.cyan, $0) } ?? ""
-    return Colour.code(Colour.bold, line[..<space]) + " " + failed(middle) + painted + after
+    return Colour.code(Colour.bold, name) + " " + failed(middle) + painted + after
   }
 
   /// A random pass whose draws have no more values than its tries, `few() passed 100 tries ·
@@ -45,17 +44,46 @@ enum Shapes {
   static func exhaustible(_ line: String) -> String? {
     let word = ".exhaustively()"
     let end = "checks them all"
-    guard let space = line.firstIndex(of: " "), space > line.startIndex else { return nil }
-    let rest = line[line.index(after: space)...]
+    guard let (name, rest) = named(line) else { return nil }
     guard rest.hasPrefix("passed "), rest.hasSuffix(" \(word) \(end)"),
       let dot = rest.range(of: " · ")
     else { return nil }
     let tries = rest[rest.index(rest.startIndex, offsetBy: "passed ".count)..<dot.lowerBound]
     let hint = rest[dot.upperBound...].dropLast(word.count + end.count + 2)
     guard hint.hasPrefix("this draws "), hint.hasSuffix(":") else { return nil }
-    return Colour.code(Colour.bold, line[..<space]) + " " + Colour.code(Colour.green, "passed")
+    return Colour.code(Colour.bold, name) + " " + Colour.code(Colour.green, "passed")
       + " \(tries) · " + Colour.code(Colour.dim, hint) + " " + Colour.code(Colour.cyan, word) + " "
       + Colour.code(Colour.dim, end)
+  }
+
+  /// The test's name a line starts with, and what follows the space after it: its first word,
+  /// and the display name after it where one is, `sort() ("sorting keeps size")`, its quotes
+  /// read as a Swift string's, so a space or a quote escaped inside it doesn't end the name
+  /// (decision 180). Nil for a line that starts with no name.
+  static func named(_ line: String) -> (name: Substring, rest: Substring)? {
+    guard let space = line.firstIndex(of: " "), space > line.startIndex else { return nil }
+    let rest = line[line.index(after: space)...]
+    guard rest.hasPrefix("(\""), let close = literalEnd(rest.dropFirst(2)),
+      line[close...].hasPrefix("\") ")
+    else { return (line[..<space], rest) }
+    let end = line.index(close, offsetBy: 2)
+    return (line[..<end], line[line.index(after: end)...])
+  }
+
+  /// Where the Swift string literal `text` starts inside ends: its closing quote, past each
+  /// character a backslash escapes; nil where none does.
+  private static func literalEnd(_ text: Substring) -> String.Index? {
+    var escaping = false
+    for index in text.indices {
+      if escaping {
+        escaping = false
+      } else if text[index] == "\\" {
+        escaping = true
+      } else if text[index] == "\"" {
+        return index
+      }
+    }
+    return nil
   }
 
   /// `text` with the word `failed` it starts with red, where the word is whole.

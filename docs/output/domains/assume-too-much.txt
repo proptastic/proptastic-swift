@@ -1,4 +1,6 @@
-✘ Test clampingIntoOneValueGivesThatValue() recorded an issue at DomainsTests.swift:204:1: Issue recorded
-↳ proptastic: clampingIntoOneValueGivesThatValue() gave up after 1,031 tries: assume rejected 97% of them (1,001), so only 30 were checked.
-  Build values that meet it, in place of discarding the rest: combine domains so every value qualifies, as in
-    forAll(domain(integers(), integers()) { a, b in (min(a, b), max(a, b)) })
+✘ Test clampingIntoOneValueGivesThatValue() recorded an issue at DomainsTests.swift:220:1: Issue recorded
+↳ clampingIntoOneValueGivesThatValue() failed a health check (seed 0x5eed)
+    filter: 97 of the first 100 tries were discarded, over 3 in 4
+     rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'DomainsTests.DomainsFailingTests/clampingIntoOneValueGivesThatValue\('
+    ! build values that meet the filter, in place of discarding the rest
+    ! or say why it's fine: .allow("filter", "…")

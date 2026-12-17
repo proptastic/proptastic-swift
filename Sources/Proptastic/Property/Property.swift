@@ -69,6 +69,10 @@ public struct Property<each Value> {
   var unit = HowSure.Unit.tries
   /// The outcomes of the model it follows that `.unreachable(…)` says can't come up.
   var unreachable: [Unreachable] = []
+  /// Its own name, as `.id(…)` gave it, which keys its corpus; nil without one.
+  var own: String?
+  /// The health checks `.allow(…)` says are fine for it, each with why (decision 46).
+  var allowed: [String: String] = [:]
 
   init(
     refusal: String?, at origin: Origin, drawing: @escaping (Apart) -> (repeat each Value)
@@ -103,6 +107,26 @@ public struct Property<each Value> {
   public func example(_ value: repeat each Value) -> Self {
     var property = self
     property.examples.append((repeat each value))
+    return property
+  }
+
+  /// Each of `values` as an example, in order, as `.example(…)` pins one: the list a
+  /// parameterised `@Test(arguments:)` reads too. Several draws pin tuples, `.examples([(0, 1)])`.
+  public func examples(_ values: some Sequence<(repeat each Value)>) -> Self {
+    var property = self
+    property.examples.append(contentsOf: values)
+    return property
+  }
+
+  /// Its own name, `.id("fields-round-trip")`: letters, digits, `.`, `_` and `-`. Its corpus is
+  /// keyed on it, not the test's name, so renaming or moving the test keeps its entries.
+  public func id(_ name: String) -> Self {
+    var property = self
+    if let refused = idRefusal(name) {
+      property.refusal = refusal ?? refused
+    } else {
+      property.own = name
+    }
     return property
   }
 
@@ -177,7 +201,7 @@ public struct Property<each Value> {
     if let child = launch.environment[Children.variable] {
       return await ranAsChild(child, at: asking.origin, run, body)
     }
-    run.kept = asking.origin.map { Kept(run, at: $0, shape: shape) }
+    run.kept = asking.origin.map { Kept(run, at: $0, shape: shape, own: own) }
     run.following = asking.following
     run.unit = unit
     guard await crashPasses(&run, launch.environment) else { return }
@@ -189,6 +213,8 @@ public struct Property<each Value> {
   /// random tries, each only while those before it pass.
   private func triesRun(_ asked: Run, _ body: @escaping (repeat each Value) throws -> Void) async {
     var run = asked
+    // First, so a property that fails on an example or its saved counterexample is re-keyed too.
+    rekeyed(run)
     run.saved = run.kept?.saved()
     let armed: Search.Armed?
     do {
@@ -200,6 +226,7 @@ public struct Property<each Value> {
     guard await examplesPass(before, body) else { return }
     run.kept?.record()
     guard await savedPasses(before, body) else { return }
+    await measured(run, body)
     if let armed, let kept = run.kept {
       await searched(armed, run, kept, body)
     } else {
@@ -215,7 +242,7 @@ public struct Property<each Value> {
       let trying = Trying.example(index + 1)
       if case .failed(let fault) = await run.attempt(trying, { try body(repeat each example) }) {
         let via = vias[index].map { text in " (via \(Escaping.quoted(text)))" } ?? ""
-        let header = "\(run.name) failed on example \(index + 1) of \(examples.count)\(via)"
+        let header = "\(run.shown) failed on example \(index + 1) of \(examples.count)\(via)"
         let input = Input(values: drawn(repeat each example), names: names)
         run.failed(Failure(fault, header: header, input: input), example: index + 1)
         return false
@@ -229,44 +256,52 @@ public struct Property<each Value> {
     if exhaustive {
       every = self.every(most: mostValues)
       guard every != nil else {
-        run.reporting.say(tooManyValues(run.name))
+        run.reporting.say(tooManyValues(run.shown))
         return
       }
     }
     var sources = Sources(run, every: every)
-    guard let count = await tried(&sources, run, body),
+    sources.health.allowed = allowed
+    guard let tried = await tried(&sources, from: Count(), run, body),
+      run.healthy(&sources.health),
+      let count = await covered(&sources, tried, run, body),
       await laterPasses(sources.ran, run, body)
     else { return }
     let ranOut = run.ranOut(count, sources)
-    run.passed(count, sources, ranOut: ranOut)
+    guard run.passed(count, sources, ranOut: ranOut) else { return }
+    run.log(sources.ended(passing: count, ranOut: ranOut != nil), entries: sources.entries)
     // A pass its budget cut short tried fewer than it meant to: its budget's line says what ran.
     if ranOut == nil, let line = passLine(run, count, every: every) { run.tell(line) }
+    run.passStatistics(count)
+    // After the pass is said and written, so the tries run again change none of it.
+    if ranOut == nil { await runAgain(sources.atRandom, run, body) }
   }
 
-  /// The tries, until one fails, the run gives up or a draw is refused, each of which is said, or
-  /// they're made, or the budget runs out, which is read before each while one is left: how far
-  /// they came, or nil.
-  private func tried(
-    _ sources: inout Sources, _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
+  /// The tries after those `start` says were made, until one fails, the run gives up or a draw is
+  /// refused, each of which is said, or they're made, or the budget runs out, which is read before
+  /// each while one is left: how far they came, or nil.
+  func tried(
+    _ sources: inout Sources, from start: Count, _ run: Run,
+    _ body: @escaping (repeat each Value) throws -> Void
   ) async -> Count? {
-    var count = Count()
+    var count = start
     while count.tried < sources.limit && sources.more(after: count) && !run.outOfTime {
       let source = sources.next(after: count)
-      let input = draw(source)
+      let (input, took) = timed { draw(source) }
       if let refusal = source.refusal {
         run.reporting.say(refusal)
         return nil
       }
       let trying = Trying.random(seed: run.seed, index: count.tried + count.discarded)
-      let attempt = Attempt(source: source, trying: trying)
-      switch await climbing(&sources.targeting, run, attempt, { try body(repeat each input) }) {
+      let attempt = Attempt(source: source, trying: trying, took: took)
+      guard let ending = await climbing(&sources, run, attempt, { try body(repeat each input) })
+      else { return nil }
+      switch ending {
       case .passed: sources.passed(&count, on: source)
       case .discarded(let by):
-        guard count.discard(by: by, of: sources.limit) else {
-          run.giveUp(count)
-          return nil
-        }
+        guard run.goesOn(&count, discardedBy: by, of: sources.limit) else { return nil }
       case .failed(let fault):
+        run.log(sources.ended(failing: source, after: count), entries: sources.entries)
         let found = sources.found(after: count, on: source)
         let caught = Caught(found: found, fault: fault, values: drawn(repeat each input))
         await failed(caught, after: sources.ran, run, body)
@@ -276,15 +311,21 @@ public struct Property<each Value> {
     return count
   }
 
-  /// How one try went, as `triedOnce` says, its scores kept for `targeting`'s climbs.
+  /// How one try went, as `triedOnce` says, its scores kept for the `target` climbs and the
+  /// labels it marked counted where it ran; nil where it failed a health check, which was said.
   private func climbing(
-    _ targeting: inout Targeting, _ run: Run, _ attempt: Attempt,
+    _ sources: inout Sources, _ run: Run, _ attempt: Attempt,
     _ body: @escaping () throws -> Void
-  ) async -> Ending {
+  ) async -> Ending? {
     let scores = Scores()
-    let ending = await triedOnce(run, attempt.source, attempt.trying, body, scoring: scores)
-    targeting.scored(scores.all) { attempt.source.choices.choices }
-    return ending
+    let marks = run.labels.marking()
+    let ending = await Marks.$current.withValue(marks) {
+      await triedOnce(run, attempt.source, attempt.trying, body, scoring: scores)
+    }
+    run.labels.marked(marks, counts: ending.ran)
+    if ending.ran { run.sizes.add(attempt.source.measured.drawn, names: names) }
+    sources.targeting.scored(scores.all) { attempt.source.choices.choices }
+    return run.healthy(&sources.health, after: attempt, ending) ? ending : nil
   }
 
   /// How one random try went: discarded by what rejected its input, if anything did, else run as
@@ -327,6 +368,8 @@ let discardsPerTry = 10
 struct Attempt {
   let source: Source
   let trying: Trying
+  /// How long drawing its values took.
+  let took: Duration
 }
 
 /// How a random try ended: what discarded one, by its name, or what a failing one said.
@@ -334,6 +377,12 @@ enum Ending {
   case passed
   case discarded(by: String)
   case failed(Fault)
+
+  /// Whether the try ran, as the run counts it: it wasn't discarded.
+  var ran: Bool {
+    if case .discarded = self { return false }
+    return true
+  }
 }
 
 /// How far the random tries have come.
@@ -351,4 +400,14 @@ struct Count {
     discards[cause, default: 0] += 1
     return discarded <= tries * discardsPerTry
   }
+}
+
+/// The characters an id is made of, as a directory's name is.
+private let idCharacters = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+
+/// Why `name` isn't an id, which is letters, digits, `.`, `_` and `-`; nil when it is one.
+func idRefusal(_ name: String) -> String? {
+  if !name.isEmpty && name.allSatisfy(idCharacters.contains) { return nil }
+  return "proptastic: .id(\(Escaping.quoted(name))) isn't an id, which is letters, digits, "
+    + "'.', '_' and '-', as a directory's name is"
 }

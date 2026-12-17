@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import Proptastic
@@ -51,6 +52,24 @@ final class Account {}
     #expect(shown(50).flat == "50")
     #expect(shown(-2.5).flat == "-2.5")
     #expect(shown(true).flat == "true")
+  }
+
+  /// A `Date` as `java.time` writes an instant, to the nanosecond, so a date a nanosecond or a
+  /// millisecond off another never reads the same as it.
+  @Test func aDateIsShownAsAnInstantToTheNanosecond() {
+    let date = { (interval: Double) in shown(Date(timeIntervalSinceReferenceDate: interval)).flat }
+    #expect(date(0) == "2001-01-01T00:00:00Z")
+    #expect(date(1e-09) == "2001-01-01T00:00:00.000000001Z")
+    #expect(date(-82838.642) == "2000-12-31T00:59:21.358Z")
+    #expect(date(61.25) == "2001-01-01T00:01:01.250Z")
+    #expect(date(3_600.000_25) == "2001-01-01T01:00:00.000250Z")
+    #expect(date(-26_524_800) == "2000-02-29T00:00:00Z")
+    #expect(shown([Date(timeIntervalSinceReferenceDate: 0.5)]).flat == "[2001-01-01T00:00:00.500Z]")
+    #expect(date(-1e12) == "-29688-04-06T22:13:20Z")
+    let past = Date(timeIntervalSinceReferenceDate: -1e17)
+    #expect(shown(past).flat == past.description)
+    #expect(instant(past) == past.description)
+    #expect(instant(5) == nil)
   }
 
   @Test func anOptionalIsShownAsSwiftWritesIt() {

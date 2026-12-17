@@ -16,15 +16,16 @@ import Testing
     timed.budget = "2s"
     timed.at = nil
     timed.task = "test"
+    timed.displayName = "sum keeps \"every\" digit"
     #expect(
       Manifest.text([property("M.S/a()"), timed]) == """
         {"schema":"proptastic.manifest/v1","edition":"swift","properties":[
         {"id":"M.S/a()","class":"Module.Suite","method":"sum()","signature":"sum()","key":"M.S/a()",\
         "domains":"Digits","seed":"0x5eed","seeded":"chain","tries":100,"budget":null,\
-        "profile":"local","at":{"path":"Module/SumTests.swift","line":12}},
+        "profile":"local","at":{"path":"Module/SumTests.swift","line":12},"displayName":null},
         {"id":"M.S/b()","class":"Module.Suite","method":"sum()","signature":"sum()","key":"M.S/b()",\
         "domains":"Digits","seed":"0x5eed","seeded":"chain","tries":100,"budget":"2s",\
-        "profile":"local","at":null,"task":"test"}
+        "profile":"local","at":null,"task":"test","displayName":"sum keeps \\"every\\" digit"}
         ]}
 
         """)
@@ -35,6 +36,7 @@ import Testing
     timed.budget = "2s"
     timed.at = nil
     timed.task = "test"
+    timed.displayName = "sum keeps every digit"
     let properties = [property("M.S/a()"), timed]
     #expect(Manifest.properties(Manifest.text(properties)) == properties)
   }

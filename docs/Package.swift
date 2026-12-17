@@ -11,7 +11,13 @@ let library = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 let package = Package(
   name: "docs",
   platforms: [.macOS(.v15), .iOS(.v18)],
-  dependencies: [.package(path: "..")],
+  dependencies: [
+    .package(path: ".."),
+    // The domains guide's other libraries, whose types it draws: Time's dates and swift-money's
+    // amounts. The docs' alone, never the library's.
+    .package(url: "https://github.com/davedelong/time.git", exact: "1.0.3"),
+    .package(url: "https://github.com/PaulRWillis/swift-money.git", exact: "0.39.1"),
+  ],
   targets: [
     .target(name: "Sort", swiftSettings: [.treatAllWarnings(as: .error)]),
     // The quickstart's sort as its last step fixes it.
@@ -39,7 +45,7 @@ let package = Package(
     .testTarget(
       name: "ConceptsTests",
       dependencies: [
-        "Bank",
+        "Bank", "Patterns",
         .product(name: "Proptastic", package: library),
         .product(name: "ProptasticMacros", package: library),
       ],
@@ -51,6 +57,21 @@ let package = Package(
       dependencies: [
         .product(name: "Proptastic", package: library),
         .product(name: "ProptasticMacros", package: library),
+      ],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // The domains guide's type from another library: a desk's settlement on Time's dates, and
+    // the properties that draw Time's dates and swift-money's amounts.
+    .target(
+      name: "Settlement", dependencies: [.product(name: "Time", package: "time")],
+      swiftSettings: [.treatAllWarnings(as: .error)]),
+    .testTarget(
+      name: "AnotherLibraryTests",
+      dependencies: [
+        "Settlement",
+        .product(name: "Proptastic", package: library),
+        .product(name: "Time", package: "time"),
+        .product(name: "SwiftMoneyCore", package: "swift-money"),
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),

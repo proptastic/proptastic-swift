@@ -51,11 +51,11 @@ enum Rerun {
     return runner == "xctest" || runner.hasSuffix(".xctest") ? .swiftPM : nil
   }
 
-  /// The line that runs `test` again from `seed`, as `launch` and `commands` say the host; none
-  /// where the host can't be told.
-  static func line(_ test: Tested.Identity, seed: Seed, launch: Launch, commands: String?)
-    -> String?
-  {
+  /// The line that runs `test` again from `seed`, a `Seed` or a seed as a refusal writes it, as
+  /// `launch` and `commands` say the host; none where the host can't be told.
+  static func line(
+    _ test: Tested.Identity, seed: some CustomStringConvertible, launch: Launch, commands: String?
+  ) -> String? {
     guard let host = host(of: launch, commands: commands) else { return nil }
     let shaped = shaping.compactMap { $0.said(in: launch.environment) }
     switch host {

@@ -72,10 +72,11 @@ struct Search {
   }
 
   /// Searches from `seeds`, the inputs kept before and the corpus's entries, running each input
-  /// through `each`, until the search ends. `each` draws the input, then runs the check inside
-  /// `comparing`, so the comparisons kept are the check's, never the draw's.
+  /// through `each`, with its number in the search, from 1, until the search ends. `each` draws
+  /// the input, then runs the check inside `comparing`, so the comparisons kept are the check's,
+  /// never the draw's.
   mutating func run(
-    from seeds: [Choices], _ each: (Source, Comparing) async -> Ending
+    from seeds: [Choices], _ each: (Source, Comparing, Int) async -> Ending
   ) async -> Ended {
     let started = plan.elapsed()
     var said = started
@@ -122,12 +123,12 @@ struct Search {
 
   /// Runs one input: what it failed with, if it did, else nil, keeping it if it reached a feature
   /// none before it did, as a filter's rejection is kept for what it reached too.
-  private mutating func one(_ source: Source, _ each: (Source, Comparing) async -> Ending) async
-    -> Failed?
+  private mutating func one(_ source: Source, _ each: (Source, Comparing, Int) async -> Ending)
+    async -> Failed?
   {
     let comparing = Comparing(plan.probes)
     plan.probes.reset()
-    let ending = await each(source, comparing)
+    let ending = await each(source, comparing, tries + 1)
     plan.probes.snapshot(into: &counts)
     comparisons.add(comparing.taken)
     tries += 1

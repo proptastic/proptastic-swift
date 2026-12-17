@@ -39,7 +39,7 @@ extension Run {
   /// which seed, and the line to run it again, before Swift's own crash report.
   var crashLine: String {
     let rerun = Rerun.line(tested.id, seed: seed, launch: launch, commands: settings.commands)
-    return "proptastic: \(name) crashed (seed \(seed)); \(nextRun)\n"
+    return "proptastic: \(shown) crashed (seed \(seed)); \(nextRun)\n"
       + (rerun.map { line in "  rerun: \(line)\n" } ?? "")
   }
 }
@@ -75,7 +75,7 @@ extension Property {
     case .example(let number) where examples.indices.contains(number - 1):
       let example = examples[number - 1]
       _ = await run.attempt { try body(repeat each example) }
-    case .choices(let choices):
+    case .choices(let choices), .searched(_, _, let choices):
       let input = draw(.replay(choices))
       _ = await run.attempt { try body(repeat each input) }
     default: return
@@ -111,8 +111,16 @@ extension Property {
         fromCorpus: false)
       let header = "crashed on try \(grouped(index + 1)) (seed \(seed))"
       return await reportedCrash(found, header, run, children)
+    case .searched(let seed, let number, let choices):
+      var found = Found(
+        choices: choices, seed: seed, tries: number, discarded: 0, fromCorpus: false)
+      found.searched = true
+      let header = "crashed on try \(grouped(number)) of a search (seed \(seed))"
+      return await reportedCrash(found, header, run, children)
     case .choices(let choices):
-      let found = Found(choices: choices, seed: run.seed, tries: 0, discarded: 0, fromCorpus: false)
+      let found = Found(
+        choices: choices, seed: run.seed, tries: 0, discarded: 0, fromCorpus: false,
+        failedOn: "on the input its last run tried")
       return await reportedCrash(found, "crashed on the input its last run tried", run, children)
     }
   }
@@ -128,7 +136,7 @@ extension Property {
     }
     let example = examples[number - 1]
     let header =
-      "\(run.name) crashed on example \(number) of \(examples.count), replayed in "
+      "\(run.shown) crashed on example \(number) of \(examples.count), replayed in "
       + counted(children.started, "child process", "child processes")
     let input = Input(values: drawn(repeat each example), names: names)
     run.failed(Failure(message: fault.message, header: header, input: input), example: number)
@@ -148,7 +156,7 @@ extension Property {
       Caught(found: found, fault: fault, values: shown(found.choices)), run, children)
     let how = caught.found.shrunk ? "shrunk" : "replayed"
     let header =
-      "\(run.name) \(saying), \(how) in "
+      "\(run.shown) \(saying), \(how) in "
       + counted(children.started, "child process", "child processes")
     let failure = Failure(
       message: caught.fault.message, header: header,

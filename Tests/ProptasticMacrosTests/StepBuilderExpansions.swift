@@ -12,6 +12,7 @@ let bankingSource = """
     func deposit(to account: String, amount: Int64)
     mutating func withdraw(_ amount: Int64, from: String) throws -> Int64
     func audit(_: [String: Int64]) throws(AuditError)
+    func settle(_ account: String) async throws -> Int64
     func close()
     static func open() -> Self
     init(named: String)
@@ -25,6 +26,7 @@ let bankingExpanded = #"""
     func deposit(to account: String, amount: Int64)
     mutating func withdraw(_ amount: Int64, from: String) throws -> Int64
     func audit(_: [String: Int64]) throws(AuditError)
+    func settle(_ account: String) async throws -> Int64
     func close()
     static func open() -> Self
     init(named: String)
@@ -35,6 +37,10 @@ let bankingExpanded = #"""
   public struct BankingSteps<S: Banking>: Proptastic.BuiltSteps {
       /// The steps the typed methods added.
       public let steps: Proptastic.Steps<S>
+      /// Steps holding `steps`, as each typed method and a hand-written `.step` return them.
+      public init(steps: Proptastic.Steps<S>) {
+        self.steps = steps
+      }
       /// Steps on a state from `start`, each try on a new one.
       public static func steps(_ start: @escaping () -> S) -> Self {
         Self(steps: Proptastic.steps(start))
@@ -59,6 +65,13 @@ let bankingExpanded = #"""
           (state: inout S, argument1: [String: Int64]) in
                 try state.audit(argument1)
         })
+      }
+      /// The step `Banking.settle(_:)`, each argument drawn from its domain or its handles.
+      public func settle<D1: Proptastic.Argument>(_ account: D1) -> Self where D1.Value == String {
+        Self(steps: self.steps.built("settle", pinnedAs: "BankingStep.settle(_:)", account, awaiting: {
+          (state: inout S, account: String) in
+                    _ = try await state.settle(account)
+        }))
       }
       /// The step `Banking.close()`, each argument drawn from its domain or its handles.
       public func close() -> Self {
@@ -92,6 +105,10 @@ let bankingExpanded = #"""
       public static func audit(_ argument1: [String: Int64]) -> Proptastic.Step {
         Proptastic.step("audit", argument1)
       }
+      /// The step `Banking.settle(_:)`, pinned.
+      public static func settle(_ account: String) -> Proptastic.Step {
+        Proptastic.step("settle", account)
+      }
       /// The step `Banking.close()`, pinned.
       public static func close() -> Proptastic.Step {
         Proptastic.step("close")
@@ -118,6 +135,10 @@ let shadowingExpanded = #"""
   struct SSteps<S__: S>: Proptastic.BuiltSteps {
       /// The steps the typed methods added.
       let steps: Proptastic.Steps<S__>
+      /// Steps holding `steps`, as each typed method and a hand-written `.step` return them.
+      init(steps: Proptastic.Steps<S__>) {
+        self.steps = steps
+      }
       /// Steps on a state from `start`, each try on a new one.
       static func steps(_ start: @escaping () -> S__) -> Self {
         Self(steps: Proptastic.steps(start))
@@ -157,7 +178,6 @@ let oddSource = """
     func twice(count: UInt64)
     func when()
     func steps()
-    func later() async
     func generic<T>(value: T)
     func many(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int)
     func several(_ values: Int...)
@@ -184,30 +204,27 @@ var oddRefusals: [DiagnosticSpec] {
       message: "a step can't be called steps: OddSteps has a method of that name already", line: 6,
       column: 8),
     DiagnosticSpec(
-      message: "a step can't be async: proptastic takes each step as it's drawn, without waiting",
-      line: 7, column: 8),
-    DiagnosticSpec(
-      message: "a step can't be generic: each argument is drawn from a typed domain", line: 8,
+      message: "a step can't be generic: each argument is drawn from a typed domain", line: 7,
       column: 8),
     DiagnosticSpec(
-      message: "a step takes at most 6 arguments, as .step(…) does", line: 9, column: 8),
+      message: "a step takes at most 6 arguments, as .step(…) does", line: 8, column: 8),
     DiagnosticSpec(
       message: "a step's argument can't be variadic: write it as an array, which is drawn",
-      line: 10, column: 8),
+      line: 9, column: 8),
     DiagnosticSpec(
-      message: "a step's argument can't be inout: each is drawn, and given as a value", line: 11,
+      message: "a step's argument can't be inout: each is drawn, and given as a value", line: 10,
       column: 8),
     DiagnosticSpec(
       message: "a step's argument can't be borrowing: each is drawn, and given as a value",
+      line: 11, column: 8),
+    DiagnosticSpec(
+      message:
+        "a step's argument can't name Self: the steps are for any state that conforms to Odd",
       line: 12, column: 8),
     DiagnosticSpec(
       message:
         "a step's argument can't name Self: the steps are for any state that conforms to Odd",
       line: 13, column: 8),
-    DiagnosticSpec(
-      message:
-        "a step's argument can't name Self: the steps are for any state that conforms to Odd",
-      line: 14, column: 8),
   ]
 }
 
@@ -241,6 +258,10 @@ let accountsExpanded = #"""
   struct AccountsSteps<S: Accounts>: Proptastic.BuiltSteps {
       /// The steps the typed methods added.
       let steps: Proptastic.Steps<S>
+      /// Steps holding `steps`, as each typed method and a hand-written `.step` return them.
+      init(steps: Proptastic.Steps<S>) {
+        self.steps = steps
+      }
       /// Steps on a state from `start`, each try on a new one.
       static func steps(_ start: @escaping () -> S) -> Self {
         Self(steps: Proptastic.steps(start))
@@ -389,6 +410,10 @@ let markedPropertyExpanded = #"""
   struct BankSteps<S: Bank>: Proptastic.BuiltSteps {
       /// The steps the typed methods added.
       let steps: Proptastic.Steps<S>
+      /// Steps holding `steps`, as each typed method and a hand-written `.step` return them.
+      init(steps: Proptastic.Steps<S>) {
+        self.steps = steps
+      }
       /// Steps on a state from `start`, each try on a new one.
       static func steps(_ start: @escaping () -> S) -> Self {
         Self(steps: Proptastic.steps(start))

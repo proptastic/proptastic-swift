@@ -5,6 +5,7 @@ import Testing
 /// first try, and how each try is run and judged.
 struct Run {
   let tested: Tested
+  /// The name its random stream is keyed on, the test's own.
   let name: String
   let seed: Seed
   let tries: Int
@@ -31,6 +32,10 @@ struct Run {
   var unit = HowSure.Unit.tries
   /// The counterexample its last run saved, replayed first; nil when none was, or it keeps none.
   var saved: Counterexample?
+  /// What its counted tries marked with `classify` and `require`, shared by every copy of it.
+  var labels = Labels()
+  /// How big its counted tries' sized values came out, shared by every copy of it.
+  var sizes = Sizes()
 
   /// What the property itself asked for, before the environment has its say.
   struct Asked {
@@ -54,13 +59,17 @@ struct Run {
     do {
       settings = try Settings(environment: launch.environment)
     } catch {
-      reporting.say(error.description)
+      let commands = Settings.given(.commands, in: launch.environment)
+      reporting.say(
+        error.said { seed in
+          Rerun.line(tested.id, seed: seed, launch: launch, commands: commands)
+        })
       return nil
     }
     let seed = asked.seed ?? settings.seed ?? Seed(.random(in: .min ... .max))
     var run = Run(
-      tested: tested, name: tested.name, seed: seed, tries: settings.tries ?? asked.tries ?? 100,
-      reporting: reporting)
+      tested: tested, name: tested.name, seed: seed,
+      tries: settings.tries(chain: asked.tries ?? 100), reporting: reporting)
     run.settings = settings
     run.launch = launch
     run.seeded = asked.seed != nil ? "chain" : settings.seed != nil ? "setting" : "random"
@@ -104,9 +113,14 @@ struct Run {
   }
 
   /// Records `failure`, once, at the property's line: the check's message, then proptastic's
-  /// report, painted where colour is on.
-  func report(_ failure: Failure) {
+  /// report, painted where colour is on; or, where an agent reads it, both fenced as data under
+  /// `verdict` and the rules.
+  func report(_ failure: Failure, verdict: String) {
     let report = failure.rendered(width: width)
+    if settings.agent {
+      return reporting.say(
+        Agent.wrapped(verdict, Proptastic.failure(failure.message, header: report)))
+    }
     reporting.say(
       Proptastic.failure(failure.message, header: colours ? Colour.painted(report) : report))
   }
@@ -115,6 +129,9 @@ struct Run {
   func tell(_ line: String) {
     reporting.tell(colours ? Colour.painted(line) : line)
   }
+
+  /// The test as its reports name it: its name, then its display name where it has one.
+  var shown: String { tested.shown }
 
   /// The width a report's line may reach: `COLUMNS`, at least 40, else 100.
   var width: Int { lineWidth(columns: launch.environment["COLUMNS"]) }
@@ -132,6 +149,17 @@ struct Run {
     return Rerun.line(tested.id, seed: seed, launch: launch, commands: settings.commands)
   }
 
+  /// Counts a try discarded `by` a cause in `count`: whether the run goes on, as it does until
+  /// more than `discardsPerTry` were discarded for each of the `tries` asked for, when it gives
+  /// up, saying so.
+  func goesOn(_ count: inout Count, discardedBy by: String, of tries: Int) -> Bool {
+    guard count.discard(by: by, of: tries) else {
+      giveUp(count)
+      return false
+    }
+    return true
+  }
+
   /// Records that the run gave up: too many tries discarded for the checks it made.
   func giveUp(_ count: Count) {
     let total = count.tried + count.discarded
@@ -145,7 +173,7 @@ struct Run {
     let percent = (100 * most + total / 2) / total
     let were = count.tried == 1 ? "was" : "were"
     let text = """
-      proptastic: \(name) gave up after \(counted(total, "try", "tries")): \(by) rejected \
+      proptastic: \(shown) gave up after \(counted(total, "try", "tries")): \(by) rejected \
       \(percent)% of them (\(grouped(most))), so only \(grouped(count.tried)) \(were) checked.
       Build values that meet it, in place of discarding the rest: combine domains so every value \
       qualifies, as in
@@ -205,8 +233,16 @@ final class Tried: @unchecked Sendable {
   private let body: () throws -> Void
   private let lock = NSLock()
   private var thrown: (any Error)?
-  /// Each issue recorded: what it said, and where, where Swift Testing knows.
-  private var issues: [(said: String, at: String?)] = []
+  /// Each issue recorded, in order.
+  private var issues: [Recorded] = []
+
+  /// An issue recorded: what it said, and where, where Swift Testing knows, as the place a fault
+  /// is matched by and as an event's location.
+  private struct Recorded {
+    let said: String
+    let at: String?
+    let location: ManifestProperty.Place?
+  }
 
   init(_ body: @escaping () throws -> Void) {
     self.body = body
@@ -222,12 +258,16 @@ final class Tried: @unchecked Sendable {
   func record(_ issue: Issue, adding: String? = nil) {
     let said = [String(describing: issue.kind)] + issue.comments.map(\.rawValue) + [adding]
     let at = issue.sourceLocation.map { at in "\(at.fileID):\(at.line):\(at.column)" }
-    record(said.compactMap { $0 }.joined(separator: "\n"), at: at)
+    let location = issue.sourceLocation.map { at in
+      ManifestProperty.Place(path: at.fileID, line: at.line)
+    }
+    record(said.compactMap { $0 }.joined(separator: "\n"), at: at, location: location)
   }
 
-  /// Records an issue that says `said`, recorded at `place`, where that's known.
-  func record(_ said: String, at place: String?) {
-    lock.withLock { issues.append((said: said, at: place)) }
+  /// Records an issue that says `said`, recorded at `place`, where that's known, and in the test's
+  /// source at `location`, where that's known.
+  func record(_ said: String, at place: String?, location: ManifestProperty.Place? = nil) {
+    lock.withLock { issues.append(Recorded(said: said, at: place, location: location)) }
   }
 
   /// How many issues it has recorded so far.
@@ -254,7 +294,9 @@ final class Tried: @unchecked Sendable {
       guard let thrown else { return .passed }
       if thrown is Discarded { return .discarded }
       let type = String(reflecting: Swift.type(of: thrown))
-      return .failed(Fault(message: String(describing: thrown), kind: .thrown(type: type)))
+      let message = String(describing: thrown)
+      let key = (thrown as? Unfollowed)?.key
+      return .failed(Fault(message: message, kind: .thrown(type: type), key: key))
     }
   }
 
@@ -263,6 +305,7 @@ final class Tried: @unchecked Sendable {
     guard issues.count > count else { return nil }
     let since = issues[count...]
     return Fault(
-      message: since.map(\.said).joined(separator: "\n"), kind: .issue(at: issues[count].at))
+      message: since.map(\.said).joined(separator: "\n"), kind: .issue(at: issues[count].at),
+      location: issues[count].location)
   }
 }

@@ -44,6 +44,15 @@ import Testing
     #expect(try replayed(any([Character].self), "1 7 1 0 0").value == ["h", "a"])
   }
 
+  /// A `String` is drawn as `strings()` draws one, so a struct's string field is drawn by its
+  /// type too, as Java's `any(String.class)` and Rust's `String` are.
+  @Test func aStringIsDrawnAsStringsDrawsIt() throws {
+    #expect(try replayed(any(String.self), "") == ("", "0/1"))
+    #expect(try same(any(String.self), strings(), "1 7 1 0 0"))
+    #expect(try same(any(String.self), strings(), "1 233 1 105 1 64 0"))
+    #expect(try replayed(any([String: Bool].self), "1 1 7 0 1 0").value == ["h": true])
+  }
+
   @Test func anOptionalIsNilFirstThenAValue() throws {
     #expect(try replayed(any(UInt8?.self), "") == (nil, "0/1"))
     #expect(try replayed(any(UInt8?.self), "1 7") == (7, "1/1 7/255"))

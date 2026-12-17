@@ -82,7 +82,8 @@ func shownIn(_ report: String?) -> String {
     #expect(package.manifest == [line])
     let event = try package.event()
     #expect(event["reason"] as? String == "property-passed")
-    #expect(event["property"] as? String == "aPassingPropertyRecordsItsLineAndItsEvent()")
+    let property = "KeptTests/aPassingPropertyRecordsItsLineAndItsEvent()"
+    #expect(event["property"] as? String == property)
     #expect(event["tries"] as? Int == 20)
     #expect(event["seed"] as? String == "0x5eed")
     #expect(event["corpus"] as? Int == 0)
@@ -117,6 +118,7 @@ func shownIn(_ report: String?) -> String {
 
   @Test func aFailuresEventSaysWhatItsReportSays() async throws {
     let package = try Package()
+    let expectLine = #line + 2
     let first = await checked(forAll(Digits()).seed(0x5eed), in: package) { digit in
       #expect(digit < 5)
     }
@@ -134,6 +136,16 @@ func shownIn(_ report: String?) -> String {
                          pin it: .example(\(digit) as UInt64)
         """)
     #expect(failed["pin"] as? String == ".example(\(digit) as UInt64)")
+    let location = try #require(failed["location"] as? [String: Any])
+    #expect(location["path"] as? String == #fileID)
+    #expect(location["line"] as? Int == expectLine)
+  }
+
+  @Test func aThrownErrorsPlaceIsntKnown() async throws {
+    struct Broken: Error {}
+    let package = try Package()
+    _ = await checked(forAll(Digits()).seed(0x5eed), in: package) { _ in throw Broken() }
+    #expect(try package.event()["location"] is NSNull)
   }
 
   @Test func aSavedCounterexampleThatPassesGoes() async throws {
@@ -270,6 +282,17 @@ func shownIn(_ report: String?) -> String {
     _ = await checked(forAll(Digits()).seed(0x5eed), in: package) { digit in #expect(digit < 5) }
     let again = await checked(forAll(Digits()).seed(1), in: package) { _ in throw Broken() }
     #expect(try #require(again.only).contains("failed on its saved counterexample (seed 0x5eed)"))
+  }
+
+  @Test func anAgentReadsThatTheSavedCounterexampleFailedAgain() async throws {
+    let package = try Package()
+    _ = await checked(forAll(Digits()).seed(0x5eed), in: package) { digit in #expect(digit < 5) }
+    let again = await reportedUnderSwiftPM(
+      forAll(Digits()).seed(1), ["PROPTASTIC_AGENT": "true"], in: package
+    ) { digit in #expect(digit < 5) }
+    #expect(
+      try #require(again.only).hasPrefix(
+        "proptastic: FAIL · a property failed on its saved counterexample · seed 0x5eed\n"))
   }
 
   @Test func aRunCountsTheMillisecondsSinceItStarted() throws {

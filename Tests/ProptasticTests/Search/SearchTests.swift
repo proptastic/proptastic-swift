@@ -59,10 +59,21 @@ let uncompared = [4_646, 374_990, 0]
     #expect(probes.resets == 200)
   }
 
+  @Test func eachInputIsNumberedInTheSearchFromOneTheKeptOnesFirst() async throws {
+    let probes = FakeProbes()
+    var search = Search(plan(probes, tries: 5))
+    var numbers: [Int] = []
+    _ = await search.run(from: [try choices("1/9"), try choices("2/9")]) { _, _, number in
+      numbers.append(number)
+      return .passed
+    }
+    #expect(numbers == [1, 2, 3, 4, 5])
+  }
+
   @Test func aRejectedInputIsKeptForWhatItReachedButIsntValid() async throws {
     let probes = FakeProbes()
     var search = Search(plan(probes, tries: 50))
-    let ended = await search.run(from: []) { source, _ in
+    let ended = await search.run(from: []) { source, _, _ in
       probes.hit(0)
       _ = source.draw(integers(UInt8.self).filter { $0 > 200 })
       return source.rejected.map { Ending.discarded(by: $0) } ?? .passed

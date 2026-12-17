@@ -1,0 +1,12 @@
+✘ Test fullBasketsComeUp() recorded an issue at ClassifyTests.swift:40:1: Issue recorded
+↳ fullBasketsComeUp() covered too little in 800 tries (seed 0x5eed)
+    too rare: "twenty items or more" in 57 of 800 tries (7.12%), needs 20%
+       rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.RequireTests/fullBasketsComeUp\('
+    ! draw it more often: weighted(…), .edges(…), averageSize(…) or a domain of its own
+      or check one input you know every run: .example(…), in place of require
+  
+    classify                tries
+    twenty items or more       57    7.1%  █▍
+  
+    sizes          p50   p90   p99
+    the value        4    17    34

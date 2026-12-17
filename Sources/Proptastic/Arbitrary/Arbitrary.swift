@@ -1,6 +1,6 @@
 /// A type `any(T.self)` can draw: each value from the choices a `Source` hands out, laid out as
 /// proptastic's own domains lay theirs, so a smaller choice draws a simpler value (R5). Every
-/// integer and floating-point type, `Bool`, `Character`, `Optional`, `Array`, `Set` and
+/// integer and floating-point type, `Bool`, `Character`, `String`, `Optional`, `Array`, `Set` and
 /// `Dictionary` is one, and a struct or an enum of yours with `@Arbitrary`, from
 /// `ProptasticMacros`.
 ///

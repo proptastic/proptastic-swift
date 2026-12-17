@@ -1,0 +1,7 @@
+✘ Test "sorting keeps every element" recorded an issue at LayoutTests.swift:34:1: Issue recorded
+↳ Expectation failed: (Set(xs).count → 1) == (xs.count → 2)
+  
+  keepsSizeNamed() ("sorting keeps every element") failed after 4 tries (seed 0x5eed)
+    shrunk counterexample: [0, 0]
+                   pin it: .example([0, 0])
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.LayoutTests/WhenSorting/keepsSizeNamed\('

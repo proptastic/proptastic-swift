@@ -31,14 +31,15 @@ extension Property {
     let found = shrunk.found
     let header =
       found.flaky
-      ? "\(run.name) failed on try \(grouped(found.tries)), then passed when that input ran again"
-      : "\(run.name) failed after \(counted(found.tries, "try", "tries"))"
+      ? "\(run.shown) failed on try \(grouped(found.tries)), then passed when that input ran again"
+      : "\(run.shown) failed after \(counted(found.tries, "try", "tries"))"
         + (found.searched ? " of a search" : "")
     var failure = Failure(
       shrunk.fault, header: "\(header) (seed \(found.seed))",
       input: input(shrunk.values, noting: found.choices))
     failure.shrunk = found.shrunk
     failure.flaky = found.flaky
+    failure.statistics = run.failureStatistics(tries: found.tries)
     // Steps name their own failure, so have no such fact (decision 60).
     if found.shrunk && !stateful {
       let explained = Explained(choices: found.choices, seed: found.seed, fault: shrunk.fault)
@@ -61,11 +62,7 @@ extension Property {
       return flaky
     }
     guard run.settings.shrink else { return caught }
-    let result = await shrink(start) { candidate in
-      guard let tried = await trial(candidate, run, body), tried.fault.same(caught.fault)
-      else { return nil }
-      return tried.drawn
-    }
+    let result = await shrink(start, candidateTest(caught, run, body))
     let smallest = result.choices.choices
     guard let again = await trial(smallest, run, body), again.fault.same(caught.fault)
     else { return caught }
@@ -78,7 +75,7 @@ extension Property {
 
   /// One try of the check on what `choices` draw, keeping each draw's span: how it failed, what it
   /// drew and its values, if it failed. A try whose draw was refused or rejected didn't fail.
-  private func trial(
+  func trial(
     _ choices: [Choice], _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
   ) async -> Trial? {
     let source = Source.spanned(choices)

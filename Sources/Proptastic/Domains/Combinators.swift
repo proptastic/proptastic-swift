@@ -146,13 +146,24 @@ func filtered<D: Domain>(
   let filter = source.open(.filter)
   defer { source.close(filter) }
   var value = source.draw(domain, in: .attempt)
-  for _ in 1..<filterAttempts where !keep(value) {
+  var attempts = 1
+  while !kept(value, keep, source), attempts < filterAttempts {
     value = source.draw(domain, in: .attempt)
+    attempts += 1
   }
   if !keep(value) {
     source.reject(by: by)
   }
   return value
+}
+
+/// Whether `keep` keeps `value`, which a filter drew: counted in `source` for the `filter` health
+/// check.
+private func kept<Value>(_ value: Value, _ keep: (Value) -> Bool, _ source: Source) -> Bool {
+  let kept = keep(value)
+  source.filtered.drew += 1
+  source.filtered.rejected += kept ? 0 : 1
+  return kept
 }
 
 /// A value from the domain another value picks: made by `flatMap`.

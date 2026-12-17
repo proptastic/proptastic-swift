@@ -72,6 +72,45 @@ import Testing
     }
   }
 
+  @Test func theProfileIsReadInAnyCaseAndLocalUnlessSaid() throws {
+    #expect(try Settings(environment: [:]).profile == .local)
+    #expect(try Settings(environment: ["PROPTASTIC_PROFILE": " PR "]).profile == .pr)
+    #expect(try Settings(environment: ["PROPTASTIC_PROFILE": "Nightly"]).profile == .nightly)
+    #expect(try Settings(environment: ["PROPTASTIC_PROFILE": "local"]).profile == .local)
+  }
+
+  @Test(arguments: ["ci", "fast", "prs"])
+  func aProfileThatIsntOneIsRefused(said: String) {
+    #expect(
+      throws: SettingError(
+        "proptastic: PROPTASTIC_PROFILE is \(said), and takes local, pr or nightly: how much a "
+          + "run spends")
+    ) {
+      try Settings(environment: ["PROPTASTIC_PROFILE": said])
+    }
+  }
+
+  @Test func eachProfileMakesItsTriesUnlessTheTriesSettingSays() throws {
+    let profiled = { (profile: String) in
+      try Settings(environment: ["PROPTASTIC_PROFILE": profile])
+    }
+    #expect(try profiled("local").tries(chain: 40) == 40)
+    #expect(try profiled("pr").tries(chain: 40) == 10)
+    #expect(try profiled("nightly").tries(chain: 40) == 400)
+    #expect(try profiled("nightly").tries(chain: .max) == .max)
+    for profile in ["local", "pr", "nightly"] {
+      let said = try Settings(environment: ["PROPTASTIC_PROFILE": profile, "PROPTASTIC_TRIES": "7"])
+      #expect(said.tries(chain: 40) == 7)
+    }
+  }
+
+  @Test func nightlyRecordsFailuresInTheCorpusUnlessTold() throws {
+    #expect(try Settings(environment: ["PROPTASTIC_PROFILE": "nightly"]).corpusRecord)
+    #expect(try !Settings(environment: ["PROPTASTIC_PROFILE": "pr"]).corpusRecord)
+    let told = ["PROPTASTIC_PROFILE": "nightly", "PROPTASTIC_CORPUS_RECORD": "false"]
+    #expect(try !Settings(environment: told).corpusRecord)
+  }
+
   @Test func zeroTriesIsAReplay() throws {
     #expect(try Settings(environment: ["PROPTASTIC_TRIES": "0"]).tries == 0)
   }
@@ -87,9 +126,12 @@ import Testing
   }
 
   @Test func aSeedThatIsntOneIsRefusedWithTheLineToUse() {
-    #expect(throws: SettingError(Seed.refusal(of: "12345", where: "PROPTASTIC_SEED"))) {
+    #expect(throws: SettingError(seed: "12345")) {
       try Settings(environment: ["PROPTASTIC_SEED": " 12345 "])
     }
+    #expect(
+      SettingError(seed: "12345").description
+        == Seed.refusal(of: "12345", where: "PROPTASTIC_SEED"))
   }
 
   @Test func eachSettingIsNamedByItsVariable() throws {
@@ -97,14 +139,30 @@ import Testing
       Setting.allCases.map(\.variable) == [
         "PROPTASTIC_SEED", "PROPTASTIC_TRIES", "PROPTASTIC_SHRINK", "PROPTASTIC_DIR",
         "PROPTASTIC_EVENTS", "PROPTASTIC_REPLAY", "PROPTASTIC_CORPUS", "PROPTASTIC_CORPUS_RECORD",
-        "PROPTASTIC_COLOR", "PROPTASTIC_COMMANDS", "PROPTASTIC_AGENT", "PROPTASTIC_MUTANT",
+        "PROPTASTIC_COLOR", "PROPTASTIC_COMMANDS", "PROPTASTIC_AGENT", "PROPTASTIC_EXPLAIN",
+        "PROPTASTIC_MUTANT",
         "PROPTASTIC_REDRAWS",
         "PROPTASTIC_MODELS",
-        "PROPTASTIC_BUDGET", "PROPTASTIC_FUZZ_KEEP", "PROPTASTIC_TLC",
+        "PROPTASTIC_BUDGET", "PROPTASTIC_FUZZ_KEEP", "PROPTASTIC_TLC", "PROPTASTIC_STATISTICS",
+        "PROPTASTIC_CERTAINTY", "PROPTASTIC_INCOMPLETE", "PROPTASTIC_PROFILE",
+        "PROPTASTIC_LOG", "PROPTASTIC_CORPUS_MATRIX", "PROPTASTIC_CORPUS_REKEY",
         "PROPTASTIC_MODEL_UNAVAILABLE_SKIP",
       ])
     #expect(try Settings(environment: ["PROPTASTIC_TLC": "tlc.jar"]).tlc == "tlc.jar")
     #expect(try Settings(environment: [:]).tlc == nil)
+  }
+
+  @Test func whatAMeasuringRunSetsIsReadAsSaid() throws {
+    let measuring = try Settings(environment: [
+      "PROPTASTIC_LOG": " runs.tsv ", "PROPTASTIC_CORPUS_MATRIX": "matrix.tsv",
+      "PROPTASTIC_CORPUS_REKEY": "True",
+    ])
+    #expect(measuring.log == "runs.tsv")
+    #expect(measuring.corpusMatrix == "matrix.tsv")
+    #expect(measuring.corpusRekey)
+    let unset = try Settings(environment: ["PROPTASTIC_CORPUS_REKEY": "yes"])
+    #expect(unset.log == nil && unset.corpusMatrix == nil && !unset.corpusRekey)
+    #expect(!Settings().corpusRekey)
   }
 
   @Test func redrawsAreTwentyUnlessSaidAndZeroTurnsThemOff() throws {
@@ -185,6 +243,44 @@ import Testing
           + "most inputs a search keeps for a property")
     ) {
       try Settings(environment: ["PROPTASTIC_FUZZ_KEEP": "-1"])
+    }
+  }
+
+  @Test func statisticsAreOffUnlessSaidOn() throws {
+    #expect(!(try Settings(environment: [:]).statistics))
+    for said in ["1", "true", "On", "TRUE"] {
+      #expect(try Settings(environment: ["PROPTASTIC_STATISTICS": said]).statistics)
+    }
+    #expect(!(try Settings(environment: ["PROPTASTIC_STATISTICS": "off"]).statistics))
+  }
+
+  @Test func theCertaintyIsAChanceAboveNoneAndAtMostOneInTwenty() throws {
+    #expect(try Settings(environment: [:]).certainty == 1e-9)
+    #expect(try Settings(environment: ["PROPTASTIC_CERTAINTY": "0.05"]).certainty == 0.05)
+    #expect(try Settings(environment: ["PROPTASTIC_CERTAINTY": " 1e-3 "]).certainty == 0.001)
+  }
+
+  @Test(arguments: ["0", "0.051", "-1e-9", "nan", "a billion"])
+  func aCertaintyThatIsntSuchAChanceIsRefused(said: String) {
+    #expect(
+      throws: SettingError(
+        "proptastic: PROPTASTIC_CERTAINTY is \(said), and takes a chance above 0 and at most "
+          + "0.05: how often a require call may be wrong, such as 1e-9")
+    ) {
+      try Settings(environment: ["PROPTASTIC_CERTAINTY": said])
+    }
+  }
+
+  @Test func anIncompleteShareIsReportedUnlessSaidToFail() throws {
+    #expect(!(try Settings(environment: [:]).incompleteFails))
+    #expect(!(try Settings(environment: ["PROPTASTIC_INCOMPLETE": "report"]).incompleteFails))
+    #expect(try Settings(environment: ["PROPTASTIC_INCOMPLETE": "fail"]).incompleteFails)
+    #expect(
+      throws: SettingError(
+        "proptastic: PROPTASTIC_INCOMPLETE is Fail, and takes report or fail: what a property "
+          + "does with a share require can't tell")
+    ) {
+      try Settings(environment: ["PROPTASTIC_INCOMPLETE": "Fail"])
     }
   }
 }
