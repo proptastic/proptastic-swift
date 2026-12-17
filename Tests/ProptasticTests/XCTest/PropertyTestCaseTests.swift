@@ -99,6 +99,32 @@ final class PropertyTestCaseTests: AssertingPropertyTestCase {
     }
     XCTAssertEqual(issues, [])
   }
+
+  /// A Lean model that can't start skips the property under XCTest too (decision 179), which
+  /// skips a test only by an error its method throws, and `follows` throws none: the line is the
+  /// test's output, and the test passes, as any failure recorded here would fail it.
+  func testAnUnbuiltLeanModelIsToldAndTheTestPasses() async {
+    let root = scratch()
+    let place = Origin(fileID: "M/F.swift", filePath: "/p/F.swift", line: 7)
+    let unbuilt = { (_: Settings) throws(ModelFailure) in
+      try lean("Desk").started(in: root, models: root.appendingPathComponent("models"))
+    }
+    let told = Seen()
+    await property {
+      await forAll(Digits()).follows(reporting: .issues(at: place), starting: unbuilt) { $0 }
+      var telling = Reporting.issues(at: place)
+      telling.skip = { line in ModelSkip.skip(line, at: place) { told.add($0) } }
+      await forAll(Digits()).follows(reporting: telling, starting: unbuilt) { $0 }
+    }
+    let project = root.appendingPathComponent("models/lean").standardizedFileURL.path
+    XCTAssertEqual(
+      told.all,
+      [
+        "proptastic: testAnUnbuiltLeanModelIsToldAndTheTestPasses skipped: couldn't start the "
+          + "Lean model Desk, \(project)/.lake/build/bin/desk: run `lake build` in \(project), or "
+          + "set PROPTASTIC_MODEL_UNAVAILABLE_SKIP=off to fail instead"
+      ])
+  }
 }
 
 /// A case's run that keeps each failure saying `kept:` from XCTest, so a test can see a failure

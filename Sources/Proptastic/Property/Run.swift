@@ -192,10 +192,13 @@ struct Reporting {
   /// Where a warning goes that leaves the run passing: stderr, or, in proptastic's own tests,
   /// nowhere unless the test keeps it.
   var warn: (String) -> Void = { _ in }
+  /// Where the line goes that skips the test, as a Lean model that can't start does (decision
+  /// 179): nowhere unless the test keeps it, in proptastic's own tests.
+  var skip: (String) -> Void = { _ in }
 
   /// Each report an issue of the running test, recorded at `origin`, where `forAll(…)` is: a
   /// failure of the XCTest case running, where one is, else a Swift Testing issue; each pass's
-  /// line printed, and each warning written to stderr.
+  /// line printed, each warning written to stderr, and a skip the test framework's own.
   static func issues(at origin: Origin) -> Reporting {
     let say = { (text: String) in
       if !recordedOnCase(text, at: origin) {
@@ -206,7 +209,8 @@ struct Reporting {
     }
     return Reporting(
       say: say, tell: { line in print(line) },
-      warn: { warning in FileHandle.standardError.write(Data((warning + "\n").utf8)) })
+      warn: { warning in FileHandle.standardError.write(Data((warning + "\n").utf8)) },
+      skip: { line in ModelSkip.skip(line, at: origin) })
   }
 }
 

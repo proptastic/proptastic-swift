@@ -15,6 +15,24 @@ protocol ModelLines: AnyObject {
 /// something that isn't an answer, or couldn't be started at all.
 struct ModelFailure: Error, Equatable, CustomStringConvertible {
   let description: String
+  /// The Lean model whose program couldn't start, when that's what went wrong: the property is
+  /// skipped rather than failed where that's on (decision 179).
+  var unstarted: UnstartedLean?
+}
+
+/// A Lean model whose program couldn't start, as Lean isn't installed or `lake build` hasn't run
+/// (decision 179): its name, its program and its Lake project, which a skip names.
+struct UnstartedLean: Equatable {
+  let name: String
+  let program: String
+  let project: String
+
+  /// The line a skip of `test` says, naming the model and how to build it.
+  func line(skipping test: String) -> String {
+    "proptastic: \(test) skipped: couldn't start the Lean model \(name), \(program): run "
+      + "`lake build` in \(project), or set \(Setting.modelUnavailableSkip.variable)=off to fail "
+      + "instead"
+  }
 }
 
 /// One of a model's outcomes, as its first line names it, and what it means, if it says.

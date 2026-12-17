@@ -11,8 +11,12 @@ import Testing
   }
 
   @Test func aLeanModelByNameIsTheProgramLakeNamesForIt() {
-    #expect(lean("TradingDesk").program == .lean(project: nil, executable: "trading-desk"))
-    #expect(lean("lean", "banking").program == .lean(project: "lean", executable: "banking"))
+    #expect(
+      lean("TradingDesk").program
+        == .lean(project: nil, executable: "trading-desk", name: "TradingDesk"))
+    #expect(
+      lean("lean", "banking").program
+        == .lean(project: "lean", executable: "banking", name: "banking"))
   }
 
   @Test(arguments: [
