@@ -11,7 +11,12 @@ let library = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 let package = Package(
   name: "docs",
   platforms: [.macOS(.v15), .iOS(.v18)],
-  dependencies: [.package(path: "..")],
+  dependencies: [
+    .package(path: ".."),
+    // The domains guide's other library, whose type it draws: swift-money's amounts. The docs'
+    // alone, never the library's.
+    .package(url: "https://github.com/PaulRWillis/swift-money.git", exact: "0.39.1"),
+  ],
   targets: [
     .target(name: "Sort", swiftSettings: [.treatAllWarnings(as: .error)]),
     // The quickstart's sort as its last step fixes it.
@@ -51,6 +56,16 @@ let package = Package(
       dependencies: [
         .product(name: "Proptastic", package: library),
         .product(name: "ProptasticMacros", package: library),
+      ],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
+    // The domains guide's type from another library: the properties that draw swift-money's
+    // amounts.
+    .testTarget(
+      name: "AnotherLibraryTests",
+      dependencies: [
+        .product(name: "Proptastic", package: library),
+        .product(name: "SwiftMoneyCore", package: "swift-money"),
       ],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),

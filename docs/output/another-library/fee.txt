@@ -1,0 +1,7 @@
+✘ Test aFeeIsNeverZero() recorded an issue at AnotherLibraryTests.swift:78:1: Issue recorded
+↳ Expectation failed: !((fee → USD 0.00).isZero → true → true)
+  
+  aFeeIsNeverZero() failed after 2 tries (seed 0x5eed)
+    shrunk counterexample: USD 0.01
+                   pin it: .example(Money(minorUnits: 1, currency: .usd))
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'AnotherLibraryTests.AnotherLibraryFailingTests/aFeeIsNeverZero\('

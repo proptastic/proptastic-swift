@@ -1,6 +1,15 @@
 {
-  "originHash" : "1bdf38065025c7535fbb462d9056b0412197ab0757558560e30aa52902b2461b",
+  "originHash" : "6ff0bfcc864893cf3d60cf7cb6fafe8ef63befdc43a9b68f0f62a719670cbd33",
   "pins" : [
+    {
+      "identity" : "swift-money",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/PaulRWillis/swift-money.git",
+      "state" : {
+        "revision" : "59de15cc66aa4dddb4604f04ac72bfe830817561",
+        "version" : "0.39.1"
+      }
+    },
     {
       "identity" : "swift-syntax",
       "kind" : "remoteSourceControl",
