@@ -59,11 +59,9 @@ extension Kept {
   }
 
   /// The file mutastic's record goes to and the mutant this run tests, where this is a mutant's
-  /// run that keeps the record: both are said, and there's a corpus.
+  /// run that keeps the record: both are said.
   var measures: (file: String, mutant: String)? {
-    guard let file = settings.corpusMatrix, let mutant = settings.mutant, corpus != nil else {
-      return nil
-    }
+    guard let file = settings.corpusMatrix, let mutant = settings.mutant else { return nil }
     return (file, mutant)
   }
 

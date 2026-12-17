@@ -133,6 +133,18 @@ import Testing
     #expect(fields[7] == "2000123")
   }
 
+  @Test func aPassWhoseBudgetRanOutIsLoggedSo() async throws {
+    let package = try Package()
+    let file = package.root.appendingPathComponent("runs.tsv")
+    let budgeted = ["PROPTASTIC_LOG": file.path, "PROPTASTIC_BUDGET": "3s"]
+    await Stopwatch.$current.withValue(Ticking().stopwatch) {
+      _ = await checked(forAll(Digits()).tries(50), in: package, budgeted) { _ in }
+    }
+    let fields = try #require(try logged(file).only)
+    #expect(fields[3] == "budget")
+    #expect(Int(fields[4]) ?? 50 < 50)
+  }
+
   @Test func aPropertyThatKeepsNoFilesLogsNothing() async throws {
     let file = scratch().appendingPathComponent("runs.tsv")
     _ = await reported { reporting in
@@ -208,8 +220,7 @@ import Testing
     #expect(!notFive.decodes(try choices("")))
     #expect(!notFive.decodes(try choices("4/9 1/9")))
     #expect(forAll(integers(UInt64.self)).decodes(try choices("7")))
-    let refused = forAll(integers(UInt8.self).atLeast(3).atMost(1))
-    #expect(!refused.decodes(try choices("0/2")))
+    #expect(!forAll(NoValues()).decodes(try choices("4/9")))
   }
 
   @Test func aStaleEntryThatStillDecodesIsRekeyedWhenAsked() async throws {
@@ -252,6 +263,24 @@ import Testing
     #expect(Entry(name: "b", choices: entry.choices, domain: "", input: "").hash == "b")
   }
 
+  @Test func rekeyingKeepsALastLineWithNoBreakAndSaysWhatItCantWrite() throws {
+    let package = try Package()
+    let corpus = try kept([], in: package)
+    let entry = Entry(name: "d.txt", choices: try choices("1/9"), domain: "", input: "")
+    let unended = corpus.folder.appendingPathComponent("d.txt")
+    try written("proptastic.corpus/v1\nchoices=1/9", to: unended)
+    try corpus.rekey(entry)
+    #expect(
+      contents(unended) == "proptastic.corpus/v1\nchoices=1/9\ndomain=\(corpus.fingerprint)\n")
+    // Its own name fits, but not with the temporary file's around it.
+    let long = String(repeating: "a", count: 246) + ".txt"
+    let longFile = corpus.folder.appendingPathComponent(long)
+    try written("proptastic.corpus/v1\nchoices=1/9\n", to: longFile)
+    #expect(throws: FileError.self) {
+      try corpus.rekey(Entry(name: long, choices: entry.choices, domain: "", input: ""))
+    }
+  }
+
   @Test func eachAppendAddsToTheFileInOneWrite() throws {
     let folder = scratch()
     let file = folder.appendingPathComponent("record.tsv")
@@ -260,4 +289,13 @@ import Testing
     #expect(contents(file) == "one\ntwo\n")
     #expect(!Store.append("three\n", to: folder.appendingPathComponent("gone/record.tsv").path))
   }
+}
+
+/// A domain that says it has no values, and draws a digit all the same.
+struct NoValues: Domain, Proptastic.Refusing {
+  typealias Value = UInt64
+
+  var refusal: String? { "no values" }
+
+  func draw(_ source: Source) -> UInt64 { source.choice(9) }
 }
