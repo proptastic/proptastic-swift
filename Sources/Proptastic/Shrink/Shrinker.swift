@@ -88,9 +88,12 @@ final class Shrinker {
     return progress
   }
 
-  /// The dearest passes, and rarely needed: only once the others are stuck.
+  /// The dearest passes, and rarely needed: only once the others are stuck. The sparse probes come
+  /// first, so stepping down starts from the nearest failing value they find.
   private func rarely() async -> Bool {
-    var progress = await stepEachDown()
+    var progress = await divideEach()
+    progress = await scanEachUp() || progress
+    progress = await stepEachDown() || progress
     progress = await lowerWideEach() || progress
     progress = await mergeElements() || progress
     progress = await lowerSizes() || progress

@@ -142,6 +142,14 @@ func flagged(_ values: [UInt64]) -> [Choice] {
     #expect(await ran(bare(two)) { await $0.lowerWideEach() } == [[0, 0, 7]])
   }
 
+  @Test func aWideValueThatFailsHalfwayIsKeptAndSearchedBelow() async {
+    let halfway: [UInt64] = [0, 1 << 63]
+    let candidates = await ran(bare(under(.max, [1, 0])), failing: [halfway]) {
+      await $0.lowerWideEach()
+    }
+    #expect(candidates.prefix(3) == [[0, 0], halfway, [0, 1 << 62]])
+  }
+
   @Test func limbsHalveAndStepAsNumbersDo() {
     #expect(midpoint([0, 0], [1, 0]) == [0, 1 << 63])
     #expect(midpoint([0, 3], [0, 8]) == [0, 5])
