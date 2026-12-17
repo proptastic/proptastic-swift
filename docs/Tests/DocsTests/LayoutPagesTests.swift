@@ -1,4 +1,4 @@
-// Failure output: a counterexample too long for its line, and a name shown safely.
+// Failure output: a long counterexample, a name shown safely, and a test's display name.
 import Testing
 
 @Suite struct LayoutPagesTests {
@@ -14,6 +14,10 @@ import Testing
           name: "a-name",
           test: "ConceptsTests.LayoutTests/aNameHasNoControlCharacters()",
           seed: "0x5eed"),
+        Failing(
+          name: "shown-by-name",
+          test: "ConceptsTests.LayoutTests/WhenSorting/keepsSizeNamed()",
+          seed: "0x5eed", shownAs: "sorting keeps every element"),
       ])
   }
 }

@@ -5,9 +5,12 @@ import Foundation
 enum Printed {
   /// The lines Swift Testing printed of `test`'s issue in `printed`: from its `recorded an issue
   /// at` line to the next line of Swift Testing's own, which starts with its symbol and names a
-  /// test or a suite. None where it recorded none.
-  static func issue(in printed: String, of test: String) -> String? {
-    let name = String(test[test.index(after: test.lastIndex(of: "/") ?? test.startIndex)...])
+  /// test or a suite. A test with a display name, `@Test("…")`, is named by it, quoted, as
+  /// `shownAs`. None where it recorded none.
+  static func issue(in printed: String, of test: String, shownAs: String? = nil) -> String? {
+    let name =
+      shownAs.map { shown in "\"\(shown)\"" }
+      ?? String(test[test.index(after: test.lastIndex(of: "/") ?? test.startIndex)...])
     let lines = printed.split(separator: "\n", omittingEmptySubsequences: false)
     guard
       let start = lines.firstIndex(where: { $0.contains(" Test \(name) recorded an issue at ") })
