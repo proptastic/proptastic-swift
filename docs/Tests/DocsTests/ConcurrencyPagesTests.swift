@@ -1,4 +1,5 @@
-// "Concurrency": the account raced on two threads, from 100 and from empty, and the race pinned.
+// "Concurrency": the account raced on two threads, from 100 and from empty, the race pinned, and
+// the fix's pass.
 import Testing
 
 @Suite struct ConcurrencyPagesTests {
@@ -12,6 +13,13 @@ import Testing
         failing("at-once", "withdrawalsAtOnceKeepTheBooks"),
         failing("first", "withdrawalsFromAnEmptyAccountKeepTheBooks"),
         failing("pinned", "withdrawalsAtOnceKeepTheBooksPinned"),
+      ])
+    try passes(
+      "concurrency-passes",
+      [
+        Failing(
+          name: "fixed", test: "StepsTests.ConcurrencyPassesTests/theFixKeepsTheBooks()",
+          seed: "0x90")
       ])
   }
 }
