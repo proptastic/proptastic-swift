@@ -7,6 +7,7 @@ The newest come first. A release's notes on GitHub are its section here.
 
 What's merged since the last release waits in [`changes/`](changes/), one file for each entry,
 until the next release gathers it here.
+
 ## 1.2.0 (2026-12-17)
 
 The Swift edition's first release, numbered as the train whose features it ships: what the Java
@@ -502,6 +503,35 @@ together.
   `@Arbitrary` struct with a `String` field, `@Arbitrary struct Trade { let symbol: String }`,
   compiles and draws it, and `.with(\Trade.symbol, symbols())` gives it a domain of its own, as
   Java's `any(String.class)` and Rust's `String` do.
+- **`PROPTASTIC_LOG`, `PROPTASTIC_CORPUS_MATRIX` and `PROPTASTIC_CORPUS_REKEY` are read.** With
+  `PROPTASTIC_LOG` naming a file, each property run appends a tab-separated line to it, as Java's
+  and Rust's do: its class and signature, `recording` or `-`, `passed`, `budget` or `failed`, its
+  tries and the corpus entries among them, where a failing try came from (`corpus:<entry>`,
+  `every`, `targeted` or `random`), its microseconds, then its corpus's key, entries and stale
+  entries. On a mutant's run, with `PROPTASTIC_CORPUS_MATRIX` naming a file and
+  `PROPTASTIC_MUTANT` the mutant, every corpus entry is tried against the mutant first and a line
+  appended for each, its key, hash, mutant, `caught`, `passed` or `discarded`, and `stale` or
+  `fresh`, the record `proptastic corpus --prune` keeps a minimal cover from. With
+  `PROPTASTIC_CORPUS_REKEY=true`, as `corpus --prune` sets it, each stale entry whose choices still
+  draw the same input under the domains as they are now is written again under them, so it's
+  kept (decision 58). Before, Swift read none of them, so mutastic couldn't measure a Swift run
+  and `corpus --prune` dropped every stale Swift entry.
+- **A property whose Lean model isn't built is skipped, not failed, off CI.** Where Lean isn't
+  installed or `lake build` hasn't run, a property following `lean(…)` makes no tries, writes no
+  event, and says one line naming the model, its program and `lake build`: Swift Testing cancels
+  the test from Swift 6.3, which it reports as skipped, and on Swift 6.2 records the line as a
+  known issue, so the test passes with it shown. Under XCTest, which skips a test only by an error
+  its method throws, the line is the test's output and the test passes. Under `CI` it fails as
+  before, so a pipeline can't go green with a model unchecked;
+  `PROPTASTIC_MODEL_UNAVAILABLE_SKIP=on` or `off` chooses either way, and any other value is
+  refused. A model that starts and then goes wrong, and a `command(…)` model that can't start, still
+  fail.
+- **`PROPTASTIC_BUDGET` takes ISO-8601's durations, `PT2S` or `PT1M30S`, as Java's does.** It
+  reads them as Java's `Duration.parse` does: days, hours, minutes and seconds, each signed or not,
+  the seconds to nine decimals after a `.` or `,`, the letters in either case. A duration below
+  zero, which Java takes and runs out at once, or too long to count in milliseconds, is refused,
+  and the refusal now lists `PT2S` among what the budget takes. Before, Swift refused every ISO
+  duration, so a budget Java's suites set stopped a Swift run.
 
 ### Changes
 
@@ -511,6 +541,13 @@ together.
   method's class, `XCOuter.XCInner/testKeepsSize`. A test in no suite keeps its name alone. Only
   that text changes: the id, what a seed draws, saved counterexamples and the corpus are as they
   were (decision 180).
+- **A failure only a few inputs cause shrinks to the nearest one.** `forAll(dates())` failing on
+  the month ends adding a month clamps shrank to 2001-01-29 from about seven seeds in ten, and
+  stopped at a 31 May from the rest; a year failing every 400th stopped at 1200, 2000 or 2800 about
+  two times in three. Both now reach 2001-01-29 and 400 from every seed tried, at about 20% more
+  shrink runs. A seed draws the same inputs as before, but the counterexample it shrinks to, its
+  pin line and the counterexample it saves can differ: a rerun line printed before this release
+  finds the same failure and may report a smaller one.
 
 ### Fixes
 
@@ -679,3 +716,9 @@ together.
 - **`just rerun-xcode` builds its fixture's proptastic as a user's Xcode would.** The justfile's
   `PROPTASTIC_STRICT` reached xcodebuild, which then built proptastic as a dependency with
   `-warnings-as-errors` and stopped on Xcode's own `-suppress-warnings`.
+- **The contract tests hold every word and setting.** Swift's adoption counted the contract's
+  differences and scenarios, so a word or setting Swift lacked went unseen.
+  `VocabularyContractTests` now fails on a word the sources declare nowhere public, or a setting
+  `Setting` doesn't read, unless a difference the contract registers for Swift lists it, and on a
+  word an absent one lists that Swift has. The contract is pinned where it registers the gaps
+  1.2.0 leaves (S19 to S23).
