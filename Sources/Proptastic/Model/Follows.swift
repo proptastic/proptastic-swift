@@ -16,8 +16,12 @@ extension Property {
   /// differ fails, shrinking as any failure does, `model <name> said <X>, code said <Y> (outcome
   /// <o>)`. A pass fails too when an outcome the model names never came up and `.unreachable`
   /// doesn't say why, or one it names came up; otherwise it prints what it followed, how often
-  /// each outcome came up, and how sure it is. The model runs once for the property's every try;
-  /// one that isn't built fails the property, naming how to build it.
+  /// each outcome came up, and how sure it is. The model runs once for the property's every try.
+  /// A `lean(…)` model whose program can't start, as Lean isn't installed or `lake build` hasn't
+  /// run, skips the test, with a line naming the model and how to build it: it's cancelled under
+  /// Swift Testing from Swift 6.3, and a known issue on 6.2 (decision 179, E35). Under `CI`, or
+  /// where `PROPTASTIC_MODEL_UNAVAILABLE_SKIP=off`, it fails the property, as any other model that
+  /// can't start does.
   public func follows<Answer: Encodable>(
     _ model: Model, _ answer: @escaping (repeat each Value) throws -> Answer
   ) async where repeat each Value: Encodable {
@@ -37,12 +41,17 @@ extension Property {
     starting: (Settings) throws(ModelFailure) -> ModelSession,
     _ answer: @escaping (repeat each Value) throws -> Answer
   ) async where repeat each Value: Encodable {
-    let following: Following
-    do throws(ModelFailure) {
-      let settings = (try? Settings(environment: launch.environment)) ?? Settings()
-      following = try Following(try starting(settings), unreachable: unreachable)
+    let settings: Settings
+    do {
+      settings = try Settings(environment: launch.environment)
     } catch {
       return reporting.say(error.description)
+    }
+    let following: Following
+    do throws(ModelFailure) {
+      following = try Following(try starting(settings), unreachable: unreachable)
+    } catch {
+      return Self.unfollowed(error, skipping: settings.modelUnavailableSkips, reporting)
     }
     defer {
       if let warning = following.session.close() { reporting.warn(warning) }
@@ -57,6 +66,16 @@ extension Property {
       try following.tried(drawn, shown: shown) { try answer(repeat each value) }
     }
     await check(reporting: reporting, keeping: origin, launch: launch, following: following, tried)
+  }
+
+  /// Says why a model couldn't be followed: a Lean model that couldn't start skips the running
+  /// test where `skipping` and there is one, making no tries and writing no event (decision 179);
+  /// anything else fails the property.
+  static func unfollowed(_ failure: ModelFailure, skipping: Bool, _ reporting: Reporting) {
+    guard let unstarted = failure.unstarted, skipping, let tested = Tested.current else {
+      return reporting.say(failure.description)
+    }
+    reporting.skip(unstarted.line(skipping: tested.name))
   }
 
   /// The package's root, the folder above `origin`'s source file that holds a `Package.swift`;

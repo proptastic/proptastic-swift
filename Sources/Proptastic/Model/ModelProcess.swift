@@ -106,11 +106,18 @@ extension Model {
     case .command(let executable, let arguments):
       let lines = try Self.spawned(executable, arguments, in: root, building: nil)
       return try ModelSession(kind: "command", over: lines)
-    case .lean(let project, let executable):
+    case .lean(let project, let executable, let name):
       let built = project.map { project in Self.path(project, from: root) }
       let place = (built ?? models.appendingPathComponent("lean")).standardizedFileURL
       let program = place.appendingPathComponent(".lake/build/bin/" + executable).path
-      let lines = try Self.spawned(program, [], in: root, building: place)
+      let lines: ModelProcess
+      do throws(ModelFailure) {
+        lines = try Self.spawned(program, [], in: root, building: place)
+      } catch {
+        var unstarted = error
+        unstarted.unstarted = UnstartedLean(name: name, program: program, project: place.path)
+        throw unstarted
+      }
       let session = try ModelSession(kind: "Lean", over: lines)
       session.version = session.version ?? LakeVersion.of(place)
       return session
