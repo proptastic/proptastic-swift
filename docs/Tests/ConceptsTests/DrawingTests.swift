@@ -67,7 +67,7 @@ struct Sku {
 
 // snippet: skus
 func skus() -> some Domain<String> {
-  strings().matching(#"[A-Z]{3}-\d{4}"#)
+  strings().matching("[A-Z]{3}-[0-9]{4}")
 }
 // end snippet
 
