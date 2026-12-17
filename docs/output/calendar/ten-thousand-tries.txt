@@ -3,6 +3,6 @@
   model Calendar.isLeap said true, code said false (outcome leap)
   
   calendarFollowsTheModel() failed after 2,103 tries (seed 0x4)
-    shrunk counterexample: year = 2800
-                   pin it: .example(2800 as UInt32)
+    shrunk counterexample: year = 400
+                   pin it: .example(400 as UInt32)
                     rerun: PROPTASTIC_SEED=0x4 PROPTASTIC_TRIES=10000 swift test --filter 'ModelsTests.CalendarTests/calendarFollowsTheModel\('
