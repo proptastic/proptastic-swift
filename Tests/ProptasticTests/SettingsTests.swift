@@ -121,9 +121,23 @@ import Testing
         "PROPTASTIC_MODELS",
         "PROPTASTIC_BUDGET", "PROPTASTIC_FUZZ_KEEP", "PROPTASTIC_TLC", "PROPTASTIC_STATISTICS",
         "PROPTASTIC_CERTAINTY", "PROPTASTIC_INCOMPLETE", "PROPTASTIC_PROFILE",
+        "PROPTASTIC_LOG", "PROPTASTIC_CORPUS_MATRIX", "PROPTASTIC_CORPUS_REKEY",
       ])
     #expect(try Settings(environment: ["PROPTASTIC_TLC": "tlc.jar"]).tlc == "tlc.jar")
     #expect(try Settings(environment: [:]).tlc == nil)
+  }
+
+  @Test func whatAMeasuringRunSetsIsReadAsSaid() throws {
+    let measuring = try Settings(environment: [
+      "PROPTASTIC_LOG": " runs.tsv ", "PROPTASTIC_CORPUS_MATRIX": "matrix.tsv",
+      "PROPTASTIC_CORPUS_REKEY": "True",
+    ])
+    #expect(measuring.log == "runs.tsv")
+    #expect(measuring.corpusMatrix == "matrix.tsv")
+    #expect(measuring.corpusRekey)
+    let unset = try Settings(environment: ["PROPTASTIC_CORPUS_REKEY": "yes"])
+    #expect(unset.log == nil && unset.corpusMatrix == nil && !unset.corpusRekey)
+    #expect(!Settings().corpusRekey)
   }
 
   @Test func redrawsAreTwentyUnlessSaidAndZeroTurnsThemOff() throws {
