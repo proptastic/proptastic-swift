@@ -12,6 +12,10 @@ import Testing
           test: "DatesTests.DatesFailingTests/aCertificateIsValidForAYear()",
           seed: "0x5eed"),
         Failing(
+          name: "plus-months",
+          test: "DatesTests.DatesFailingTests/aMonthOnAndBackIsTheSameDay()",
+          seed: "0x5eed"),
+        Failing(
           name: "there-and-back",
           test: "DatesTests.DatesFailingTests/steppingThereAndBackReturns()",
           seed: "0x5eed"),
