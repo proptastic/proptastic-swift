@@ -90,4 +90,22 @@ private func drawn(_ domain: Dates, _ choices: String...) throws -> [String] {
     #expect(refusal(dates().atLeast(far).atMost(date(2026, 1, 1))) == refusal(dates().atLeast(far)))
     #expect(refusal(dates().greaterThan(dayLimits.last.date))?.contains("is after") == true)
   }
+
+  @Test func anEdgeShrinksOutOfItsClassToADayNearerTheAnchor() async {
+    let utc = {
+      var calendar = Calendar(identifier: .gregorian)
+      calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+      return calendar
+    }()
+    let issues = await reported { reporting in
+      await forAll(dates()).seed(0x5eed).check(reporting: reporting) { day in
+        let on = utc.date(byAdding: .month, value: 1, to: day) ?? day
+        #expect(utc.date(byAdding: .month, value: -1, to: on) == day)
+      }
+    }
+    // Drawn at a month end, it shrinks among the month ends, then past them to the day nearest
+    // the anchor that fails, as a plain day: 2001-01-29, as Java and Rust shrink it.
+    let shrunk = "shrunk counterexample: 2001-01-29T00:00:00Z\n"
+    #expect(issues.only?.contains(shrunk) == true, "\(issues)")
+  }
 }
