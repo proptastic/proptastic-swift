@@ -1,9 +1,28 @@
-// "A type from another library": swift-money's amounts, drawn as proptastic's own values and
-// mapped to theirs, each domain saying how its values are written.
+// "A type from another library": Time's dates and swift-money's amounts, drawn as proptastic's
+// own values and mapped to theirs, each domain saying how its values are written.
 import Foundation
 import Proptastic
+import Settlement
 import SwiftMoneyCore
 import Testing
+import Time
+
+// snippet: foreign-dates
+/// A weekday of 2026, by construction, as Time's `Fixed<Day>`.
+func weekdays() throws -> some Domain<Fixed<Day>> {
+  let first = try Fixed<Day>(region: .posix, year: 2026, month: 1, day: 1)
+  let last = try Fixed<Day>(region: .posix, year: 2026, month: 12, day: 31)
+  return dates()
+    .atLeast(first.firstInstant.date)
+    .atMost(last.firstInstant.date)
+    .excluding(.saturday, .sunday)
+    .map { day in Fixed<Day>(region: .posix, date: day) }
+    .writtenAs { date in
+      let day = "year: \(date.year), month: \(date.month), day: \(date.day)"
+      return "try Fixed<Day>(region: .posix, \(day))"
+    }
+}
+// end snippet
 
 // snippet: foreign-money
 let currencies: [Currency] = [.usd, .jpy, .gbp, .bhd, .kwd]
@@ -73,6 +92,14 @@ func minorUnits(of amount: Money) -> Int64 {
 
 @Suite(.enabled(if: failingOnPurpose, "fails on purpose: its page shows the failure"))
 struct AnotherLibraryFailingTests {
+  // snippet: foreign-settles-on-a-weekday
+  @Test func aTradeSettlesOnAWeekday() async throws {
+    await forAll(try weekdays()).check { trade in
+      #expect(!settle(trade).isWeekend)
+    }
+  }
+  // end snippet
+
   // snippet: foreign-money-fee
   @Test func aFeeIsNeverZero() async {
     await forAll(money().filter { amount in !amount.isZero }).check { amount in

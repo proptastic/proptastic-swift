@@ -1,5 +1,5 @@
 {
-  "originHash" : "6ff0bfcc864893cf3d60cf7cb6fafe8ef63befdc43a9b68f0f62a719670cbd33",
+  "originHash" : "86e3fa386c4006575926f3dbeb9dc4fb4d6d8b68181e0496d61ea4787321a40e",
   "pins" : [
     {
       "identity" : "swift-money",
@@ -17,6 +17,15 @@
       "state" : {
         "revision" : "4799286537280063c85a32f09884cfbca301b1a1",
         "version" : "602.0.0"
+      }
+    },
+    {
+      "identity" : "time",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/davedelong/time.git",
+      "state" : {
+        "revision" : "7b814ac74489100a52fe0d7a50f9468c9be3bdd2",
+        "version" : "1.0.3"
       }
     }
   ],
