@@ -8,6 +8,7 @@ enum Side {
 }
 
 // snippet: trade-record
+@Arbitrary
 struct Trade {
   let symbol: String
   let side: Side
@@ -21,6 +22,7 @@ struct Trade {
 
 // snippet: order
 /// An order to buy: at whatever the market asks, or at a limit or less.
+@Arbitrary
 enum Order {
   case market(symbol: String, quantity: Int32)
   case limit(

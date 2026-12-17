@@ -59,7 +59,11 @@ struct Run {
     do {
       settings = try Settings(environment: launch.environment)
     } catch {
-      reporting.say(error.description)
+      let commands = Settings.given(.commands, in: launch.environment)
+      reporting.say(
+        error.said { seed in
+          Rerun.line(tested.id, seed: seed, launch: launch, commands: commands)
+        })
       return nil
     }
     let seed = asked.seed ?? settings.seed ?? Seed(.random(in: .min ... .max))
@@ -225,8 +229,16 @@ final class Tried: @unchecked Sendable {
   private let body: () throws -> Void
   private let lock = NSLock()
   private var thrown: (any Error)?
-  /// Each issue recorded: what it said, and where, where Swift Testing knows.
-  private var issues: [(said: String, at: String?)] = []
+  /// Each issue recorded, in order.
+  private var issues: [Recorded] = []
+
+  /// An issue recorded: what it said, and where, where Swift Testing knows, as the place a fault
+  /// is matched by and as an event's location.
+  private struct Recorded {
+    let said: String
+    let at: String?
+    let location: ManifestProperty.Place?
+  }
 
   init(_ body: @escaping () throws -> Void) {
     self.body = body
@@ -242,12 +254,16 @@ final class Tried: @unchecked Sendable {
   func record(_ issue: Issue, adding: String? = nil) {
     let said = [String(describing: issue.kind)] + issue.comments.map(\.rawValue) + [adding]
     let at = issue.sourceLocation.map { at in "\(at.fileID):\(at.line):\(at.column)" }
-    record(said.compactMap { $0 }.joined(separator: "\n"), at: at)
+    let location = issue.sourceLocation.map { at in
+      ManifestProperty.Place(path: at.fileID, line: at.line)
+    }
+    record(said.compactMap { $0 }.joined(separator: "\n"), at: at, location: location)
   }
 
-  /// Records an issue that says `said`, recorded at `place`, where that's known.
-  func record(_ said: String, at place: String?) {
-    lock.withLock { issues.append((said: said, at: place)) }
+  /// Records an issue that says `said`, recorded at `place`, where that's known, and in the test's
+  /// source at `location`, where that's known.
+  func record(_ said: String, at place: String?, location: ManifestProperty.Place? = nil) {
+    lock.withLock { issues.append(Recorded(said: said, at: place, location: location)) }
   }
 
   /// How many issues it has recorded so far.
@@ -285,6 +301,7 @@ final class Tried: @unchecked Sendable {
     guard issues.count > count else { return nil }
     let since = issues[count...]
     return Fault(
-      message: since.map(\.said).joined(separator: "\n"), kind: .issue(at: issues[count].at))
+      message: since.map(\.said).joined(separator: "\n"), kind: .issue(at: issues[count].at),
+      location: issues[count].location)
   }
 }

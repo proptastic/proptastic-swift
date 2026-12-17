@@ -1,0 +1,7 @@
+✘ Test aMonthOnAndBackIsTheSameDay() recorded an issue at DatesTests.swift:152:1: Issue recorded
+↳ Expectation failed: (day → 1997-05-31 00:00:00 +0000) == (back → 1997-05-30 00:00:00 +0000)
+  
+  aMonthOnAndBackIsTheSameDay() failed after 27 tries (seed 0x5eed)
+    shrunk counterexample: 1997-05-31T00:00:00Z
+                   pin it: .example(Date(timeIntervalSinceReferenceDate: -113270400.0))
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'DatesTests.DatesFailingTests/aMonthOnAndBackIsTheSameDay\('

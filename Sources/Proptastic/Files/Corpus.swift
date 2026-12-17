@@ -52,6 +52,12 @@ struct Entry: Equatable {
     return "\(Self.header)\nchoices=\(choices)\ndomain=\(domain)\ninput=\(input)\n"
   }
 
+  /// Its choices' hash, as a log line and mutastic's record name it: its file's name without
+  /// `.txt`.
+  var hash: String {
+    name.hasSuffix(".txt") ? String(name.dropLast(".txt".count)) : name
+  }
+
   /// Whether the domains, whose fingerprint is now `fingerprint`, have changed since this entry
   /// was found.
   func isStale(under fingerprint: String) -> Bool {
@@ -130,5 +136,18 @@ struct Corpus {
     let entry = Entry(name: name, choices: choices, domain: fingerprint, input: input)
     try Store.replace(file, with: entry.text)
     return true
+  }
+
+  /// Writes `entry` again under the domains' fingerprint now, the rest of its file as it was: its
+  /// choices still decode the same under domains that changed in some other way, so it's still
+  /// the input it was.
+  func rekey(_ entry: Entry) throws(FileError) {
+    let file = folder.appendingPathComponent(entry.name)
+    guard let text = try Store.read(file) else { return }
+    var lines = text.lines.filter { line in !line.hasPrefix("domain=") }
+    if lines.last?.isEmpty == true { lines.removeLast() }
+    let choices = lines.firstIndex { line in line.hasPrefix("choices=") }
+    lines.insert(Substring("domain=\(fingerprint)"), at: choices.map { $0 + 1 } ?? lines.endIndex)
+    try Store.replace(file, with: lines.joined(separator: "\n") + "\n")
   }
 }

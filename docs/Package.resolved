@@ -1,6 +1,15 @@
 {
-  "originHash" : "1bdf38065025c7535fbb462d9056b0412197ab0757558560e30aa52902b2461b",
+  "originHash" : "86e3fa386c4006575926f3dbeb9dc4fb4d6d8b68181e0496d61ea4787321a40e",
   "pins" : [
+    {
+      "identity" : "swift-money",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/PaulRWillis/swift-money.git",
+      "state" : {
+        "revision" : "59de15cc66aa4dddb4604f04ac72bfe830817561",
+        "version" : "0.39.1"
+      }
+    },
     {
       "identity" : "swift-syntax",
       "kind" : "remoteSourceControl",
@@ -8,6 +17,15 @@
       "state" : {
         "revision" : "4799286537280063c85a32f09884cfbca301b1a1",
         "version" : "602.0.0"
+      }
+    },
+    {
+      "identity" : "time",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/davedelong/time.git",
+      "state" : {
+        "revision" : "7b814ac74489100a52fe0d7a50f9468c9be3bdd2",
+        "version" : "1.0.3"
       }
     }
   ],

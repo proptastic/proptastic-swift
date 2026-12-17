@@ -1,7 +1,7 @@
-✘ Test aCellsDateRoundTripsToTheNanosecond() recorded an issue at DatesTests.swift:183:1: Issue recorded
+✘ Test aCellsDateRoundTripsToTheNanosecond() recorded an issue at DatesTests.swift:192:1: Issue recorded
 ↳ Expectation failed: (fromSerial(serial, .excel1900) → 2001-01-01 00:00:00 +0000) == (time → 2001-01-01 00:00:00 +0000)
   
   aCellsDateRoundTripsToTheNanosecond() failed after 7 tries (seed 0x5eed)
-    shrunk counterexample: 2001-01-01 00:00:00 +0000
+    shrunk counterexample: 2001-01-01T00:00:00.000000001Z
                    pin it: .example(Date(timeIntervalSinceReferenceDate: 1e-09))
                     rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'DatesTests.DatesFailingTests/aCellsDateRoundTripsToTheNanosecond\('

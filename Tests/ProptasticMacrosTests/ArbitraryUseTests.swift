@@ -24,6 +24,13 @@ struct Trade: Equatable {
   static let fee = 1
 }
 
+/// A struct with a string field, as the docs' trades have.
+@Arbitrary
+struct Quote: Equatable {
+  let symbol: String
+  var cents: UInt8
+}
+
 /// A public type, whose conformance is public too.
 @Arbitrary
 public struct Empty: Equatable {}
@@ -93,6 +100,12 @@ func replayed<D: IntoDomain>(_ domain: D, _ text: String) throws -> (
         + "doesn't draw by type.")
     #expect(
       Proptastic.refusal(of: any(Trade.self).with(\Trade.limit, elements(Int8(4) as Int8?))) == nil)
+  }
+
+  @Test func aStringFieldIsDrawnByItsTypeAndTakesADomainOfItsOwn() throws {
+    #expect(try replayed(any(Quote.self), "1 7 0 2").value == Quote(symbol: "h", cents: 2))
+    let quotes = any(Quote.self).with(\Quote.symbol, elements("ACME"))
+    #expect(try replayed(quotes, "0 3").value == Quote(symbol: "ACME", cents: 3))
   }
 
   @Test func anEmptyStructIsItsOneValueFromNoChoices() throws {

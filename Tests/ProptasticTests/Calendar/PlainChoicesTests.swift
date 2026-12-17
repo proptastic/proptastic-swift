@@ -46,6 +46,15 @@ private let march = Day(year: 2026, month: 3, day: 1)
     #expect(free.plainChoices(of: at(march, 11, 500)) == [0, 0, 1, 1, 500])
   }
 
+  @Test func aDayInTwoEdgeClassesIsDrawnAsAnEdgeOfTheFirst() {
+    let monthEnd = Day(year: 2026, month: 3, day: 31)
+    let earlier = Day(year: 2026, month: 2, day: 28)
+    let later = Day(year: 2026, month: 4, day: 30)
+    let choices = edgeChoices([[earlier, monthEnd], [monthEnd, later]])
+    #expect(choices[monthEnd] == [1, 0, 1])
+    #expect(choices[earlier] == [1, 0, 0] && choices[later] == [1, 1, 1])
+  }
+
   @Test func aValueTheDomainDoesntDrawHasNoPlainChoices() throws {
     let low = at(march, 10, 250)
     let free = try Stamps(said: "dateTimes()", low: low, high: at(march, 11, 500), step: nil)

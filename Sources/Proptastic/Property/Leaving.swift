@@ -19,6 +19,8 @@ struct Failure {
   var rerun: String?
   /// A stateful test's steps, which it shows and pins in place of the input.
   var trace: Trace?
+  /// Where the check failed in the test's source; nil where that isn't known.
+  var location: ManifestProperty.Place?
   /// What the tries before it marked with `classify`, under the report: a blank line and the
   /// table, or nothing.
   var statistics = ""
@@ -92,6 +94,7 @@ extension Failure {
   init(_ fault: Fault, header: String, input: Input) {
     self.init(message: fault.lead + (fault.trace?.later ?? ""), header: header, input: input)
     trace = fault.trace
+    location = fault.location
   }
 }
 
@@ -244,7 +247,7 @@ extension Run {
         ("rendered", .string(failure.rendered(width: width))),
         ("pin", .optional(failure.pin?.flat)),
         ("rerun", .optional(failure.rerun)),
-        ("location", .null),
+        ("location", failure.location.map(\.json) ?? .null),
       ]
     kept.write("property-failed", counted + failure.said + after)
   }

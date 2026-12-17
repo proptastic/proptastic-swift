@@ -1,4 +1,5 @@
-// From example tests: a parameterized test of a price's format, and the property it becomes.
+// From example tests: a parameterized test of a price's format, the property it becomes, and
+// the cases both share.
 import Patterns
 import Proptastic
 import Testing
@@ -22,3 +23,25 @@ struct FromExampleTests {
   }
   // end snippet
 }
+
+/// The fixed format the shared cases run against: the cents padded to two digits.
+private func format(_ cents: Int) -> String {
+  let fraction = cents % 100
+  return "\(cents / 100)." + (fraction < 10 ? "0" : "") + "\(fraction)"
+}
+
+// snippet: money-shared
+let amounts = [150, 1_099, 99]
+
+@Test(arguments: amounts)
+func showsTwoDecimals(cents: Int) {
+  let shown = format(cents)
+  #expect(shown.split(separator: ".").last?.count == 2, "\(shown)")
+}
+
+@Test func anyAmountReadsBack() async {
+  await forAll(integers().atLeast(0).atMost(1_000_000))
+    .examples(amounts)
+    .check { cents in #expect(Money.parse(format(cents)) == cents) }
+}
+// end snippet

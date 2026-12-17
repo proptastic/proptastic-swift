@@ -1,6 +1,7 @@
 // A page's property that passes, where the page shows what a pass says: run alone in a child
 // process, as a failing one is, and what proptastic printed as it passed held to
-// `docs/output/<page>/<name>.txt`: its pass line, and a followed model's lines with it.
+// `docs/output/<page>/<name>.txt`: its pass line, a followed model's lines with it, or a pass on
+// threads, which says what it searched.
 import Foundation
 import Testing
 
@@ -14,6 +15,7 @@ func passes(_ page: String, _ passing: [Failing]) throws {
     let said = proptastics(printed)
     let passed = said.contains { line in
       line.hasPrefix("\(name) passed") || line.hasPrefix("followed")
+        || line.hasPrefix("passed on ")
     }
     guard passed else {
       Issue.record("\(page)/\(property.name) printed no pass, so a page can't show it:\n\(printed)")

@@ -134,6 +134,8 @@ struct Trade {
     let numbers = integers().atLeast(-1_000).atMost(1_000)
     await forAll(numbers, numbers).check { num, den in
       try assume(den != 0)  // not a try: draw again
+      classify(num == 0, "zero")  // counted
+      require(10, num < 0, "negative")  // or fail
       #expect(num / den * den + num % den == num)
     }
     // end snippet

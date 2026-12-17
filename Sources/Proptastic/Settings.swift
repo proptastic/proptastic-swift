@@ -23,6 +23,9 @@ public enum Setting: String, CaseIterable, Sendable {
   case certainty = "CERTAINTY"
   case incomplete = "INCOMPLETE"
   case profile = "PROFILE"
+  case log = "LOG"
+  case corpusMatrix = "CORPUS_MATRIX"
+  case corpusRekey = "CORPUS_REKEY"
 
   /// The variable that sets it: `PROPTASTIC_SEED`.
   public var variable: String { "PROPTASTIC_" + rawValue }
@@ -89,6 +92,17 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_INCOMPLETE`: whether a label `require` can't tell fails the property, `fail`, or
   /// is reported on its pass, `report`, the default.
   var incompleteFails = false
+  /// `PROPTASTIC_LOG`: the file each property run appends a tab-separated line to, when it's set,
+  /// for a measuring run to read.
+  var log: String?
+  /// `PROPTASTIC_CORPUS_MATRIX`: the file a mutant's run appends whether each corpus entry caught
+  /// the mutant to, when it's set with `PROPTASTIC_MUTANT`: mutastic's record, which `proptastic
+  /// corpus --prune` keeps a minimal cover from (decision 58).
+  var corpusMatrix: String?
+  /// `PROPTASTIC_CORPUS_REKEY`: whether each stale corpus entry whose choices still decode the
+  /// same under the domains as they are now is written again under them; as it says, `true` or
+  /// not. `proptastic corpus --prune` sets it (decision 58).
+  var corpusRekey = false
 
   /// Settings as given: none set, unless named.
   public init(seed: Seed? = nil, tries: Int? = nil, shrink: Bool = true) {
@@ -117,7 +131,15 @@ public struct Settings: Equatable, Sendable {
     mutant = given(.mutant)
     models = given(.models)
     tlc = given(.tlc)
+    readMeasuring(given)
     try readCounts(given)
+  }
+
+  /// Reads what a measuring run and `corpus --prune` set, as `given` says them.
+  private mutating func readMeasuring(_ given: (Setting) -> String?) {
+    log = given(.log)
+    corpusMatrix = given(.corpusMatrix)
+    corpusRekey = given(.corpusRekey)?.lowercased() == "true"
   }
 
   /// Reads the counts and the budget the explain phase and a search take, as `given` says them.
@@ -175,7 +197,7 @@ public struct Settings: Equatable, Sendable {
     var started: (seed: Seed?, tries: Int?) = (nil, nil)
     if let seed {
       guard let read = Seed(parsing: seed) else {
-        throw SettingError(Seed.refusal(of: seed, where: Setting.seed.variable))
+        throw SettingError(seed: seed)
       }
       started.seed = read
     }
@@ -265,7 +287,7 @@ public struct Settings: Equatable, Sendable {
   }
 
   /// What `environment` says of `setting`, its spaces trimmed; nil when it's unset or blank.
-  private static func given(_ setting: Setting, in environment: [String: String]) -> String? {
+  static func given(_ setting: Setting, in environment: [String: String]) -> String? {
     let said = environment[setting.variable]?.trimmingWhitespace()
     return said?.isEmpty == false ? said : nil
   }
@@ -297,8 +319,25 @@ let redrawsByDefault = 20
 public struct SettingError: Error, Equatable, CustomStringConvertible {
   /// What to show: what was given, and what to write instead.
   public let description: String
+  /// What `PROPTASTIC_SEED` said, where it's the seed that was refused: so a run that knows its
+  /// test can say the line that runs it again with the seed meant.
+  let seed: String?
 
   init(_ description: String) {
     self.description = description
+    seed = nil
+  }
+
+  /// `PROPTASTIC_SEED`'s refusal of `said`.
+  init(seed said: String) {
+    description = Seed.refusal(of: said, where: Setting.seed.variable)
+    seed = said
+  }
+
+  /// What to show, the seed's refusal with the line `rerun` writes for the seed meant, where it
+  /// writes one.
+  func said(rerun: (String) -> String?) -> String {
+    seed.map { said in Seed.refusal(of: said, where: Setting.seed.variable, rerun: rerun) }
+      ?? description
   }
 }
