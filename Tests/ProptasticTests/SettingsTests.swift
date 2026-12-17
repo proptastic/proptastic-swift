@@ -231,7 +231,8 @@ import Testing
     arguments: [
       ("PT2S", .seconds(2)), ("pt2s", .seconds(2)), ("Pt2s", .seconds(2)),
       ("PT1h", .seconds(3_600)),
-      ("PT1M30S", .seconds(90)), ("PT0.5S", .milliseconds(500)), ("PT0,5S", .milliseconds(500)),
+      ("PT1M", .seconds(60)), ("PT1M30S", .seconds(90)),
+      ("PT0.5S", .milliseconds(500)), ("PT0,5S", .milliseconds(500)),
       ("PT1.123456789S", .nanoseconds(1_123_456_789)), ("PT1.S", .seconds(1)),
       ("PT0.0005S", .microseconds(500)), ("P1D", .seconds(86_400)), ("P1DT1H", .seconds(90_000)),
       ("PT02S", .seconds(2)), ("+PT2S", .seconds(2)), ("PT+2S", .seconds(2)),
