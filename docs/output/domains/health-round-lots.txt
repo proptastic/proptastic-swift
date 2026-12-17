@@ -1,0 +1,6 @@
+✘ Test aRoundLotIsAWholeNumberOfHundreds() recorded an issue at HealthTests.swift:22:1: Issue recorded
+↳ aRoundLotIsAWholeNumberOfHundreds() failed a health check (seed 0x5eed)
+    filter: filters rejected 1,686 of the 1,786 values they drew in the first 100 tries, over 3 in 4
+     rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'DomainsTests.HealthTests/aRoundLotIsAWholeNumberOfHundreds\('
+    ! build values that meet the filter, in place of discarding the rest
+    ! or say why it's fine: .allow("filter", "…")

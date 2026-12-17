@@ -1,4 +1,4 @@
-✘ Test aPriceReadsBackAsItsCents() recorded an issue at FromExampleTests.swift:17:1: Issue recorded
+✘ Test aPriceReadsBackAsItsCents() recorded an issue at FromExampleTests.swift:18:1: Issue recorded
 ↳ Expectation failed: (Money.parse(Money.format(cents)) → 10) == (cents → 1)
   
   [1maPriceReadsBackAsItsCents()[0m [1;31mfailed[0m after 1 try (seed [36m0x5eed[0m)

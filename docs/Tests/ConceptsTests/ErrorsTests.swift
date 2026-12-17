@@ -27,6 +27,14 @@ struct ErrorsTests {
   }
   // end snippet
 
+  // snippet: error-allow
+  @Test func aListIsAllowedToBeLong() async {
+    await forAll(lists(integers()))
+      .allow("size", "long lists are the point")
+      .check { xs in #expect(xs.count < Int.max) }
+  }
+  // end snippet
+
   // snippet: error-threads
   @Test func manyHandsOnOneList() async {
     let adds = steps { Hands() }.step("add") { list in list.add() }
