@@ -96,7 +96,7 @@ struct Days {
 
 /// The choices that draw each of `edges`' members as an edge, by the first class it's in: an edge,
 /// the class, then the member's place.
-private func edgeChoices(_ edges: [[Day]]) -> [Day: [UInt64]] {
+func edgeChoices(_ edges: [[Day]]) -> [Day: [UInt64]] {
   var choices: [Day: [UInt64]] = [:]
   for (kind, members) in edges.enumerated() {
     for (place, member) in members.enumerated() where choices[member] == nil {
