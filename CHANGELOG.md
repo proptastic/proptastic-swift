@@ -8,6 +8,16 @@ The newest come first. A release's notes on GitHub are its section here.
 What's merged since the last release waits in [`changes/`](changes/), one file for each entry,
 until the next release gathers it here.
 
+## 1.2.1 (2026-12-18)
+
+### Fixes
+
+- **A package that depends on swift-syntax itself can depend on proptastic too.** proptastic
+  required swift-syntax 602.0.0 exactly, for its macros, so SwiftPM refused a package that needed
+  another version as well, such as one with macros of its own on 600 or 601. It now takes any
+  swift-syntax from 600.0.0 up to, not including, 605.0.0, and CI builds the package and tests the
+  macros at both ends of that range, on Swift 6.2, 6.3 and a Mac.
+
 ## 1.2.0 (2026-12-17)
 
 The Swift edition's first release, numbered as the train whose features it ships: what the Java

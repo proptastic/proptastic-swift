@@ -125,6 +125,11 @@ changelog-preview *args:
 changelog-check *args:
     sh scripts/changelog.sh check "$@"
 
+# Checks what releasing X.Y.Z needs, all at once: just release-check 1.3.0
+[group('merge')]
+release-check VERSION:
+    sh scripts/release-check.sh "$@"
+
 # Merges a pull request once its checks pass, through the merge queue if main has one: just merge 7 body.txt
 [group('merge')]
 merge N *body:
