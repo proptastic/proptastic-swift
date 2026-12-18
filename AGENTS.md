@@ -25,6 +25,7 @@ just probes        # the coverage probes' tests, in a build with sanitizer cover
 just pin-contract  # copy proptastic's contract at main (or a commit) and pin it
 just docs          # the docs' Swift compiled and run, each capture held to its run
 just docs-output   # write the docs' captures and docs/swift.json again
+just release-check 1.3.0  # what releasing 1.3.0 needs (RELEASING.md)
 ```
 
 The library builds with Swift 6.2 and later (Brian, 12 Dec 2026), for macOS 15, iOS 18 and
@@ -107,7 +108,7 @@ spec, not taste. SwiftLint (`.swiftlint.yml`) holds the limits the formatter can
   characters, so a drawn string can't hide or reorder what a person or an agent reads.
 - **The changelog is files until a release.** An entry is `changes/<section>/<slug>.md`, the entry
   exactly as `CHANGELOG.md` will show it ([changes/README.md](changes/README.md)).
-- **Brian's alone:** making this repository public, tags and releases, rulesets and required
-  checks, secrets, and accepting mutant ignores. Main's required checks are written down in
+- **Brian's alone:** making this repository public, tags and releases (RELEASING.md), rulesets
+  and required checks, secrets, and accepting mutant ignores. Main's required checks are written down in
   `scripts/protect-main.sh`; `--check` says whether main still matches it. Rename a required job
   there too, or no pull request can merge.
