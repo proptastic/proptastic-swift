@@ -37,8 +37,10 @@ this one by path: each snippet is code between `// snippet: <name>` and `// end 
 tests compile and run, and each capture what a property there printed, held exactly
 (`docs/output/`). A property that fails on purpose runs only in the child process its capture is
 taken in. `docs/swift.json` gathers both, and proptastic pins it (`scripts/pin-swift.sh` there),
-so a page never shows Swift that doesn't build and run. CI runs it on Linux and on a Mac, as a
-capture must be the same on both: where one differs, say why in the pull request, never mask it.
+so a page never shows Swift that doesn't build and run; the README's Swift blocks and its failure
+are held to the same snippets and captures (`docs/Tests/DocsTests/ReadmeTests.swift`). CI runs it
+on Linux and on a Mac, as a capture must be the same on both: where one differs, say why in the
+pull request, never mask it.
 
 mutastic runs on this code from its first pull request (`.github/workflows/mutants.yml`): each
 pull request's changed lines, failing on a miss that isn't in `.mutastic/baseline.yaml`, and every
