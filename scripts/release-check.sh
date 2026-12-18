@@ -13,7 +13,8 @@
 #     docs/scripts/check-editions.mjs --release --edition swift, from proptastic main, the site
 #     a reader of X.Y.Z reads
 #
-# It needs node and git, and the tags (D5 reads the latest release). It writes nothing tracked.
+# It needs node, git with the tags (D5 reads the latest release), curl and tar. It writes nothing
+# tracked.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -36,17 +37,21 @@ sh scripts/changelog.sh check --for "$version" 2> "$tmp/changelog" ||
 node contract/contract.mjs release swift "$version" > /dev/null 2> "$tmp/contract" ||
   problem "the contract: $(tr '\n' ' ' < "$tmp/contract")"
 
-node contract/docs-check.mjs swift > /dev/null 2> "$tmp/docs" ||
-  problem "the docs: $(tr '\n' ' ' < "$tmp/docs")"
+node contract/docs-check.mjs swift > "$tmp/docs" 2>&1 ||
+  problem "the docs: $(grep -e 'is implemented, but' -e 'no adoption entry' -e "don't hold" "$tmp/docs" | tr '\n' ' ')"
 
-# The site's pages and its check, and nothing else of proptastic.
+# The site's pages and its check, from proptastic main's tarball: a few megabytes, no history.
 site=$tmp/proptastic
-if git clone --quiet --depth 1 --filter=blob:none --sparse https://github.com/proptastic/proptastic.git "$site" &&
-  git -C "$site" sparse-checkout set --no-cone /contract/ /docs/scripts/ /docs/src/editions.mjs /docs/src/content/; then
+mkdir "$site"
+if curl -fsSL https://codeload.github.com/proptastic/proptastic/tar.gz/refs/heads/main |
+  tar -xzf - -C "$site" --strip-components=1; then
   node "$site/docs/scripts/check-editions.mjs" --release --edition swift --version "$version" \
     > "$tmp/site" 2>&1 || problem "the docs site: $(grep '^check-editions:' "$tmp/site" | tr '\n' ' ')"
+  # A check that printed nothing checked nothing.
+  grep -q '^check-editions: [0-9]* parts marked as coming' "$tmp/site" ||
+    problem "the docs site: check-editions didn't say what's coming: $(head -c 300 "$tmp/site")"
 else
-  problem "the docs site: proptastic couldn't be fetched to check it"
+  problem "the docs site: proptastic main couldn't be fetched to check it"
 fi
 
 if [ -s "$problems" ]; then

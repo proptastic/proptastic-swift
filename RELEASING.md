@@ -22,11 +22,11 @@ The version is the train's, the same as the Java and Rust editions' where they r
   (`node contract/docs-check.mjs swift`, decision 184), as CI's `docs-check` job checks on every
   pull request.
 - **The docs site:** no side of it is still coming for Swift in X.Y.Z. It runs proptastic's
-  `docs/scripts/check-editions.mjs --release --edition swift --version X.Y.Z` on a sparse copy of
+  `docs/scripts/check-editions.mjs --release --edition swift --version X.Y.Z` on a copy of
   proptastic's main, the site a reader of X.Y.Z reads. A side whose card the contract plans for a
   later release is listed, not counted.
 
-It needs node and git, with the tags, and writes nothing tracked.
+It needs node, git with the tags, curl and tar, and writes nothing tracked.
 
 ## Each release
 
