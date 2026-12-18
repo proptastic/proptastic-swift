@@ -91,16 +91,16 @@ extension Property {
     }
   }
 
-  /// The shrinker's test of a candidate for `caught`: what it drew, where it fails the same way;
-  /// every 10th, up to 10, run twice where `nondeterministic` checks, the first to do something
-  /// else the second time warned of.
+  /// The shrinker's test of a candidate for `caught`: what it drew, and whether it fails the same
+  /// way; every 10th, up to 10, run twice where `nondeterministic` checks, the first to do
+  /// something else the second time warned of.
   func candidateTest(
     _ caught: Caught, _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
   ) -> ShrinkTest {
     let candidates = RunTwice()
     let checks = checksAgain(run)
-    return { candidate in
-      let tried = await trial(candidate, run, body)
+    return ShrinkTest { candidate in
+      let (drew, tried) = await tried(candidate, run, body)
       if checks, candidates.due() {
         let again = await trial(candidate, run, body)
         if let what = differs(tried?.fault, again?.fault), candidates.differed() {
@@ -108,8 +108,8 @@ extension Property {
             "a candidate while shrinking \(what) when run again from the same choices")
         }
       }
-      guard let tried, tried.fault.same(caught.fault) else { return nil }
-      return tried.drawn
+      guard let tried, tried.fault.same(caught.fault) else { return .passed(drew) }
+      return .failed(tried.drawn)
     }
   }
 }

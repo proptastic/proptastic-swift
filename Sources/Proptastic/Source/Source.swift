@@ -32,6 +32,8 @@ public final class Source {
   /// What rejected this try's input, `a filter` that found no value it keeps: the try is
   /// discarded, as `assume` discards one, and counts toward giving up.
   private(set) var rejected: String?
+  /// What the try drew up to what rejected it.
+  private var typedUntilRejected: Typed?
   /// Whether this draws an input again for its pin line, noting what `.writtenAs(…)` says of each
   /// value, so a passing try never asks a form.
   var noting = false
@@ -169,10 +171,17 @@ public final class Source {
       plain: plainly.replaced(drawn), asEdges: edgeForms.replaced(drawn))
   }
 
-  /// Discards this try, `by` saying what rejected it; the first said is kept.
+  /// Discards this try, `by` saying what rejected it; the first said is kept, and what the try
+  /// drew up to it.
   package func reject(by: String) {
+    if rejected == nil { typedUntilRejected = typed }
     rejected = rejected ?? by
   }
+
+  /// What the try drew, with its spans, up to what rejected it, if anything did: a draw goes on
+  /// past a filter that gave up, but the try ended there, and the shrinker reads a rejected
+  /// candidate's choices as every edition's try left them (decision 183).
+  var drew: Typed { typedUntilRejected ?? typed }
 
   /// Stops the run, `reason` saying why, as a domain's refusal would: what a domain says when
   /// it finds a bug in itself, rather than hand the property a value it never asked for. The first

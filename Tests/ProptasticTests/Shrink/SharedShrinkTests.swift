@@ -74,19 +74,22 @@ final class Candidates: @unchecked Sendable {
 }
 
 /// The shrink of what `draws` draws from `start`, as the run shrinks it: each candidate replayed
-/// keeping its spans, failing where `fails` says.
+/// keeping its spans, failing where `fails` says and no filter rejected it, and what it drew
+/// said, passing or failing.
 func traced<Value>(
   _ draws: @escaping (Source) -> Value, _ start: String, _ fails: @escaping (Value) -> Bool
 ) async throws -> TraceSummary {
   let candidates = Candidates()
   let first = Source.spanned(try Choices(parsing: start).choices)
   _ = draws(first)
-  let shrunk = await shrink(first.typed) { candidate in
-    candidates.written.append(Choices(candidate).description)
-    let source = Source.spanned(candidate)
-    let value = draws(source)
-    return fails(value) ? source.typed : nil
-  }
+  let shrunk = await shrink(
+    first.typed,
+    seeing: ShrinkTest { candidate in
+      candidates.written.append(Choices(candidate).description)
+      let source = Source.spanned(candidate)
+      let value = draws(source)
+      return source.rejected == nil && fails(value) ? .failed(source.typed) : .passed(source.drew)
+    })
   return TraceSummary(
     runs: candidates.written.count, steps: shrunk.steps,
     found: Choices(shrunk.choices.choices).description,

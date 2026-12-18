@@ -62,7 +62,7 @@ extension Property {
       return flaky
     }
     guard run.settings.shrink else { return caught }
-    let result = await shrink(start, candidateTest(caught, run, body))
+    let result = await shrink(start, seeing: candidateTest(caught, run, body))
     let smallest = result.choices.choices
     guard let again = await trial(smallest, run, body), again.fault.same(caught.fault)
     else { return caught }
@@ -78,12 +78,22 @@ extension Property {
   func trial(
     _ choices: [Choice], _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
   ) async -> Trial? {
+    await tried(choices, run, body).trial
+  }
+
+  /// One try of the check on what `choices` draw, keeping each draw's span: what it drew, failing
+  /// or not, up to any filter that rejected it, and the trial, if it failed.
+  func tried(
+    _ choices: [Choice], _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
+  ) async -> (drew: Typed, trial: Trial?) {
     let source = Source.spanned(choices)
     let input = draw(source)
     guard source.refusal == nil, source.rejected == nil,
       case .failed(let fault) = await run.attempt(
         .choices(source.choices), { try body(repeat each input) })
-    else { return nil }
-    return Trial(fault: fault, drawn: source.typed, values: drawn(repeat each input))
+    else { return (source.drew, nil) }
+    return (
+      source.typed, Trial(fault: fault, drawn: source.typed, values: drawn(repeat each input))
+    )
   }
 }
