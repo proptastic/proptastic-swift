@@ -71,6 +71,12 @@ ci: lint contract coverage probes rerun models docs
 rerun:
     sh scripts/rerun-check.sh
 
+# Builds the package and runs the macros' tests at one end of swift-syntax's range, or checks a
+# package needing another swift-syntax in it resolves: just syntax lowest|highest|X.Y.Z|dependant
+[group('ci')]
+syntax which:
+    sh scripts/syntax-check.sh "$@"
+
 # Runs the rerun lines and a crash's replay under xcodebuild, as `rerun` does under SwiftPM: macOS
 # only
 [group('ci')]

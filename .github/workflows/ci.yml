@@ -4,7 +4,9 @@
 # sanitizer coverage (`just probes`), and the docs' Swift (`just docs`). On macOS, the code that
 # is macOS's own: Apple's XCTest, which records a failure differently from Linux's; and the docs'
 # Swift again, where a change can move what it prints, as a page's code and captures must be the
-# same on both. Actions and images are pinned to a digest: a tag can be moved.
+# same on both. And swift-syntax's range, the package built and the macros tested at its lowest
+# and highest, on both toolchains and on a Mac. Actions and images are pinned to a digest: a tag
+# can be moved.
 name: CI
 
 on:
@@ -60,6 +62,59 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: swift --version
       - run: swift test --filter 'PropertyTestCaseTests|ReportedOnCaseTests|PlainCaseTests|TestedTests'
+
+  # swift-syntax's range at both ends. Package.swift allows a range, so a package with macros of
+  # its own can share one swift-syntax with proptastic; and swift-syntax's API differs from one
+  # major to the next, so the package is built and the macros tested at the range's lowest and
+  # its highest released, with each toolchain. And a package that needs another swift-syntax in
+  # the range resolves beside proptastic, while one below it still can't (`just syntax
+  # dependant`).
+  syntax:
+    name: syntax (swift ${{ matrix.swift }}, ${{ matrix.end }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        swift: ["6.2", "6.3"]
+        end: [lowest, highest, dependant]
+        include:
+          - swift: "6.2"
+            image: swift:6.2-noble@sha256:27e5cc21c07d96c69772d5ac5051c96fbb5c0ea4732ffcc598f173d8a29e4670
+          - swift: "6.3"
+            image: swift:6.3.3-noble@sha256:4f42306306fe7e5a773a8d47d7e2a24dc3a975d1feb77996297ecfd7c329b1e9
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates git > /dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        with:
+          tool: just@1.59.0
+      - run: just syntax "$END"
+        env:
+          END: ${{ matrix.end }}
+
+  # The same ends on a Mac, with Xcode's toolchain, where SwiftPM may take a prebuilt swift-syntax
+  # in place of building it, and the macros' plugin runs as macOS runs it.
+  syntax-macos:
+    name: syntax (macOS, ${{ matrix.end }})
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        end: [lowest, highest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: swift --version
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        with:
+          tool: just@1.59.0
+      - run: just syntax "$END"
+        env:
+          END: ${{ matrix.end }}
 
   # Whether the change can move what the docs' Swift prints on a Mac: the docs, the library, its
   # manifest, the recipes, or this workflow. A push to main always runs it. The paths come from

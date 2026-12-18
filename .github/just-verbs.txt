@@ -18,4 +18,5 @@ rerun
 rerun-xcode
 setup
 start-here
+syntax
 test
