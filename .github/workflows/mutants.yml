@@ -48,7 +48,9 @@ jobs:
     # As long as the whole run's: a mutant that makes a loop run forever is stopped at five times
     # each test that reaches it, and shrinking's code is reached by dozens, so the shrinker's ~600
     # mutants, ~90 of them loops, ran past 30 minutes with nothing missed. Every miss still fails.
-    timeout-minutes: 60
+    # The filtered-integer pass (decision 183) adds loops of its own: its pull request's run, the
+    # build included, was at 87 of 95 mutants, nothing missed, when 60 minutes ran out.
+    timeout-minutes: 90
     container:
       image: swift:6.2-noble@sha256:27e5cc21c07d96c69772d5ac5051c96fbb5c0ea4732ffcc598f173d8a29e4670
     steps:

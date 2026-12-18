@@ -79,6 +79,18 @@ private func isLeap(_ year: Int) -> Bool {
     #expect(!(await madeProgress(start, failing: []) { await $0.scanEachUp() }))
   }
 
+  /// A choice the division probe lowers is progress, so the shrink goes round again: there the
+  /// next choice is lowered to 0, which no rarer pass tries: a first choice failing every 400th,
+  /// the second 100, or 0 where the first is under 1,000.
+  @Test func aChoiceDividedDownLetsTheNextRoundLowerAnother() async {
+    let fails = { (values: [UInt64]) in
+      guard values.count == 2, values[0] > 0, values[0] % 400 == 0 else { return false }
+      return values[1] == 100 || (values[0] < 1_000 && values[1] == 0)
+    }
+    let shrunk = await shrunkBare(bare(under(10_000, [2_800, 100])), fails)
+    #expect(shrunk.choices.choices.map(\.value) == [400, 0])
+  }
+
   @Test func aChoiceBelowThreeIsNeverDividedToNothing() async {
     #expect(await ran(bare(under(9, [2, 0]))) { await $0.divideEach() }.isEmpty)
     #expect(!(await madeProgress(bare(under(9, [2])), failing: []) { await $0.divideEach() }))

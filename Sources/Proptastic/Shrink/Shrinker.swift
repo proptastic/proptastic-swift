@@ -11,9 +11,42 @@ let stepsDown: UInt64 = 8
 /// What an item is, to gather or to sort: an element, an entry or a step, as the spans say.
 let itemLabels: [Label] = [.element, .entry, .step]
 
-/// Runs the property on a candidate's choices: what it drew if it failed the same way, nil if it
-/// passed or failed otherwise.
-typealias ShrinkTest = ([Choice]) async -> Typed?
+/// Runs the property on a candidate's choices: what it drew, passing or failing, and whether it
+/// failed the same way.
+struct ShrinkTest {
+  let run: ([Choice]) async -> Ran
+
+  /// A test that says what a candidate drew only where it failed the same way, nil where it
+  /// passed or failed otherwise: one whose passing candidates draw nothing the shrinker can see.
+  static func failing(_ test: @escaping ([Choice]) async -> Typed?) -> ShrinkTest {
+    ShrinkTest { candidate in
+      guard let drawn = await test(candidate) else { return .passed(nil) }
+      return .failed(drawn)
+    }
+  }
+
+  /// What a candidate drew, and whether it failed the same way. One that failed otherwise passed.
+  enum Ran {
+    /// It failed the same way, drawing this.
+    case failed(Typed)
+    /// It passed, drawing this, where the test can say: nil where it can't.
+    case passed(Typed?)
+
+    /// What it drew, where the test said.
+    var drawn: Typed? {
+      switch self {
+      case .failed(let drawn): drawn
+      case .passed(let drawn): drawn
+      }
+    }
+
+    /// Whether it failed the same way.
+    var failed: Bool {
+      if case .failed = self { return true }
+      return false
+    }
+  }
+}
 
 /// What shrinking found, and how many times a candidate was kept on the way.
 struct Shrunk {
@@ -22,11 +55,17 @@ struct Shrunk {
 }
 
 /// The smallest failing choices found from `start`, which fail the property, within `budget` runs
-/// of `test`.
-func shrink(_ start: Typed, budget: Int = shrinkBudget, _ test: @escaping ShrinkTest) async
-  -> Shrunk
-{
-  let shrinker = Shrinker(start, budget: budget, test: test)
+/// of `test`, which says what a candidate drew only where it failed the same way.
+func shrink(
+  _ start: Typed, budget: Int = shrinkBudget, _ test: @escaping ([Choice]) async -> Typed?
+) async -> Shrunk {
+  await shrink(start, budget: budget, seeing: .failing(test))
+}
+
+/// The smallest failing choices found from `start`, which fail the property, within `budget` runs
+/// of `test`, which says what each candidate drew, passing or failing.
+func shrink(_ start: Typed, budget: Int = shrinkBudget, seeing test: ShrinkTest) async -> Shrunk {
+  let shrinker = Shrinker(start, budget: budget, seeing: test)
   await shrinker.run()
   return Shrunk(choices: shrinker.current, steps: shrinker.steps)
 }
@@ -51,11 +90,16 @@ final class Shrinker {
   var runs = 0
   var steps = 0
 
-  init(_ start: Typed, budget: Int, test: @escaping ShrinkTest, nested: Bool = false) {
+  init(_ start: Typed, budget: Int, seeing test: ShrinkTest, nested: Bool = false) {
     self.current = start
     self.budget = budget
     self.test = test
     self.nested = nested
+  }
+
+  /// A shrinker whose test says what a candidate drew only where it failed the same way.
+  convenience init(_ start: Typed, budget: Int, test: @escaping ([Choice]) async -> Typed?) {
+    self.init(start, budget: budget, seeing: .failing(test))
   }
 
   /// Every pass, round after round, until a round makes no progress or the budget is spent.
@@ -88,10 +132,12 @@ final class Shrinker {
     return progress
   }
 
-  /// The dearest passes, and rarely needed: only once the others are stuck. The sparse probes come
-  /// first, so stepping down starts from the nearest failing value they find.
+  /// The dearest passes, and rarely needed: only once the others are stuck. Lowering what filters
+  /// drew comes first, then the sparse probes, so stepping down starts from the nearest failing
+  /// value they find.
   private func rarely() async -> Bool {
-    var progress = await divideEach()
+    var progress = await lowerFilteredEach()
+    progress = await divideEach() || progress
     progress = await scanEachUp() || progress
     progress = await stepEachDown() || progress
     progress = await lowerWideEach() || progress
@@ -112,13 +158,28 @@ final class Shrinker {
   /// Whether `candidate` fails, simpler than the best so far: then what it drew is the best. Not
   /// run once the budget is spent, and not run if it was tried before.
   func attempt(_ candidate: [Choice]) async -> Bool {
-    if spent || tried.contains(candidate) { return false }
+    await run(candidate)?.taken ?? false
+  }
+
+  /// A candidate run: whether it became the best, and what it drew.
+  struct Outcome {
+    let taken: Bool
+    let ran: ShrinkTest.Ran
+  }
+
+  /// Runs `candidate`, the best from now if it fails and is simpler; nil where it ran before or
+  /// the budget is spent.
+  func run(_ candidate: [Choice]) async -> Outcome? {
+    if spent || tried.contains(candidate) { return nil }
     tried.insert(candidate)
     runs += 1
-    guard let drawn = await test(candidate), simpler(drawn, current) else { return false }
+    let ran = await test.run(candidate)
+    guard case .failed(let drawn) = ran, simpler(drawn, current) else {
+      return Outcome(taken: false, ran: ran)
+    }
     current = drawn
     steps += 1
-    return true
+    return Outcome(taken: true, ran: ran)
   }
 
   /// The best with the choice at `at` made `value`.
@@ -150,8 +211,8 @@ final class Shrinker {
   private func amongEdges() async -> Bool {
     guard let asEdges = current.asEdges, !nested, !spent else { return false }
     runs += 1
-    guard let start = await test(asEdges) else { return false }
-    let inner = Shrinker(start, budget: budget - runs, test: test, nested: true)
+    guard case .failed(let start) = await test.run(asEdges) else { return false }
+    let inner = Shrinker(start, budget: budget - runs, seeing: test, nested: true)
     await inner.run()
     runs += inner.runs
     guard simpler(inner.current, current) else { return false }
