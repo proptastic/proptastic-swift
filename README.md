@@ -117,15 +117,28 @@ proptastic fuzz --for=30m           # search for longer
 
 When one fails, its `rerun` line and the `Next:` line are the command that runs it alone, from
 the same seed, and `proptastic example` pins the counterexample in the property's chain for you.
-Install it on macOS or Linux, or with `irm https://proptastic.io/install.ps1 | iex` in
-PowerShell:
+Its source is [proptastic-rs](https://github.com/proptastic/proptastic-rs).
+[Editions](https://docs.proptastic.io/editions/) lists the editions.
+
+## Install
+
+The library is the two lines of `Package.swift` above, and SwiftPM or Xcode fetches it with the
+rest of your dependencies. On macOS or Linux, the command's installer puts its latest release in
+`~/.proptastic` and links `proptastic` into `~/.local/bin`:
 
 ```sh
 curl -fsSL https://proptastic.io/install.sh | sh
 ```
 
-Its source is [proptastic-rs](https://github.com/proptastic/proptastic-rs).
-[Editions](https://docs.proptastic.io/editions/) lists the editions.
+On Windows, in PowerShell:
+
+```powershell
+irm https://proptastic.io/install.ps1 | iex
+```
+
+Each checks the download against the release's `SHA256SUMS`. Run it again to update; remove the
+two directories to uninstall. [Install](https://docs.proptastic.io/getting-started/install/) has
+the details.
 
 ## Status
 
@@ -143,10 +156,12 @@ from the one before: your tests, your pins, what a seed draws, the files and the
 
 Issues and pull requests are welcome. `just start-here` says what the repository is and where
 things are, the build's commands are [just](https://just.systems) recipes (`just --list`), and
-`just check` runs everything a pull request needs to pass. [AGENTS.md](AGENTS.md) has the
-conventions the code is held to, and [CONTRIBUTING.md](CONTRIBUTING.md) why a warning fails under
-`just` and not under a plain `swift test`. [contract/](contract/) pins proptastic's contract, the
-vocabulary and what a failure prints in a form a test checks, for every edition.
+`just check` runs everything a pull request needs to pass. [CONTRIBUTING.md](CONTRIBUTING.md) says
+how to report a bug, set up and make a change, and why a warning fails under `just` and not under a
+plain `swift test`. [AGENTS.md](AGENTS.md) has the conventions the code is held to, and
+[contract/](contract/) pins proptastic's contract, the vocabulary and what a failure prints in a
+form a test checks, for every edition. To report a vulnerability, see [SECURITY.md](SECURITY.md).
+Everyone taking part agrees to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Licence
 
