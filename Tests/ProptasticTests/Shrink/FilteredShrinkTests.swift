@@ -154,6 +154,13 @@ private func started<D: IntoDomain>(_ domain: D, _ text: String) throws -> Typed
     #expect(shrunk == java.summary)
   }
 
+  /// An attempt whose span runs past the choices is lowered as far as they go: its one choice
+  /// searched with the attempts ahead, and no place past the last read.
+  @Test func anAttemptPastTheChoicesIsLoweredAsFarAsTheyGo() async {
+    let start = spanned(.attempt, 3, under(1_000, [4]))
+    #expect(await ran(start) { await $0.lowerFilteredEach() } == [[2, 3], [3]])
+  }
+
   /// A strict filter's shrink within a budget runs the first candidates of the whole shrink and
   /// no more.
   @Test func aStrictFiltersShrinkKeepsToItsBudget() async throws {
