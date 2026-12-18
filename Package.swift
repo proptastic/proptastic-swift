@@ -54,8 +54,12 @@ let package = Package(
     .library(name: "ProptasticInternet", targets: ["ProptasticInternet"]),
   ].filter { product in !instrumented || !product.name.hasPrefix("ProptasticMacros") },
   dependencies: [
-    // Pinned exactly, to the version Swift 6.2, the oldest toolchain, ships prebuilt.
-    .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "602.0.0")
+    // A range, not one version: a package with macros of its own depends on swift-syntax too,
+    // and SwiftPM must find one version both allow (SK3). Each major's API differs, so the range
+    // is what CI builds and tests at both ends, its lowest and highest released (`just syntax`):
+    // from 600.0.0, Swift 6.0's, to the 604 releases. A new major is added once it passes there.
+    // Package.resolved pins 602.0.0 for proptastic's own builds, as Swift 6.2 ships it prebuilt.
+    .package(url: "https://github.com/swiftlang/swift-syntax.git", "600.0.0"..<"605.0.0")
   ],
   targets: [
     .target(
