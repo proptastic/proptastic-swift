@@ -14,7 +14,10 @@ extension Domain {
   /// A character a value's text escapes, as a bidi control, is shown escaped, `\u{202e}`.
   ///
   /// ```swift
-  /// forAll(integers(UInt32.self).atMost(1_000).named("amount in cents"), strings().named("note"))
+  /// let amounts = integers(UInt32.self).atMost(1_000).named("amount in cents")
+  /// await forAll(amounts, strings().named("note")).check { amount, _ in
+  ///   #expect(amount <= 1_000)
+  /// }
   /// ```
   public func named(_ label: String) -> Named<Self> {
     Named(domain: self, label: label)

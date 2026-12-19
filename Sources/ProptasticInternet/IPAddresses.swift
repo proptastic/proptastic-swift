@@ -9,7 +9,10 @@ import Proptastic
 /// platform. Provisional (decision 83).
 ///
 /// ```swift
-/// await forAll(ipAddresses()).check { address in #expect(parsed(address) != nil) }
+/// await forAll(ipAddresses()).check { address in
+///   let isVersionSix = address.contains(":")
+///   #expect(isVersionSix || address.split(separator: ".").count == 4)
+/// }
 /// ```
 public func ipAddresses() -> IPAddresses {
   let versions = oneOf(domain(versionFour), domain(versionSix))

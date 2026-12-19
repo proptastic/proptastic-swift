@@ -14,6 +14,7 @@ import Synchronization
 /// ```swift
 /// let count = Atomic(0)
 /// count.wrappingAdd(1, ordering: .relaxed)
+/// #expect(count.load(ordering: .relaxed) == 1)
 /// ```
 public struct Atomic<Value: AtomicRepresentable>: ~Copyable, @unchecked Sendable {
   /// The lock its value is held under.

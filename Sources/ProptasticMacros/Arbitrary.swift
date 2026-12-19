@@ -23,6 +23,7 @@
 /// }
 ///
 /// let trades = any(Trade.self).with(\Trade.quantity, integers(UInt32.self).atLeast(1))
+/// await forAll(trades).check { trade in #expect(trade.quantity >= 1) }
 /// ```
 @attached(extension, conformances: Proptastic.Arbitrary, names: named(arbitrary), named(holds))
 public macro Arbitrary() =

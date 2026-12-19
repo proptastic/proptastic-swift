@@ -11,10 +11,21 @@
 ///   let lock = Proptastic.lock("account")
 ///   var balance = 100
 ///
-///   func withdraw(_ amount: Int) {
-///     lock.withLock { _ in balance -= amount }
+///   func withdraw(_ amount: Int) -> Bool {
+///     lock.withLock { _ in
+///       guard balance >= amount else { return false }
+///       balance -= amount
+///       return true
+///     }
 ///   }
 /// }
+///
+/// let withdrawals = steps { Account() }
+///   .step("withdraw", integers(Int.self).atLeast(1).atMost(100)) { account, amount in
+///     record(account.withdraw(amount))
+///   }
+///   .invariant("never overdrawn") { account in account.balance >= 0 }
+/// await forAll(withdrawals).threads(2).check()
 /// ```
 public func lock(_ name: String) -> ProptasticSync.Mutex<Void> {
   ProptasticSync.Mutex((), name: LockName(.given(name)))

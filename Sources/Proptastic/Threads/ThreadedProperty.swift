@@ -10,7 +10,25 @@ extension StatefulProperty where S: AnyObject & Sendable {
   /// one job of any task at a time, every suspension a point (S13).
   ///
   /// ```swift
-  /// await forAll(account).threads(2).check()
+  /// final class Account: @unchecked Sendable {
+  ///   let lock = Proptastic.lock("account")
+  ///   var balance = 100
+  ///
+  ///   func withdraw(_ amount: Int) -> Bool {
+  ///     lock.withLock { _ in
+  ///       guard balance >= amount else { return false }
+  ///       balance -= amount
+  ///       return true
+  ///     }
+  ///   }
+  /// }
+  ///
+  /// let withdrawals = steps { Account() }
+  ///   .step("withdraw", integers(Int.self).atLeast(1).atMost(100)) { account, amount in
+  ///     record(account.withdraw(amount))
+  ///   }
+  ///   .invariant("never overdrawn") { account in account.balance >= 0 }
+  /// await forAll(withdrawals).threads(2).check()
   /// ```
   public func threads(_ count: Int) -> ThreadedProperty<S> {
     ThreadedProperty(self, on: count)

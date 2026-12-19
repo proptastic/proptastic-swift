@@ -8,12 +8,25 @@
 /// @StepBuilder
 /// protocol Banking {
 ///   mutating func deposit(to account: String, amount: Int64)
-///   mutating func withdraw(from account: String, amount: Int64) throws
+///   mutating func withdraw(from account: String, amount: Int64)
 /// }
 ///
+/// struct Bank: Banking {
+///   var balances: [String: Int64] = [:]
+///
+///   mutating func deposit(to account: String, amount: Int64) {
+///     balances[account, default: 0] += amount
+///   }
+///
+///   mutating func withdraw(from account: String, amount: Int64) {
+///     if balances[account, default: 0] >= amount { balances[account, default: 0] -= amount }
+///   }
+/// }
+///
+/// let (people, amounts) = (elements("alice", "bob"), integers(Int64.self).atLeast(1).atMost(100))
 /// let bank = BankingSteps.steps { Bank() }
-///   .deposit(to: people(), amount: amounts())
-///   .withdraw(from: people(), amount: amounts())
+///   .deposit(to: people, amount: amounts)
+///   .withdraw(from: people, amount: amounts)
 ///   .invariant("no account is overdrawn") { bank in bank.balances.values.allSatisfy { $0 >= 0 } }
 /// await forAll(bank).example(BankingStep.deposit(to: "alice", amount: 1)).check()
 /// ```

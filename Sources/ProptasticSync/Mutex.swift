@@ -16,6 +16,7 @@ import Synchronization
 ///
 /// let count = Mutex(0)
 /// count.withLock { count in count += 1 }
+/// #expect(count.withLock { count in count } == 1)
 /// ```
 public struct Mutex<Value: ~Copyable>: ~Copyable, @unchecked Sendable {
   /// What a schedule calls it.

@@ -11,23 +11,7 @@ import Foundation
 /// graph there isn't the one TLC dumps from its spec. The executable depends on the product
 /// `ProptasticModels`, which links neither Testing nor XCTest: on macOS those are Xcode's, and an
 /// executable that links them can't start. A test reaches `Models` through `Proptastic`.
-///
-/// ```swift
-/// // Package.swift
-/// .executableTarget(
-///   name: "Models", dependencies: [.product(name: "ProptasticModels", package: "proptastic")])
-///
-/// // Sources/Models/main.swift: `swift run Models`, before `swift test`.
-/// import Foundation
-/// import ProptasticModels
-///
-/// do {
-///   try Models.build()
-/// } catch {
-///   FileHandle.standardError.write(Data("\(error)\n".utf8))
-///   exit(1)
-/// }
-/// ```
+/// ``ProptasticModels`` shows the executable, which `swift run Models` runs before `swift test`.
 ///
 /// TLC is the setting `PROPTASTIC_TLC`, the path to TLA+'s `tla2tools.jar`, run with `java` from
 /// `JAVA_HOME`, else the `PATH` (the `tlc` binding, E18); Lake is found on the `PATH`, in

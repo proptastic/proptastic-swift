@@ -1,5 +1,5 @@
-// The repository's README, and the API reference's landing page, which DocC builds from the
-// library's catalog: the first Swift a reader sees, so it must compile, run and fail as it says.
+// The repository's README, and the API reference's landing pages, which DocC builds from the
+// library's catalogs: the first Swift a reader sees, so it must compile, run and fail as it says.
 // Each of their Swift blocks is marked with where it comes from, and held to it:
 // `<!-- snippet: a b -->`, those snippets, a blank line between; `<!-- lines of snippet: a -->`,
 // lines that snippet has, as a manifest's dependency is a few lines of it; and a text block under
@@ -19,8 +19,11 @@ struct Block {
 }
 
 @Suite struct ReadmeTests {
-  /// The pages held, from the repository's root: the README, and the reference's landing page.
-  static let pages = ["README.md", "Sources/Proptastic/Proptastic.docc/Proptastic.md"]
+  /// The pages held, from the repository's root: the README, and the reference's landing pages.
+  static let pages = [
+    "README.md", "Sources/Proptastic/Proptastic.docc/Proptastic.md",
+    "Sources/ProptasticModels/ProptasticModels.docc/ProptasticModels.md",
+  ]
 
   @Test(arguments: pages) func eachSnippetBlockIsItsSnippets(page: String) throws {
     let snippets = try Snippets.all()

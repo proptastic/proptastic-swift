@@ -2,6 +2,8 @@
 /// then `.step`, `.when` and `.invariant`, and `forAll(…).check()` to run them.
 ///
 /// ```swift
+/// struct Purse { var cents: Int64 = 0 }
+///
 /// let purse = steps { Purse() }
 ///   .step("pay", integers(Int64.self).atLeast(1).atMost(100)) { purse, cents in
 ///     purse.cents += cents

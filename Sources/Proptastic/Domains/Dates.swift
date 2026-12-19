@@ -13,6 +13,9 @@ import Foundation
 /// draw picks one by its index, so no try is discarded and no shrink lands on a day left out.
 ///
 /// ```swift
+/// var gregorian = Calendar(identifier: .gregorian)
+/// gregorian.timeZone = .gmt
+/// let utc = gregorian
 /// await forAll(dates().excluding(.saturday, .sunday)).check { day in
 ///   #expect(!utc.isDateInWeekend(day))
 /// }
