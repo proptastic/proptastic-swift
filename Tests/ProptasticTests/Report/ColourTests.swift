@@ -69,16 +69,19 @@ func dim(_ text: String) -> String { Colour.code(Colour.dim, text) }
     let block = """
       sort() failed after 2 tries (seed 0x5)
         shrunk counterexample: [0, 0]
-                fails for any: value 2
+                fails for any: value 2 of 2
                        pin it: .example([0])
                         rerun: PROPTASTIC_SEED=0x5 swift test
+        ! value 1 of 2 has no name: name its domain with .named("…")
       """
     let lines = paint(block).split(separator: "\n").map(String.init)
     #expect(lines[1] == "  \(dim("shrunk counterexample:")) \(bold("[0, 0]"))")
-    #expect(lines[2] == "          \(dim("fails for any:")) \(bold("value 2"))")
+    #expect(lines[2] == "          \(dim("fails for any:")) \(bold("value 2 of 2"))")
     #expect(lines[3] == "                 \(dim("pin it:")) \(cyan(".example([0])"))")
     #expect(
       lines[4] == "                  \(dim("rerun:")) \(cyan("PROPTASTIC_SEED=0x5 swift test"))")
+    #expect(
+      lines[5] == "  \(amber(#"! value 1 of 2 has no name: name its domain with .named("…")"#))")
   }
 
   @Test func aFactNeedsItsIndentAndItsColon() {

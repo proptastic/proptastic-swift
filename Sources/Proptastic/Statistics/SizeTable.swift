@@ -136,11 +136,10 @@ final class Sizes: @unchecked Sendable {
       })
   }
 
-  /// A row's label: its draw by its name, else `value 2`, or `the value` where there's one draw;
-  /// `strings in …` for the values of a kind inside it.
+  /// A row's label: its draw by its name, else which of how many, `value 2 of 3`, or `the value`
+  /// where there's one draw (decision 187); `strings in …` for the values of a kind inside it.
   private func label(_ key: Key, names: [String?]) -> String {
-    let named = key.draw < names.count ? names[key.draw] : nil
-    let draw = named ?? (names.count <= 1 ? "the value" : "value \(key.draw + 1)")
+    let draw = drawName(key.draw, of: names)
     return key.inside.map { kind in "\(kind.plural) in \(draw)" } ?? draw
   }
 }

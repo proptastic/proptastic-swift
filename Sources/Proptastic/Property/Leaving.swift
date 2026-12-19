@@ -66,10 +66,17 @@ struct Failure {
   }
 
   /// proptastic's report, as the failure prints it after the check's message, plain: the header,
-  /// the facts, and a flaky one's warning.
+  /// the facts, and its warnings.
   func rendered(width: Int) -> String {
-    block(header, facts: facts(width: width), warnings: flaky ? [flakyWarning] : [], width: width)
-      + statistics
+    block(header, facts: facts(width: width), warnings: warnings, width: width) + statistics
+  }
+
+  /// The `!` lines under the facts: a flaky one's warning; then, for an input a run found, not a
+  /// pinned example or a stateful test's steps, how to name a draw it has no name for (decision
+  /// 187).
+  var warnings: [String] {
+    let unnamed = seed == nil || trace != nil ? nil : unnamedWarning(input.names)
+    return (flaky ? [flakyWarning] : []) + (unnamed.map { line in [line] } ?? [])
   }
 
   /// What every failure's event says: whether it shrank or was flaky, the input, the check's

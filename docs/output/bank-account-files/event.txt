@@ -31,12 +31,12 @@
     ]
   },
   "failsForAny": [
-    "value 2"
+    "value 2 of 3"
   ],
   "assertion": "Expectation failed: (bank.total → 51) == (totalBefore → 50)",
   "statistics": {},
   "durationMs": 15,
-  "rendered": "aTransferWithAFeeKeepsTheTotal() failed after 4 tries (seed 0x4f1c2a9e7b3d5f60)\n  shrunk counterexample: 50, 0, 50\n          fails for any: value 2\n                 pin it: .example(50, 0, 50)\n                  rerun: PROPTASTIC_SEED=0x4f1c2a9e7b3d5f60 swift test --filter 'BankTests.BankWithAFeeTests/aTransferWithAFeeKeepsTheTotal\\('",
+  "rendered": "aTransferWithAFeeKeepsTheTotal() failed after 4 tries (seed 0x4f1c2a9e7b3d5f60)\n  shrunk counterexample: 50, 0, 50\n          fails for any: value 2 of 3\n                 pin it: .example(50, 0, 50)\n                  rerun: PROPTASTIC_SEED=0x4f1c2a9e7b3d5f60 swift test --filter 'BankTests.BankWithAFeeTests/aTransferWithAFeeKeepsTheTotal\\('\n  ! value 1 of 3 has no name: name its domain with .named(\"…\")",
   "pin": ".example(50, 0, 50)",
   "rerun": "PROPTASTIC_SEED=0x4f1c2a9e7b3d5f60 swift test --filter 'BankTests.BankWithAFeeTests/aTransferWithAFeeKeepsTheTotal\\('",
   "location": {

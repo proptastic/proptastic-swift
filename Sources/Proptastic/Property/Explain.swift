@@ -59,13 +59,28 @@ extension Property {
     return zip(apart.starts, ends).map { start, end in Choices(Array(drawn[start..<end])) }
   }
 
-  /// The draws at `places` as a failure names them: by the name `.named(…)` gave it, else `value
-  /// 2`, or `the value` where there's one draw.
+  /// The draws at `places` as a failure names them: by the name `.named(…)` gave it, else which
+  /// of how many, `value 2 of 3`, or `the value` where there's one draw (decision 187).
   func named(_ places: [Int]) -> [String] {
-    places.map { place in
-      names[place] ?? (names.count == 1 ? "the value" : "value \(place + 1)")
-    }
+    places.map { place in drawName(place, of: names) }
   }
+}
+
+/// The draw at `place`, of the draws `names` names, as a failure says it: by its name, else which
+/// of how many, `value 2 of 3`, or `the value` where there's one draw (decision 187).
+func drawName(_ place: Int, of names: [String?]) -> String {
+  let named = place < names.count ? names[place] : nil
+  return named ?? (names.count <= 1 ? "the value" : "value \(place + 1) of \(names.count)")
+}
+
+/// The `!` line saying how to name the first of the draws `names` names that has no name, which
+/// the counterexample shows bare; nil for one draw, nothing to tell it from, or where every draw
+/// has a name (decision 187).
+func unnamedWarning(_ names: [String?]) -> String? {
+  guard names.count > 1, let place = names.firstIndex(where: { name in name == nil }) else {
+    return nil
+  }
+  return drawName(place, of: names) + " has no name: name its domain with .named(\"…\")"
 }
 
 /// The stream the draw at `place` is drawn afresh from, its own, keyed on the run's `seed`.

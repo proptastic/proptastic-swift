@@ -3,6 +3,7 @@
   
   [1msteppingThereAndBackReturns()[0m [1;31mfailed[0m after 1 try (seed [36m0x5eed[0m)
     [2mshrunk counterexample:[0m [1m2025-01-04T00:00:00Z, 1[0m
-            [2mfails for any:[0m [1mvalue 1, value 2[0m
+            [2mfails for any:[0m [1mvalue 1 of 2, value 2 of 2[0m
                    [2mpin it:[0m [36m.example(Date(timeIntervalSinceReferenceDate: 757641600.0), 1)[0m
                     [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'DatesTests.DatesFailingTests/steppingThereAndBackReturns\('[0m
+    [33m! value 1 of 2 has no name: name its domain with .named("…")[0m
