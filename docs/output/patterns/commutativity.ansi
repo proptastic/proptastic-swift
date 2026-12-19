@@ -5,3 +5,4 @@
     [2mshrunk counterexample:[0m [1m["apple": 1], ["apple": 2][0m
                    [2mpin it:[0m [36m.example(["apple": 1], ["apple": 2])[0m
                     [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'PatternsTests.PatternsTests/combiningBasketsInEitherOrderAgrees\('[0m
+    [33m! value 1 of 2 has no name: name its domain with .named("…")[0m

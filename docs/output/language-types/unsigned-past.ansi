@@ -5,3 +5,4 @@
     [2mshrunk counterexample:[0m [1m0, 0x8000_0000_0000_0000[0m
                    [2mpin it:[0m [36m.example(0 as UInt64, 0x8000_0000_0000_0000 as UInt64)[0m
                     [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'DomainsTests.LanguageTypesFailingTests/aLargerCounterIsPast\('[0m
+    [33m! value 1 of 2 has no name: name its domain with .named("…")[0m

@@ -43,7 +43,7 @@ extension Property {
     // Steps name their own failure, so have no such fact (decision 60).
     if found.shrunk && !stateful {
       let explained = Explained(choices: found.choices, seed: found.seed, fault: shrunk.fault)
-      failure.failsForAny = await failsForAny(
+      failure.free = await failsForAny(
         explained, redraws: run.settings.redraws, run, body)
     }
     run.failed(failure, found: found)

@@ -5,3 +5,4 @@
     shrunk counterexample: [0], 0
                    pin it: .example([0], 0)
                     rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'PatternsTests.PatternsTests/binarySearchAgreesWithAScan\('
+    ! value 1 of 2 has no name: name its domain with .named("…")

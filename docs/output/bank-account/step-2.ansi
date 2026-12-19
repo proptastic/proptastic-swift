@@ -3,6 +3,7 @@
   
   [1maTransferWithAFeeKeepsTheTotal()[0m [1;31mfailed[0m after 4 tries (seed [36m0x4f1c2a9e7b3d5f60[0m)
     [2mshrunk counterexample:[0m [1m50, 0, 50[0m
-            [2mfails for any:[0m [1mvalue 2[0m
+            [2mfails for any:[0m [1mvalue 2 of 3[0m
                    [2mpin it:[0m [36m.example(50, 0, 50)[0m
                     [2mrerun:[0m [36mPROPTASTIC_SEED=0x4f1c2a9e7b3d5f60 swift test --filter 'BankTests.BankWithAFeeTests/aTransferWithAFeeKeepsTheTotal\('[0m
+    [33m! value 2 of 3 has no name: name its domain with .named("…")[0m

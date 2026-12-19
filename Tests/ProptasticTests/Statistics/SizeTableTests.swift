@@ -37,7 +37,10 @@ private func drawn(_ draw: Int, itself: Bool, _ kind: SizedKind, _ size: Int) ->
     sizes.add([drawn(0, itself: false, .set, 3)], names: [nil, nil])
     #expect(!sizes.isEmpty)
     let rows = sizes.rows
-    #expect(rows.map(\.label) == ["value 1", "strings in value 1", "sets in value 1", "value 2"])
+    #expect(
+      rows.map(\.label) == [
+        "value 1 of 2", "strings in value 1 of 2", "sets in value 1 of 2", "value 2 of 2",
+      ])
     #expect(rows[0].percentiles == Percentiles(p50: 2, p90: 2, p99: 2))
     #expect(rows[1].percentiles == Percentiles(p50: 4, p90: 6, p99: 6))
   }
@@ -69,7 +72,8 @@ private func drawn(_ draw: Int, itself: Bool, _ kind: SizedKind, _ size: Int) ->
         """)
     let short = Sizes()
     short.add([drawn(0, itself: true, .list, 3)], names: [nil, nil])
-    #expect(short.table == "  sizes        p50   p90   p99\n  value 1        3     3     3")
+    #expect(
+      short.table == "  sizes             p50   p90   p99\n  value 1 of 2        3     3     3")
   }
 
   @Test func anEventRecordsEachRowAndNoneWithoutSizes() {
@@ -136,9 +140,9 @@ private func drawn(_ draw: Int, itself: Bool, _ kind: SizedKind, _ size: Int) ->
       said.lines == [
         """
         withStatisticsOnAPassShowsItsSizesThoughItHasNoLabels() passed 100 tries
-          sizes        p50   p90   p99
-          value 1        4    16    32
-          value 2        4    13    44
+          sizes             p50   p90   p99
+          value 1 of 2        4    16    32
+          value 2 of 2        4    13    44
         """
       ])
   }

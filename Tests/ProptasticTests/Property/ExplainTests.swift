@@ -17,7 +17,7 @@ extension Property {
       return []
     }
     let shrunk = Explained(choices: choices, seed: Seed(0x5eed), fault: fault)
-    return await failsForAny(shrunk, redraws: redraws, run, body)
+    return named(await failsForAny(shrunk, redraws: redraws, run, body))
   }
 }
 
@@ -47,7 +47,7 @@ struct Anything: Domain {
     let free = try await forAll(Digits(), Digits()).failingForAny("5/9 0/9") { cents, _ in
       if cents >= 5 { throw Broke() }
     }
-    #expect(free == ["value 2"])
+    #expect(free == ["value 2 of 2"])
   }
 
   @Test func drawsThatEachMatterAreNotNamed() async throws {
@@ -62,13 +62,13 @@ struct Anything: Domain {
       if divisor < 5 { throw BrokeOtherwise() }
       throw Broke()
     }
-    #expect(free == ["value 1"])
+    #expect(free == ["value 1 of 2"])
   }
 
   @Test func aPropertyThatFailsWhateverItsInputNamesEveryDraw() async throws {
     let triple = forAll(Digits(), lists(Digits()), Digits().named("cents"))
     let free = try await triple.failingForAny("0/9 0/1 0/9") { _, _, _ in try broke() }
-    #expect(free == ["value 1", "value 2", "cents"])
+    #expect(free == ["value 1 of 3", "value 2 of 3", "cents"])
     let one = try await forAll(Digits()).failingForAny("0/9") { _ in try broke() }
     #expect(one == ["the value"])
   }
@@ -78,7 +78,7 @@ struct Anything: Domain {
     let none = try await pair.failingForAny("0/9 0/9", redraws: 0) { _, _ in try broke() }
     #expect(none.isEmpty)
     let one = try await pair.failingForAny("0/9 0/9", redraws: 1) { _, _ in try broke() }
-    #expect(one == ["value 1", "value 2"])
+    #expect(one == ["value 1 of 2", "value 2 of 2"])
   }
 
   @Test func onlyAsManyRedrawsAsAskedAreMade() async throws {
@@ -88,7 +88,7 @@ struct Anything: Domain {
     let free = try await forAll(Digits(), Digits()).failingForAny("0/9 0/9", redraws: 1) { _, _ in
       if calls.next() < 2 { throw Broke() }
     }
-    #expect(free == ["value 1"])
+    #expect(free == ["value 1 of 2"])
   }
 
   @Test func rejectedTriesArentCountedAndFewerThanHalfCountedSayNothing() async throws {
@@ -98,12 +98,12 @@ struct Anything: Domain {
       try assume(first == 0)
       throw Broke()
     }
-    #expect(rare == ["value 2"])
+    #expect(rare == ["value 2 of 2"])
     let common = try await pair.failingForAny("0/9 0/9") { first, _ in
       try assume(first < 9)
       throw Broke()
     }
-    #expect(common == ["value 1", "value 2"])
+    #expect(common == ["value 1 of 2", "value 2 of 2"])
     // Of one redraw, discarded, none counted is fewer than half of one, rounded up.
     let calls = Calls()
     let discarded = try await pair.failingForAny("0/9 0/9", redraws: 1) { _, _ in
@@ -116,7 +116,7 @@ struct Anything: Domain {
   @Test func aDrawAFilterRejectsIsntCounted() async throws {
     let pair = forAll(Anything().filter { number in number == 7 }, Digits())
     let free = try await pair.failingForAny("7/18446744073709551615 0/9") { _, _ in try broke() }
-    #expect(free == ["value 2"])
+    #expect(free == ["value 2 of 2"])
   }
 
   @Test func eachDrawHasAStreamOfItsOwnKeyedOnTheSeed() {
@@ -129,8 +129,9 @@ struct Anything: Domain {
 
   @Test func drawsAreNamedByNameElseByPlaceOrAsTheValue() {
     let three = forAll(Digits().named("cents"), Digits(), Digits().named("flags"))
-    #expect(three.named([0, 1, 2]) == ["cents", "value 2", "flags"])
-    #expect(forAll(Digits(), Digits(), Digits()).named([0, 2]) == ["value 1", "value 3"])
+    #expect(three.named([0, 1, 2]) == ["cents", "value 2 of 3", "flags"])
+    #expect(
+      forAll(Digits(), Digits(), Digits()).named([0, 2]) == ["value 1 of 3", "value 3 of 3"])
     #expect(forAll(Digits()).named([0]) == ["the value"])
     #expect(forAll(Digits().named("cents")).named([0]) == ["cents"])
   }
@@ -145,8 +146,9 @@ struct Anything: Domain {
       try #require(issues.only).hasSuffix(
         """
           shrunk counterexample: 5, 0
-                  fails for any: value 2
+                  fails for any: value 2 of 2
                          pin it: .example(5 as UInt64, 0 as UInt64)
+          ! value 2 of 2 has no name: name its domain with .named("…")
         """))
   }
 
