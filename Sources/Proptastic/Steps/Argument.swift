@@ -1,5 +1,5 @@
 /// What one of a step's arguments is drawn from, in each place of `.step`: any domain, or a range
-/// of numbers, as a property's draw takes; the `Handles` earlier steps kept, `.step("deposit",
+/// of numbers, as a property's draw takes; the ``Handles`` earlier steps kept, `.step("deposit",
 /// accounts, amounts()) { … }`; or a domain the state gives, `fromState { (purse: Purse) in … }`
 /// (decisions 105 and 106). Handles and `fromState` draw from what the run has done, so steps that
 /// take one are drawn as the run takes them.
@@ -28,7 +28,7 @@ extension PartialRangeFrom: Argument where Bound: Ranged {}
 extension PartialRangeThrough: Argument where Bound: Ranged {}
 extension PartialRangeUpTo: Argument where Bound: Ranged {}
 
-/// How one of a step's arguments is drawn, and taken: what `Argument` gives proptastic, so a step
+/// How one of a step's arguments is drawn, and taken: what ``Argument`` gives proptastic, so a step
 /// takes only what proptastic can draw. Made for proptastic's own use, so it may change in any
 /// release.
 @_documentation(visibility: internal)

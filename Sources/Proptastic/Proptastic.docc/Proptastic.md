@@ -88,39 +88,164 @@ counterexample for you: [Install](https://docs.proptastic.io/getting-started/ins
 
 ## Topics
 
-### Properties
+### Writing a property
 
+- ``forAll(_:fileID:filePath:line:)->Property<(D).Value>``
+- ``forAll(_:fileID:filePath:line:)->Property<D.Value>``
 - ``Property``
-- ``PropertyTestCase``
 - ``assume(_:)``
-- ``classify(_:_:)``
+- ``PropertyTestCase``
+
+### Running it
+
+- ``Property/check(_:)``
+- ``Property/example(_:)``
+- ``Property/examples(_:)``
+- ``Property/via(_:)``
+- ``Property/tries(_:)``
+- ``Property/seed(_:)``
+- ``Property/id(_:)``
+- ``Property/exhaustively()``
+- ``Property/allow(_:_:)``
 - ``Seed``
 
-### Domains
+### Checking laws
 
-- ``Domain``
-- ``IntoDomain``
+- ``Property/checkEquals()``
+- ``Property/checkOrdering()``
+- ``Property/checkOrdering(_:)``
+
+### Telling the tries apart
+
+- ``classify(_:_:)``
+- ``require(_:_:_:sourceLocation:)``
+- ``target(_:_:sourceLocation:)``
+
+### Numbers and truth
+
+- ``integers()``
+- ``integers(_:)``
+- ``doubles()``
+- ``floats()``
+- ``decimals()``
 - ``booleans()``
 - ``Integers``
-- ``doubles()``
+- ``Doubles``
+- ``Decimals``
+- ``Booleans``
+
+### Text and bytes
+
 - ``strings()``
+- ``numerals()``
+- ``bytes()``
+- ``uuids()``
+- ``Strings``
+- ``Matching``
+- ``Numerals``
+- ``Bytes``
+- ``Uuids``
+
+### Collections and choices
+
 - ``lists(_:)``
 - ``sets(_:)``
 - ``maps(_:_:)``
 - ``optionals(_:)``
+- ``elements(_:_:)``
+- ``elements(_:)``
 - ``oneOf(_:)``
+- ``weighted(_:_:)``
+- ``Lists``
+- ``Sets``
+- ``Maps``
+- ``Optionals``
+- ``Elements``
+- ``OneOf``
+- ``Weighted``
+- ``SizedDomain``
+
+### Dates and times
+
+- ``dates()``
+- ``times()``
+- ``dateTimes()``
+- ``instants()``
+- ``durations()``
+- ``offsets()``
+- ``Dates``
+- ``Times``
+- ``DateTimes``
+- ``Durations``
+- ``Offsets``
+- ``InZones``
+- ``ZonedDateTime``
+
+### Domains of your own
+
+- ``Domain``
+- ``IntoDomain``
+- ``domain(_:)``
+- ``domain(_:into:)``
+- ``Source``
+- ``Made``
+- ``Map``
+- ``Filter``
+- ``FlatMap``
+- ``Edges``
+- ``Excluding``
+- ``Named``
+- ``WrittenAs``
+- ``Ranged``
+- ``Sizing``
+- ``WrittenRange``
+
+### Values by their type
+
 - ``any(_:)``
 - ``Arbitrary``
+- ``Arbitraries``
+- ``ByType``
+- ``Parts``
+- ``Variant``
 
-### Steps and models
+### Steps
 
 - ``steps(_:)``
+- ``steps(_:_:take:)``
+- ``Steps``
+- ``forAll(_:fileID:filePath:line:)->StatefulProperty<S>``
 - ``StatefulProperty``
+- ``Argument``
+- ``fromState(_:)``
+- ``handles(_:of:)``
+- ``Handles``
+- ``handle(_:_:)``
+- ``KeptHandle``
+- ``step(_:_:)``
+- ``Step``
+
+### Steps on threads
+
 - ``ThreadedProperty``
+- ``thread(_:)``
+- ``first(_:)``
+- ``Part``
+- ``record(_:)``
+- ``lock(_:)``
+
+### Models
+
 - ``Model``
+- ``command(_:_:)``
+- ``lean(_:)``
+- ``lean(_:_:)``
+- ``spec(_:graph:variables:within:)``
 - ``Spec``
+- ``TLAValue``
 
 ### Settings
 
 - ``Settings``
 - ``Setting``
+- ``SettingError``

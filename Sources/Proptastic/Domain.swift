@@ -1,4 +1,4 @@
-/// What goes where a domain goes: any `Domain`, or a range of numbers, `1...100` or `0..<n`, with
+/// What goes where a domain goes: any ``Domain``, or a range of numbers, `1...100` or `0..<n`, with
 /// its Swift meaning (decision 10). A range is this, not a `Domain`, so it stays a plain sequence:
 /// `(1...6).map { $0 * 2 }` keeps its meaning in a test file that uses proptastic. It's what a
 /// step's argument most often is, too.
@@ -17,7 +17,7 @@ extension Domain {
   public var asDomain: Self { self }
 }
 
-/// What a property draws its values from: each value made of choices from the try's `Source`, so
+/// What a property draws its values from: each value made of choices from the try's ``Source``, so
 /// the same choices draw the same value, and a choice of 0 draws the simplest.
 public protocol Domain<Value>: IntoDomain where AsDomain == Self {
   /// What the domain draws.

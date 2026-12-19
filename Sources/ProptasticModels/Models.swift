@@ -10,7 +10,7 @@ import Foundation
 /// package's own, run before the tests, and `check()` from a test, so `swift test` fails while a
 /// graph there isn't the one TLC dumps from its spec. The executable depends on the product
 /// `ProptasticModels`, which links neither Testing nor XCTest: on macOS those are Xcode's, and an
-/// executable that links them can't start. A test reaches `Models` through `Proptastic`.
+/// executable that links them can't start. A test reaches ``Models`` through `Proptastic`.
 /// ``ProptasticModels`` shows the executable, which `swift run Models` runs before `swift test`.
 ///
 /// TLC is the setting `PROPTASTIC_TLC`, the path to TLA+'s `tla2tools.jar`, run with `java` from

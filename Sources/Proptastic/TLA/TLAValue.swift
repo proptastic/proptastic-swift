@@ -11,7 +11,7 @@ public protocol TLAValue {
 
 extension TLA {
   /// `value`'s variables, each by its name, written as a model's JSON writes them, without a sum
-  /// type's tag, and a `TLAValue` as it says: refused unless they're a struct or a map.
+  /// type's tag, and a ``TLAValue`` as it says: refused unless they're a struct or a map.
   static func state(of value: any Encodable) throws(NotTLA) -> TLAState {
     let written: ModelJSON
     do {
@@ -30,7 +30,7 @@ extension TLA {
     return Dictionary(named, uniquingKeysWith: { _, last in last })
   }
 
-  /// A `TLAValue`'s value, as a model's JSON writes it: what its text reads as.
+  /// A ``TLAValue``'s value, as a model's JSON writes it: what its text reads as.
   static func json(of value: any TLAValue) throws(NotTLA) -> ModelJSON {
     try read(value.tla).json
   }

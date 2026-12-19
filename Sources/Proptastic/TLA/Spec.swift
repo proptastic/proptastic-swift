@@ -20,7 +20,7 @@ public struct Spec<S> {
 /// a TLA+ set with an array holding the same members, each once, in any order; a sequence with an
 /// array, in order; a function or a record with an object, its keys compared as their text; a
 /// number with a whole number; a string, or a model value the config declares, with a string;
-/// `TRUE` and `FALSE` with booleans; and a `TLAValue` as it says. A step's arguments are compared
+/// `TRUE` and `FALSE` with booleans; and a ``TLAValue`` as it says. A step's arguments are compared
 /// with its `last` each only with its own kind (decision 133), so `"1"` is never `1`. `within` says
 /// whether the state is within the constants TLC checked the spec with: a step to one that isn't
 /// left the model, and the rest of its run is counted, not checked.
