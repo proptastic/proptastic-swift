@@ -125,7 +125,7 @@ private func tracing(_ graph: String) throws -> SpecTraces<Int> {
     let (said, _) = await followed(forAll(rising), counted(try ungraphed()))
     #expect(
       try #require(said.only).hasPrefix(
-        "spec Counter's action Reset never came up in 100 runs (seed 0x5eed), so following it"))
+        "spec Counter's action Reset never came up in 1,000 runs (seed 0x5eed), so following it"))
   }
 
   @Test func anUnreachableActionTheSpecHasntIsRefused() async throws {

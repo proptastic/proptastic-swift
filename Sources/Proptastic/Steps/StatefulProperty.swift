@@ -12,12 +12,14 @@ public func forAll<S>(
   property.names = [nil]
   property.stateful = true
   property.unit = .runs
+  property.byDefault = statefulTries(steps: steps.kinds.count)
   property.shape = String(reflecting: Steps<S>.self)
   return StatefulProperty(steps: steps, property: property, refusal: steps.refused)
 }
 
 /// A stateful test, from `forAll(steps)`: `.tries`, `.seed` and `.example` as on any property,
-/// then `.check()`, whose check is the invariants and the steps' own.
+/// then `.check()`, whose check is the invariants and the steps' own. Unless it says, it makes 500
+/// tries for each step it can take, and at least 1,000; on `.threads(n)`, 100 (decision 185).
 public struct StatefulProperty<S> {
   let steps: Steps<S>
   var property: Property<Script<S>>
@@ -26,7 +28,8 @@ public struct StatefulProperty<S> {
   /// The actions of the spec it follows that `.unreachable` says its steps can't reach, and why.
   var unreachable: [Unreachable] = []
 
-  /// How many random tries to make: 100 unless said. `PROPTASTIC_TRIES` wins over it.
+  /// How many random tries to make: unless said, 500 for each step it can take and at least
+  /// 1,000, as a bug needs its steps in an order (decision 185). `PROPTASTIC_TRIES` wins over it.
   public func tries(_ count: Int) -> Self {
     var stateful = self
     stateful.property = property.tries(count)

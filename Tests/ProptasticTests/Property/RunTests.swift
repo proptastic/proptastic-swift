@@ -27,6 +27,11 @@ import Testing
     #expect(try #require(started(Run.Asked(tries: 5))).tries == 5)
   }
 
+  @Test func whatItMakesUnlessItSaysGivesWayToTriesItSays() throws {
+    #expect(try #require(started(Run.Asked(byDefault: 2_000))).tries == 2_000)
+    #expect(try #require(started(Run.Asked(tries: 5, byDefault: 2_000))).tries == 5)
+  }
+
   @Test func thePropertysSeedWinsOverTheEnvironments() throws {
     let both = started(Run.Asked(seed: Seed(1)), ["PROPTASTIC_SEED": "0x2"])
     #expect(try #require(both).seed == Seed(1))

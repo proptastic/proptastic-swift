@@ -40,6 +40,8 @@ struct Run {
   /// What the property itself asked for, before the environment has its say.
   struct Asked {
     var tries: Int?
+    /// The tries it makes when it doesn't say.
+    var byDefault = triesByDefault
     var seed: Seed?
   }
 
@@ -69,7 +71,7 @@ struct Run {
     let seed = asked.seed ?? settings.seed ?? Seed(.random(in: .min ... .max))
     var run = Run(
       tested: tested, name: tested.name, seed: seed,
-      tries: settings.tries(chain: asked.tries ?? 100), reporting: reporting)
+      tries: settings.tries(chain: asked.tries ?? asked.byDefault), reporting: reporting)
     run.settings = settings
     run.launch = launch
     run.seeded = asked.seed != nil ? "chain" : settings.seed != nil ? "setting" : "random"
