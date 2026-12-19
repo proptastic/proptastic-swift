@@ -34,7 +34,7 @@ extension ModelJSON {
   }
 
   /// Whether values are being written for a TLA+ spec (the `tlaValues` binding, E30): an enum's
-  /// case without its tag, the values it holds alone, and a `TLAValue` as it says.
+  /// case without its tag, the values it holds alone, and a ``TLAValue`` as it says.
   @TaskLocal static var forTLA = false
 
   /// An enum's case as `Codable` wrote it, `{"case": {…}}`, with a case of no values as its name,

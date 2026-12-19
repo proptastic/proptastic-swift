@@ -13,7 +13,7 @@ extension BuiltSteps {
     Self(steps: steps.step(name, take: take))
   }
 
-  /// A hand-written step of one argument, as `Steps`' `.step` adds it, between the typed ones.
+  /// A hand-written step of one argument, as ``Steps``' `.step` adds it, between the typed ones.
   public func step<A: Argument>(
     _ name: String, _ first: A,
     take: @escaping (inout State, A.Value) throws -> Void
@@ -21,7 +21,7 @@ extension BuiltSteps {
     Self(steps: steps.step(name, first, take: take))
   }
 
-  /// A hand-written step of two arguments, as `Steps`' `.step` adds it, between the typed ones.
+  /// A hand-written step of two arguments, as ``Steps``' `.step` adds it, between the typed ones.
   public func step<A: Argument, B: Argument>(
     _ name: String, _ first: A, _ second: B,
     take: @escaping (inout State, A.Value, B.Value) throws -> Void
@@ -30,7 +30,7 @@ extension BuiltSteps {
   }
 
   // One domain per argument, each its own type: the typed arities' exception (AGENTS.md, 16).
-  /// A hand-written step of three arguments, as `Steps`' `.step` adds it, between the typed ones.
+  /// A hand-written step of three arguments, as ``Steps``' `.step` adds it, between the typed ones.
   public func step<  // swiftlint:disable:this function_parameter_count
     A: Argument, B: Argument, C: Argument
   >(
@@ -41,7 +41,7 @@ extension BuiltSteps {
   }
 
   // One domain per argument, each its own type: the typed arities' exception (AGENTS.md, 16).
-  /// A hand-written step of four arguments, as `Steps`' `.step` adds it, between the typed ones.
+  /// A hand-written step of four arguments, as ``Steps``' `.step` adds it, between the typed ones.
   public func step<  // swiftlint:disable:this function_parameter_count
     A: Argument, B: Argument, C: Argument, D: Argument
   >(
@@ -52,7 +52,7 @@ extension BuiltSteps {
   }
 
   // One domain per argument, each its own type: the typed arities' exception (AGENTS.md, 16).
-  /// A hand-written step of five arguments, as `Steps`' `.step` adds it, between the typed ones.
+  /// A hand-written step of five arguments, as ``Steps``' `.step` adds it, between the typed ones.
   public func step<  // swiftlint:disable:this function_parameter_count
     A: Argument, B: Argument, C: Argument, D: Argument, E: Argument
   >(
@@ -63,7 +63,7 @@ extension BuiltSteps {
   }
 
   // One domain per argument, each its own type: the typed arities' exception (AGENTS.md, 16).
-  /// A hand-written step of six arguments, as `Steps`' `.step` adds it, between the typed ones.
+  /// A hand-written step of six arguments, as ``Steps``' `.step` adds it, between the typed ones.
   public func step<  // swiftlint:disable:this function_parameter_count
     A: Argument, B: Argument, C: Argument, D: Argument, E: Argument, F: Argument
   >(

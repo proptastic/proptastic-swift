@@ -1,7 +1,7 @@
 import Foundation
 
-/// A lock that reads as Apple's `OSAllocatedUnfairLock` in `os`, which steps on threads see, so
-/// code written for it swaps it in under `#if PROPTASTIC` as it swaps `Mutex`: `withLock`,
+/// A lock that reads as Apple's ``OSAllocatedUnfairLock`` in `os`, which steps on threads see, so
+/// code written for it swaps it in under `#if PROPTASTIC` as it swaps ``Mutex``: `withLock`,
 /// `withLockIfAvailable` and their `Unchecked` forms, and, for a lock guarding nothing, `lock()`,
 /// `unlock()` and `lockIfAvailable()`. Off a schedule it's a plain lock, a Foundation `NSLock`, on
 /// every platform, as `os` is Apple's alone. On one, taking it is a point where another thread may

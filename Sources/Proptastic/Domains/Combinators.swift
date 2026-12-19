@@ -213,7 +213,7 @@ public struct FlatMap<D: Domain, Picked: IntoDomain>: Domain, Refusing {
   }
 }
 
-/// Your own domain: each value drawn from the `Source` the closure is handed, in the order
+/// Your own domain: each value drawn from the ``Source`` the closure is handed, in the order
 /// written (decision 6).
 ///
 /// ```swift

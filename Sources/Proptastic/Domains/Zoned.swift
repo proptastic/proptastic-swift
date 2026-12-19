@@ -1,7 +1,7 @@
 import Foundation
 
 /// A moment and the zone it's read in: what `dateTimes().inZones(…)` draws, as Foundation has no
-/// zoned date-time of its own. Shown as `java.time` writes a `ZonedDateTime`: the wall time, the
+/// zoned date-time of its own. Shown as `java.time` writes a ``ZonedDateTime``: the wall time, the
 /// offset, and a region zone's name, `2001-01-01T00:00Z`, `2001-01-01T05:30+05:30`,
 /// `2001-10-28T01:30+01:00[Europe/London]`. Two are equal when their moment and zone are, so the
 /// same wall time at a zone's earlier and later offset are two values.
@@ -92,7 +92,7 @@ extension DateTimes {
   }
 }
 
-/// Date-times placed in zones, each a `ZonedDateTime`: made by `.inZones(…)`.
+/// Date-times placed in zones, each a ``ZonedDateTime``: made by `.inZones(…)`.
 public struct InZones<Zones: Domain<TimeZone>>: Domain, Refusing {
   /// The wall times, each a `Date` read in UTC.
   let dateTimes: DateTimes

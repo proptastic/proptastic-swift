@@ -23,6 +23,12 @@ struct Block {
   static let pages = [
     "README.md", "Sources/Proptastic/Proptastic.docc/Proptastic.md",
     "Sources/ProptasticModels/ProptasticModels.docc/ProptasticModels.md",
+    "Sources/ProptasticIdentifiers/ProptasticIdentifiers.docc/ProptasticIdentifiers.md",
+    "Sources/ProptasticInternet/ProptasticInternet.docc/ProptasticInternet.md",
+    "Sources/ProptasticMacros/ProptasticMacros.docc/ProptasticMacros.md",
+    "Sources/ProptasticPaths/ProptasticPaths.docc/ProptasticPaths.md",
+    "Sources/ProptasticSerials/ProptasticSerials.docc/ProptasticSerials.md",
+    "Sources/ProptasticSync/ProptasticSync.docc/ProptasticSync.md",
   ]
 
   @Test(arguments: pages) func eachSnippetBlockIsItsSnippets(page: String) throws {
