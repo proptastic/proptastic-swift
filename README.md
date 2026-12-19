@@ -123,7 +123,10 @@ Its source is [proptastic-rs](https://github.com/proptastic/proptastic-rs).
 ## Install
 
 The library is the two lines of `Package.swift` above, and SwiftPM or Xcode fetches it with the
-rest of your dependencies. On macOS or Linux, the command's installer puts its latest release in
+rest of your dependencies. Its
+[API reference on the Swift Package Index](https://swiftpackageindex.com/proptastic/proptastic-swift/documentation)
+documents every public declaration: main's until 1.3.0, the first release the index builds it for,
+then each release's. On macOS or Linux, the command's installer puts its latest release in
 `~/.proptastic` and links `proptastic` into `~/.local/bin`:
 
 ```sh
