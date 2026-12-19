@@ -24,6 +24,13 @@ public func classify(_ condition: Bool, _ label: String) {
 ///
 /// `percent` is above 0 and at most 100, and one label asks for one share: anything else fails
 /// the try, saying so.
+///
+/// ```swift
+/// await forAll(lists(integers(Int.self))).check { basket in
+///   require(10, basket.count >= 5, "five or more")
+///   #expect(basket.sorted().count == basket.count)
+/// }
+/// ```
 public func require(
   _ percent: Double, _ condition: Bool, _ label: String,
   sourceLocation: SourceLocation = #_sourceLocation

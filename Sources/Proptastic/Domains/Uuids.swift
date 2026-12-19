@@ -14,6 +14,12 @@ private let variant: UInt64 = 1 << 63
 /// counterexample shrinks toward the UUID whose drawn bits are all zero,
 /// `00000000-0000-4000-8000-000000000000`, still a version 4 (decision 82). Version 7's first 48
 /// bits are a time in milliseconds; both versions draw them as bits.
+///
+/// ```swift
+/// await forAll(uuids()).check { id in
+///   #expect(UUID(uuidString: id.uuidString) == id)
+/// }
+/// ```
 public func uuids() -> Uuids {
   Uuids()
 }

@@ -191,6 +191,19 @@ public final class Source {
   }
 
   /// A value of `domain`, drawn from this try's choices.
+  ///
+  /// ```swift
+  /// struct Order {
+  ///   let quantity: Int
+  ///   let filled: Int
+  /// }
+  ///
+  /// let orders = domain { source in
+  ///   let quantity = source.draw(integers(Int.self).atLeast(1).atMost(10))
+  ///   return Order(quantity: quantity, filled: source.draw(integers(Int.self).atMost(quantity)))
+  /// }
+  /// await forAll(orders).check { order in #expect(order.filled <= order.quantity) }
+  /// ```
   public func draw<D: IntoDomain>(_ domain: D) -> D.Value {
     let domain = domain.asDomain
     refusal = refusal ?? (domain as? any Refusing)?.refusal

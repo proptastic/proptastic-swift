@@ -7,11 +7,23 @@
 /// place of a number drawn first: so a special is always more choices than the number beside it.
 /// And one try in 16 it draws one of the finite edges in range: the amounts of money binary can't
 /// hold, rounding ties and the values printing turns on (decisions 145 and 157).
+///
+/// ```swift
+/// await forAll(doubles()).check { number in
+///   #expect(number.isNaN || Double(String(number)) == number)
+/// }
+/// ```
 public func doubles() -> Doubles<Double> {
   Doubles(written: Written(base: "doubles()"))
 }
 
 /// Every `Float`, drawn by the laws `doubles()` follows, in its own range.
+///
+/// ```swift
+/// await forAll(floats().finite()).check { number in
+///   #expect(Float(Double(number)) == number)
+/// }
+/// ```
 public func floats() -> Doubles<Float> {
   Doubles(written: Written(base: "floats()"))
 }
@@ -83,6 +95,12 @@ public struct Doubles<T: BinaryFloatingPoint>: Domain, Refusing {
 
   /// Finite numbers only: no NaN, no infinities, no -0.0 and no subnormal special. A bounded
   /// range is always finite.
+  ///
+  /// ```swift
+  /// await forAll(doubles().finite()).check { number in
+  ///   #expect(!(number * 0).isNaN)
+  /// }
+  /// ```
   public func finite() -> Self {
     Doubles(range, specials: false, written: written.then("finite()"), refusal: refusal)
   }

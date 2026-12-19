@@ -1,4 +1,10 @@
 /// `false` and `true`, each as likely, `false` the simpler.
+///
+/// ```swift
+/// await forAll(booleans(), booleans()).check { left, right in
+///   #expect((left && right) == !(!left || !right))
+/// }
+/// ```
 public func booleans() -> Booleans {
   Booleans()
 }

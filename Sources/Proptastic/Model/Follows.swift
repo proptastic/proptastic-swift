@@ -4,6 +4,17 @@ extension Property {
   /// Says an outcome of the model the property follows can't come up for what's drawn, and why:
   /// `.unreachable("breach", "these orders are all far below the limit")`. A pass prints the
   /// reason, and the run fails if the outcome comes up after all.
+  ///
+  /// ```swift
+  /// // The leap-year rule by its four cases, a program of the package's own that speaks the model
+  /// // protocol: no year this century is a century.
+  /// let rule = command(".build/debug/leap-model", "cases")
+  /// let thisCentury = integers(UInt32.self).atLeast(2001).atMost(2099)
+  /// await forAll(thisCentury)
+  ///   .unreachable("century", "no year from 2001 to 2099 is a multiple of 100")
+  ///   .unreachable("every-400th", "nor of 400")
+  ///   .follows(rule) { year in year % 4 == 0 }
+  /// ```
   public func unreachable(_ outcome: String, _ reason: String) -> Self {
     var property = self
     property.unreachable.append(Unreachable(outcome: outcome, reason: reason))
@@ -22,6 +33,19 @@ extension Property {
   /// Swift Testing from Swift 6.3, and a known issue on 6.2 (decision 179, E35). Under `CI`, or
   /// where `PROPTASTIC_MODEL_UNAVAILABLE_SKIP=off`, it fails the property, as any other model that
   /// can't start does.
+  ///
+  /// ```swift
+  /// // The leap-year rule, a program of the package's own that speaks the model protocol, and a
+  /// // calendar's answer for each year.
+  /// let rule = command(".build/debug/leap-model")
+  /// var gregorian = Calendar(identifier: .gregorian)
+  /// gregorian.timeZone = .gmt
+  /// let calendar = gregorian
+  /// await forAll(integers(UInt32.self).atLeast(1600).atMost(3_000)).follows(rule) { year in
+  ///   let leapDay = DateComponents(year: Int(year), month: 2, day: 29)
+  ///   return leapDay.isValidDate(in: calendar)
+  /// }
+  /// ```
   public func follows<Answer: Encodable>(
     _ model: Model, _ answer: @escaping (repeat each Value) throws -> Answer
   ) async where repeat each Value: Encodable {

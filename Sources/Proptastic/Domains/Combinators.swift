@@ -4,12 +4,22 @@ let filterAttempts = 100
 extension Domain {
   /// Each value passed through `transform`: `integers(UInt32.self).atMost(9).map { $0 * 2 }`. It
   /// draws as this domain does, so it shrinks as this domain does.
+  ///
+  /// ```swift
+  /// let evens = integers(UInt32.self).atMost(9).map { digit in digit * 2 }
+  /// await forAll(evens).check { even in #expect(even % 2 == 0) }
+  /// ```
   public func map<Mapped>(_ transform: @escaping (Value) -> Mapped) -> Map<Self, Mapped> {
     Map(domain: self, transform: transform)
   }
 
   /// Only the values that pass `keep`. A try that can't find one within 100 draws is discarded,
   /// as `assume` discards it, and counts toward giving up.
+  ///
+  /// ```swift
+  /// let odds = integers(Int.self).filter { number in number % 2 != 0 }
+  /// await forAll(odds).check { odd in #expect(odd % 2 != 0) }
+  /// ```
   public func filter(_ keep: @escaping (Value) -> Bool) -> Filter<Self> {
     Filter(domain: self, keep: keep)
   }
@@ -17,6 +27,13 @@ extension Domain {
   /// A value from the domain that this one's value picks, for when one value decides another's
   /// domain (decision 7): `integers().atLeast(0).atMost(9).flatMap { n in lists(booleans())
   /// .ofSize(n) }`.
+  ///
+  /// ```swift
+  /// let ranges = integers(Int.self).atLeast(1).atMost(9).flatMap { most in
+  ///   integers(Int.self).atLeast(0).atMost(most).map { least in least...most }
+  /// }
+  /// await forAll(ranges).check { range in #expect(!range.isEmpty) }
+  /// ```
   public func flatMap<Picked: IntoDomain>(_ pick: @escaping (Value) -> Picked) -> FlatMap<
     Self, Picked
   > {
@@ -31,6 +48,17 @@ extension Domain {
   /// This domain, with `values` drawn as well, one try in 8: edge values of your own, such as
   /// `integers().atLeast(1).atMost(3000).edges(1900, 2000, 2100)` for a leap-year rule. The other
   /// tries draw from this domain as before.
+  ///
+  /// ```swift
+  /// let gregorian = Calendar(identifier: .gregorian)
+  /// let years = integers(Int.self).atLeast(1600).atMost(3000).edges(1900, 2000, 2100)
+  /// await forAll(years).check { year in
+  ///   let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+  ///   let february = gregorian.date(from: DateComponents(year: year, month: 2))
+  ///   let days = february.flatMap { gregorian.range(of: .day, in: .month, for: $0)?.count }
+  ///   #expect(days == (leap ? 29 : 28))
+  /// }
+  /// ```
   public func edges(_ first: Value, _ rest: Value...) -> Edges<Self> {
     Edges(domain: self, values: [first] + rest, same: nil)
   }
@@ -48,6 +76,12 @@ extension Domain where Value: Equatable {
   /// This domain without `values`, told apart by `==`: a value the domain can't draw is no
   /// matter. `integers()` and `elements(…)` step over the values by their index, so none is ever
   /// drawn; any other domain rejects one as `filter` does, and giving up counts it (decision 92).
+  ///
+  /// ```swift
+  /// await forAll(integers(Int.self).excluding(0)).check { divisor in
+  ///   #expect(divisor.signum() != 0)
+  /// }
+  /// ```
   public func excluding(_ values: Value...) -> Excluding<Self> {
     Excluding(domain: self, left: values)
   }

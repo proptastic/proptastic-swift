@@ -21,6 +21,12 @@ private let durationEdges = [
 /// seconds most tries, a fraction of a second one try in 8, and about one try in five an edge,
 /// zero, a nanosecond, a second, 23 hours, a day or 25 hours, each either way. A counterexample
 /// shrinks toward zero, or the bound nearest it (decision 81).
+///
+/// ```swift
+/// await forAll(durations()).check { length in
+///   #expect(length * 2 / 2 == length)
+/// }
+/// ```
 public func durations() -> Durations {
   Durations(low: -longest, high: longest, written: Written(base: "durations()"), refusal: nil)
 }

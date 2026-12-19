@@ -20,6 +20,12 @@ private let timeEdges: [UInt64] = [
 /// midnight, half a microsecond and half a millisecond after it, 00:59:59, 11:59:59, noon,
 /// 12:59:59, 13:00, 23:59:59, the half millisecond and half microsecond before midnight that round
 /// up into the next day, and the day's last nanosecond (decisions 81 and 146).
+///
+/// ```swift
+/// await forAll(times()).check { time in
+///   #expect((0.0..<86_400).contains(time.timeIntervalSinceReferenceDate))
+/// }
+/// ```
 public func times() -> Times {
   Times(Times.Kept(), written: Written(base: "times()"), refusal: nil)
 }

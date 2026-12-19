@@ -5,6 +5,13 @@ import Foundation
 /// with its edges, then a time on it, so a counterexample shrinks toward 2001-01-01T00:00, or the
 /// bound nearest it (decision 81). A bound holds the time only on the bound's own day. Foundation
 /// has no date-time without a zone, so one is the instant it is in UTC (S5).
+///
+/// ```swift
+/// await forAll(dateTimes()).check { moment in
+///   let read = try Date(moment.ISO8601Format(), strategy: .iso8601)
+///   #expect(abs(read.timeIntervalSince(moment)) < 1)
+/// }
+/// ```
 public func dateTimes() -> DateTimes {
   DateTimes(DateTimes.Kept(), written: Written(base: "dateTimes()"), refusal: nil)
 }
@@ -12,6 +19,12 @@ public func dateTimes() -> DateTimes {
 /// Moments, each a `Date`, drawn as `dateTimes()` draws them in UTC: from 1900 to 2100 unless
 /// bounded, a counterexample shrinking toward 2001-01-01T00:00:00Z, Foundation's reference date
 /// (decision 81).
+///
+/// ```swift
+/// await forAll(instants()).check { instant in
+///   #expect(instant.addingTimeInterval(60) > instant)
+/// }
+/// ```
 public func instants() -> DateTimes {
   DateTimes(DateTimes.Kept(), written: Written(base: "instants()"), refusal: nil)
 }
@@ -72,6 +85,12 @@ public struct DateTimes: Domain, Refusing {
 
   /// Only times a whole number of `step`s from midnight: `.every(.seconds(3_600))`. The step must
   /// divide a day; a low bound off the grid moves to its next point.
+  ///
+  /// ```swift
+  /// await forAll(dateTimes().every(.seconds(3_600))).check { hour in
+  ///   #expect(hour.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3_600) == 0)
+  /// }
+  /// ```
   public func every(_ step: Duration) -> Self {
     var kept = kept
     kept.step = GridStep(step)

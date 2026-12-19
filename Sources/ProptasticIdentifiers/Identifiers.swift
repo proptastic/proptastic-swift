@@ -2,6 +2,21 @@ import Proptastic
 
 /// Luhn numbers, as a payment card's: 12 to 19 digits, the last the Luhn check digit of the rest.
 /// A counterexample shrinks to `"000000000000"`.
+///
+/// ```swift
+/// // The Luhn check: from the right, every second digit doubled, less 9 past 9, and the sum a
+/// // multiple of 10.
+/// func passesLuhn(_ number: String) -> Bool {
+///   let digits = number.reversed().compactMap(\.wholeNumberValue)
+///   let sum = digits.enumerated().reduce(0) { sum, digit in
+///     let doubled = digit.offset % 2 == 1 ? digit.element * 2 : digit.element
+///     return sum + (doubled > 9 ? doubled - 9 : doubled)
+///   }
+///   return sum % 10 == 0
+/// }
+///
+/// await forAll(luhnNumbers()).check { card in #expect(passesLuhn(card)) }
+/// ```
 public func luhnNumbers() -> Identifiers {
   Identifiers(identifier: .luhn, isMistyped: false)
 }
@@ -12,18 +27,42 @@ public func luhnNumbers() -> Identifiers {
 /// checks one has nothing to refuse: DE, GB, NL, AT, IE, CH, DK and LU. A counterexample shrinks
 /// to the country with the fewest characters to draw, `"NL54AAAA0000000000"`, unless it lowers to
 /// German first: shrinking never raises a choice, so that one stops at `"DE36000000000000000000"`.
+///
+/// ```swift
+/// await forAll(ibans()).check { iban in
+///   #expect(iban.prefix(2).allSatisfy { letter in letter.isUppercase })
+///   #expect((15...34).contains(iban.count))
+/// }
+/// ```
 public func ibans() -> Identifiers {
   Identifiers(identifier: .iban, isMistyped: false)
 }
 
 /// ISINs: a country (US, GB, DE, FR, JP, CH, or XS, an international one), nine letters or
 /// digits, then the Luhn check digit of the whole with each letter as its number, A as 10.
+///
+/// ```swift
+/// await forAll(isins()).check { isin in
+///   #expect(isin.count == 12)
+///   #expect(isin.last?.wholeNumberValue != nil)
+/// }
+/// ```
 public func isins() -> Identifiers {
   Identifiers(identifier: .isin, isMistyped: false)
 }
 
 /// ISBN-13s, with no hyphens: 978 or 979, nine digits, then the check digit, the digits weighted
 /// 1 and 3. A counterexample shrinks to `"9780000000002"`.
+///
+/// ```swift
+/// await forAll(isbns()).check { isbn in
+///   let digits = isbn.compactMap(\.wholeNumberValue)
+///   let weighted = digits.enumerated().reduce(0) { sum, digit in
+///     sum + digit.element * (digit.offset % 2 == 0 ? 1 : 3)
+///   }
+///   #expect(digits.count == 13 && weighted % 10 == 0)
+/// }
+/// ```
 public func isbns() -> Identifiers {
   Identifiers(identifier: .isbn, isMistyped: false)
 }
@@ -59,6 +98,21 @@ public struct Identifiers: Domain {
   /// another letter, which its check catches: what a validator must refuse. It's drawn valid,
   /// then a place and how far along its alphabet to change it, so it shrinks toward a change at
   /// the first character to the next one.
+  ///
+  /// ```swift
+  /// // The Luhn check: from the right, every second digit doubled, less 9 past 9, and the sum a
+  /// // multiple of 10.
+  /// func passesLuhn(_ number: String) -> Bool {
+  ///   let digits = number.reversed().compactMap(\.wholeNumberValue)
+  ///   let sum = digits.enumerated().reduce(0) { sum, digit in
+  ///     let doubled = digit.offset % 2 == 1 ? digit.element * 2 : digit.element
+  ///     return sum + (doubled > 9 ? doubled - 9 : doubled)
+  ///   }
+  ///   return sum % 10 == 0
+  /// }
+  ///
+  /// await forAll(luhnNumbers().mistyped()).check { card in #expect(!passesLuhn(card)) }
+  /// ```
   public func mistyped() -> Identifiers {
     Identifiers(identifier: identifier, isMistyped: true)
   }

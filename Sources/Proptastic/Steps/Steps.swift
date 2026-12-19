@@ -120,6 +120,16 @@ public struct Steps<S> {
   /// skips it, its arguments still drawn, and goes on. Where the steps draw as the run goes, as
   /// they do when one draws handles or from the state, it's checked once the step is picked, and a
   /// step it skips draws no arguments, so an argument's domain can rely on it.
+  ///
+  /// ```swift
+  /// struct Stack { var items: [Int] = [] }
+  ///
+  /// let stack = steps { Stack() }
+  ///   .step("push", integers(Int.self)) { stack, item in stack.items.append(item) }
+  ///   .step("pop") { stack in stack.items.removeLast() }
+  ///   .when { stack in !stack.items.isEmpty }
+  /// await forAll(stack).check()
+  /// ```
   public func when(_ holds: @escaping (S) -> Bool) -> Self {
     var steps = self
     guard !records else {
@@ -136,6 +146,18 @@ public struct Steps<S> {
 
   /// What holds at the start and after every step, whatever ran: `.invariant("money is
   /// conserved") { accounts in … }`. A failure names it, and the step after which it broke.
+  ///
+  /// ```swift
+  /// struct Accounts { var balances = [50, 50] }
+  ///
+  /// let transfers = steps { Accounts() }
+  ///   .step("move", integers(Int.self).atLeast(0).atMost(10)) { accounts, amount in
+  ///     accounts.balances[0] -= amount
+  ///     accounts.balances[1] += amount
+  ///   }
+  ///   .invariant("money is conserved") { accounts in accounts.balances.reduce(0, +) == 100 }
+  /// await forAll(transfers).check()
+  /// ```
   public func invariant(_ name: String, _ holds: @escaping (S) -> Bool) -> Self {
     var steps = self
     steps.invariants.append(Invariant(name: name, holds: holds))

@@ -39,12 +39,22 @@ jobs:
     container:
       image: ${{ matrix.image }}
     steps:
-      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl git jq unzip > /dev/null
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl git jq unzip zstd > /dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: just@1.59.0
+      # The docs' Lean models, which the reference's `lean(…)` example follows: under CI one that
+      # isn't built fails, so they're built by the Lean their lean-toolchain names, pinned by
+      # checksum, only when their sources change; a .lake restored here is one built from these.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: lean
+        with:
+          path: docs/models/lean/.lake
+          key: lean-${{ runner.os }}-${{ hashFiles('docs/models/lean/*.lean', 'docs/models/lean/lakefile.toml', 'docs/models/lean/lean-toolchain', 'docs/models/lean/lake-manifest.json', 'scripts/lean-models.sh') }}
+      - if: steps.lean.outputs.cache-hit != 'true'
+        run: sh scripts/lean-models.sh "$RUNNER_TEMP/lean"
       # TLC, pinned by its checksum, and a Java to run it, for the tests that run TLC: they run
       # where PROPTASTIC_TEST_TLC is given, and always in CI, so here they never skip.
       - run: apt-get install -y -qq --no-install-recommends default-jre-headless > /dev/null
@@ -136,7 +146,7 @@ jobs:
           COUNT: ${{ github.event.pull_request.changed_files }}
           BASE: ${{ github.event.merge_group.base_sha }}
           HEAD_SHA: ${{ github.event.merge_group.head_sha }}
-          DOCS: '^(docs/.*|Sources/.*|Package\.(swift|resolved)|justfile|\.github/workflows/ci\.yml)$'
+          DOCS: '^(docs/.*|Sources/.*|Package\.(swift|resolved)|justfile|scripts/lean-models\.sh|\.github/workflows/ci\.yml)$'
         run: |
           docs=true
           listed=false
@@ -190,6 +200,14 @@ jobs:
       - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: just@1.59.0
+      # The docs' Lean models, as the check job builds them, for the reference's `lean(…)` example.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: lean
+        with:
+          path: docs/models/lean/.lake
+          key: lean-${{ runner.os }}-${{ hashFiles('docs/models/lean/*.lean', 'docs/models/lean/lakefile.toml', 'docs/models/lean/lean-toolchain', 'docs/models/lean/lake-manifest.json', 'scripts/lean-models.sh') }}
+      - if: steps.lean.outputs.cache-hit != 'true'
+        run: sh scripts/lean-models.sh "$RUNNER_TEMP/lean"
       - run: just docs
 
   # The API reference, as DocC builds it and the Swift Package Index publishes it (.spi.yml): each

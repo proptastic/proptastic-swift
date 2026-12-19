@@ -12,6 +12,12 @@ public func integers() -> Integers<Int> {
 /// Every value of the integer type `type`, any of the standard library's from `Int8` to
 /// `UInt128`: `integers(UInt8.self)`. `Int` and `UInt` are drawn through 64 bits, and a 128-bit
 /// integer takes two choices, the most significant first.
+///
+/// ```swift
+/// await forAll(integers(Int32.self)).check { number in
+///   #expect(Int64(number).magnitude <= 2_147_483_648)
+/// }
+/// ```
 public func integers<T: FixedWidthInteger>(_ type: T.Type) -> Integers<T> {
   Integers(written: Written(base: "integers(\(T.self).self)"))
 }
@@ -64,16 +70,34 @@ public struct Integers<T: FixedWidthInteger>: Domain, Refusing {
   }
 
   /// `bound` or more.
+  ///
+  /// ```swift
+  /// await forAll(integers(UInt8.self).atLeast(1)).check { divisor in
+  ///   #expect(255 / divisor <= 255)
+  /// }
+  /// ```
   public func atLeast(_ bound: T) -> Self {
     bounded("atLeast(\(bound))", bound, range.max)
   }
 
   /// `bound` or less.
+  ///
+  /// ```swift
+  /// await forAll(integers(UInt8.self).atMost(99)).check { percent in
+  ///   #expect(String(percent).count <= 2)
+  /// }
+  /// ```
   public func atMost(_ bound: T) -> Self {
     bounded("atMost(\(bound))", range.min, bound)
   }
 
   /// More than `bound`.
+  ///
+  /// ```swift
+  /// await forAll(integers(Int.self).greaterThan(0)).check { positive in
+  ///   #expect(positive.signum() == 1)
+  /// }
+  /// ```
   public func greaterThan(_ bound: T) -> Self {
     let word = "greaterThan(\(bound))"
     guard bound != .max else { return beyond(word, "greater than", bound) }
@@ -81,6 +105,12 @@ public struct Integers<T: FixedWidthInteger>: Domain, Refusing {
   }
 
   /// Less than `bound`.
+  ///
+  /// ```swift
+  /// await forAll(integers(Int.self).lessThan(0)).check { negative in
+  ///   #expect(negative.signum() == -1)
+  /// }
+  /// ```
   public func lessThan(_ bound: T) -> Self {
     let word = "lessThan(\(bound))"
     guard bound != .min else { return beyond(word, "less than", bound) }

@@ -3,6 +3,12 @@
 /// least is a choice of 1 then the element's own, and the list ends with a 0: `[0, 0]` from
 /// `integers(Int32.self)` is `1/1 0/4294967295 1/1 0/4294967295 0/1`. So a counterexample shrinks
 /// by dropping elements.
+///
+/// ```swift
+/// await forAll(lists(integers(Int.self))).check { xs in
+///   #expect(xs.sorted().sorted() == xs.sorted())
+/// }
+/// ```
 public func lists<D: IntoDomain>(_ elements: D) -> Lists<D.AsDomain> {
   Lists(elements: elements.asDomain, sizing: Sizing())
 }
@@ -44,6 +50,12 @@ public struct Lists<D: Domain>: SizedDomain, Refusing {
 
 /// Sets of distinct values drawn from `elements`, Swift's `Set`, smallest first. A value drawn
 /// again is dropped; a set that can't reach its least size from the elements discards the try.
+///
+/// ```swift
+/// await forAll(sets(integers(Int.self))).check { numbers in
+///   #expect(Set(Array(numbers)) == numbers)
+/// }
+/// ```
 public func sets<D: IntoDomain>(_ elements: D) -> Sets<D.AsDomain> where D.Value: Hashable {
   Sets(elements: elements.asDomain, sizing: Sizing())
 }
@@ -89,6 +101,13 @@ public struct Sets<D: Domain>: SizedDomain, Refusing where D.Value: Hashable {
 /// Maps of distinct keys drawn from `keys`, each to a value from `values`, Swift's `Dictionary`,
 /// smallest first. Each entry draws its key, then its value; a key drawn again keeps its first
 /// value.
+///
+/// ```swift
+/// await forAll(maps(strings(), integers(Int.self))).check { balances in
+///   let entries = balances.map { name, balance in (name, balance) }
+///   #expect(Dictionary(uniqueKeysWithValues: entries) == balances)
+/// }
+/// ```
 public func maps<K: IntoDomain, V: IntoDomain>(_ keys: K, _ values: V) -> Maps<
   K.AsDomain, V.AsDomain
 >
@@ -161,6 +180,12 @@ func reaches(_ draws: Int, _ least: Int, _ by: String, _ source: Source) -> Bool
 }
 
 /// `nil` first, then a value from `values`, three tries in four.
+///
+/// ```swift
+/// await forAll(optionals(integers(Int.self))).check { number in
+///   #expect(number.map(String.init).flatMap { Int($0) } == number)
+/// }
+/// ```
 public func optionals<D: IntoDomain>(_ values: D) -> Optionals<D.AsDomain> {
   Optionals(values: values.asDomain)
 }

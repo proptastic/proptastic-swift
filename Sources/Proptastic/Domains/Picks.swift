@@ -1,5 +1,11 @@
 /// One of `values`, each as likely, so a value given twice is drawn twice as often; the first the
 /// simplest: `elements("buy", "sell", "hold")`.
+///
+/// ```swift
+/// await forAll(elements("buy", "sell", "hold")).check { side in
+///   #expect(["buy", "sell", "hold"].contains(side))
+/// }
+/// ```
 public func elements<T>(_ first: T, _ rest: T...) -> Elements<T> {
   Elements(values: [first] + rest, refusal: nil)
 }
@@ -36,6 +42,12 @@ extension Elements where T: Equatable {
 
 /// A value from one of `domains`, each as likely unless `weighted`; the first the simplest:
 /// `oneOf(deposits, withdrawals)`.
+///
+/// ```swift
+/// let credits = integers(Int.self).atLeast(1).atMost(100)
+/// let debits = integers(Int.self).atLeast(-100).atMost(-1)
+/// await forAll(oneOf(credits, debits)).check { amount in #expect(amount != 0) }
+/// ```
 public func oneOf<Value>(_ domains: any IntoDomain<Value>...) -> OneOf<Value> {
   OneOf(parts: domains.map(OneOf.Part.init))
 }
@@ -79,6 +91,13 @@ public struct OneOf<Value>: Domain, Refusing {
 /// `domain`, weighing `weight` in a `oneOf`: `oneOf(weighted(3, elements(Side.buy)),
 /// elements(Side.sell))` draws `.buy` three times in four. A domain without a weight weighs 1. The
 /// first part is still the simplest, what a counterexample shrinks to.
+///
+/// ```swift
+/// enum Side { case buy, sell }
+///
+/// let sides = oneOf(weighted(3, elements(Side.buy)), elements(Side.sell))
+/// await forAll(sides).check { side in #expect(side == .buy || side == .sell) }
+/// ```
 public func weighted<D: IntoDomain>(_ weight: Int, _ domain: D) -> Weighted<D.AsDomain> {
   let refusal =
     weight < 1 ? "proptastic: weighted(…) needs a weight of 1 or more, not \(weight)" : nil

@@ -24,6 +24,12 @@ let numeralEdges = [
 /// `00`, `1e5`, `0x1F`, `0X80000000`, `1L`, `NaN`, `Infinity`, ` 1 ` (a space either side),
 /// `1_000`, `١٢٣` (Arabic-Indic digits), `１` (fullwidth) and `²`: where `Int(_:)`,
 /// `Double(_:)` and a hand-written parser disagree. An edge shrinks among the edges, toward `-`.
+///
+/// ```swift
+/// await forAll(numerals()).check { text in
+///   if let whole = Int(text) { #expect(Double(text) == Double(whole)) }
+/// }
+/// ```
 public func numerals() -> Numerals {
   Numerals()
 }

@@ -11,6 +11,14 @@ let targetingKey: UInt64 = 0x7A26_E7ED_5EED
 /// far end of something you can measure, the costliest basket or the longest queue, can be found.
 /// A try's score for a label is the most it said; a pass's event records each label's best.
 /// Outside a property's try it does nothing. A score is a number: NaN fails the try.
+///
+/// ```swift
+/// await forAll(lists(doubles().atLeast(0).atMost(100))).check { prices in
+///   let total = prices.reduce(0, +)
+///   target(total)
+///   #expect(total <= 100 * Double(prices.count))
+/// }
+/// ```
 public func target<Score: BinaryFloatingPoint>(
   _ score: Score, _ label: String = "", sourceLocation: SourceLocation = #_sourceLocation
 ) {

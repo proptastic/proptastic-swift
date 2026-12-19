@@ -20,6 +20,12 @@ let invalidUTF8: [[UInt8]] = [
 /// It draws as `lists(integers(UInt8.self))` draws, a flag before each byte past the least, after
 /// one choice more, `0/0`, that says it's no edge: `[0x00, 0xff]` is
 /// `0/0 1/1 0/255 1/1 255/255 0/1`.
+///
+/// ```swift
+/// await forAll(bytes()).check { data in
+///   if let text = String(validating: data, as: UTF8.self) { #expect(Array(text.utf8) == data) }
+/// }
+/// ```
 public func bytes() -> Bytes {
   Bytes(sizing: Sizing())
 }

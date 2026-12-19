@@ -110,6 +110,10 @@ public protocol SizedDomain: Domain {
 
 extension SizedDomain {
   /// Exactly `count` elements.
+  ///
+  /// ```swift
+  /// await forAll(lists(booleans()).ofSize(8)).check { bits in #expect(bits.count == 8) }
+  /// ```
   public func ofSize(_ count: Int) -> Self {
     resized(sizing.of(lower: count, upper: count, written: "ofSize(\(count))"))
   }
@@ -161,6 +165,10 @@ extension SizedDomain {
   }
 
   /// At least one element.
+  ///
+  /// ```swift
+  /// await forAll(lists(integers(Int.self)).nonEmpty()).check { xs in #expect(xs.min() != nil) }
+  /// ```
   public func nonEmpty() -> Self {
     resized(sizing.nonEmpty())
   }
@@ -168,6 +176,12 @@ extension SizedDomain {
   /// About `average` elements on average, within the bounds: `lists(integers()).averageSize(20)`.
   /// Without it, a collection is its least size and about 7 more. The most still cuts a draw
   /// off, so an average near it comes out a little smaller.
+  ///
+  /// ```swift
+  /// await forAll(lists(integers(Int.self)).averageSize(50)).check { xs in
+  ///   #expect(Set(xs).count <= xs.count)
+  /// }
+  /// ```
   public func averageSize(_ average: Double) -> Self {
     resized(sizing.averaging(average))
   }

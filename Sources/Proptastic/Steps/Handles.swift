@@ -32,6 +32,21 @@ public func handles<T>(_ name: String, of type: T.Type) -> Handles<T> {
 /// argument a step drew from handles: `step("deposit", handle("account", 1), 5 as Int64)`. A
 /// replay takes its own run's value kept under that number, and skips the step while it hasn't
 /// kept one.
+///
+/// ```swift
+/// let accounts = handles("account", of: Int.self)
+/// let bank = steps { [Int64]() }
+///   .step("open") { balances in
+///     balances.append(0)
+///     accounts.keep(balances.count - 1)
+///   }
+///   .step("deposit", accounts, integers(Int64.self).atLeast(1).atMost(100)) {
+///     balances, account, amount in balances[account] += amount
+///   }
+///   .invariant("no balance below zero") { balances in balances.allSatisfy { $0 >= 0 } }
+/// let deposit = step("deposit", handle("account", 1), 5 as Int64)
+/// await forAll(bank).example(step("open"), deposit).check()
+/// ```
 public func handle(_ name: String, _ number: Int) -> KeptHandle {
   KeptHandle(name: name, number: number)
 }
@@ -46,6 +61,22 @@ public struct Handles<T>: Argument, Sendable {
 
   /// Keeps `value`, which the step being taken made, for later steps to draw, and returns it:
   /// `accounts.keep(bank.open())`. Outside a step it keeps nothing.
+  ///
+  /// ```swift
+  /// struct Server {
+  ///   var open: Set<Int> = []
+  ///   var next = 1
+  /// }
+  ///
+  /// let sessions = handles("session", of: Int.self)
+  /// let server = steps { Server() }
+  ///   .step("login") { server in
+  ///     server.open.insert(sessions.keep(server.next))
+  ///     server.next += 1
+  ///   }
+  ///   .step("ping", sessions) { server, session in #expect(server.open.contains(session)) }
+  /// await forAll(server).check()
+  /// ```
   @discardableResult
   public func keep(_ value: T) -> T {
     Pool.current?.keep(value, as: name)
@@ -85,6 +116,26 @@ public struct Handles<T>: Argument, Sendable {
 extension Handles where T: Equatable {
   /// The step being taken is done with `value`, such as an account it closed: each live handle
   /// holding a value equal to it goes, and no later step draws it. Outside a step it does nothing.
+  ///
+  /// ```swift
+  /// struct Server {
+  ///   var open: Set<Int> = []
+  ///   var next = 1
+  /// }
+  ///
+  /// let sessions = handles("session", of: Int.self)
+  /// let server = steps { Server() }
+  ///   .step("login") { server in
+  ///     server.open.insert(sessions.keep(server.next))
+  ///     server.next += 1
+  ///   }
+  ///   .step("logout", sessions) { server, session in
+  ///     server.open.remove(session)
+  ///     sessions.drop(session)
+  ///   }
+  ///   .step("ping", sessions) { server, session in #expect(server.open.contains(session)) }
+  /// await forAll(server).check()
+  /// ```
   public func drop(_ value: T) {
     Pool.current?.drop(name) { kept in kept as? T == value }
   }

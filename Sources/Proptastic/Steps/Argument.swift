@@ -81,6 +81,18 @@ struct Mismatched: Error {}
 /// domain sees the state, not the step's other arguments: a value that depends on another is one
 /// argument, drawn with `flatMap`. Its choices are the domain's own, so it shrinks as any draw, and
 /// a pin gives the value, taken as written (decision 106). A domain with no values fails the step.
+///
+/// ```swift
+/// struct Purse { var cents: Int64 = 100 }
+///
+/// let affordable = fromState { (purse: Purse) in
+///   integers(Int64.self).atLeast(0).atMost(purse.cents)
+/// }
+/// let purse = steps { Purse() }
+///   .step("spend", affordable) { purse, cents in purse.cents -= cents }
+///   .invariant("never in debt") { purse in purse.cents >= 0 }
+/// await forAll(purse).check()
+/// ```
 public func fromState<S, D: IntoDomain>(_ domain: @escaping (S) -> D) -> some Argument<D.Value> {
   FromState(domain: domain)
 }

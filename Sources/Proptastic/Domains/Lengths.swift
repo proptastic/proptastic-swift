@@ -2,6 +2,10 @@
 /// collection's `ofSize`.
 extension Strings {
   /// Exactly `count` characters.
+  ///
+  /// ```swift
+  /// await forAll(strings().ofLength(3)).check { code in #expect(code.unicodeScalars.count == 3) }
+  /// ```
   public func ofLength(_ count: Int) -> Strings {
     lengths(lower: count, upper: count, written: "ofLength(\(count))")
   }
