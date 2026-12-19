@@ -72,10 +72,10 @@ struct Failure {
   }
 
   /// The `!` lines under the facts: a flaky one's warning; then, for an input a run found, not a
-  /// pinned example or a stateful test's steps, how to name a draw it has no name for (decision
-  /// 187).
+  /// pinned example, how to name a draw it has no name for (decision 187). A stateful test's steps
+  /// are its one draw, so need no such line.
   var warnings: [String] {
-    let unnamed = seed == nil || trace != nil ? nil : unnamedWarning(input.names)
+    let unnamed = seed == nil ? nil : unnamedWarning(input.names)
     return (flaky ? [flakyWarning] : []) + (unnamed.map { line in [line] } ?? [])
   }
 
