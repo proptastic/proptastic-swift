@@ -10,7 +10,7 @@ import Testing
 /// named for it, on an order.
 @StepBuilder
 protocol Reserve {
-  mutating func reserve(_ order: String)
+  mutating func reserve(_ order: String) throws
   mutating func execute(_ order: String)
   mutating func crash(_ order: String)
   mutating func expire(_ order: String)
@@ -52,14 +52,14 @@ struct TradingFloor: CustomStringConvertible {
 // snippet: trading-floor
 extension TradingFloor: Reserve {
   /// A worker places an order: the desk reserves it, or rejects it.
-  mutating func reserve(_ order: String) {
-    desk.reserve(order)
+  mutating func reserve(_ order: String) throws {
+    try desk.reserve(order)
     placed.insert(order)
   }
 
-  /// The worker executes its order.
+  /// The worker executes the order it placed.
   mutating func execute(_ order: String) {
-    if !abandoned.contains(order) {
+    if placed.contains(order) && !abandoned.contains(order) {
       desk.execute(order)
     }
   }

@@ -47,6 +47,8 @@ public struct Property<each Value> {
   /// drawing, or a `.via(…)` with no example before it.
   var refusal: String?
   var tries: Int?
+  /// The tries it makes when its chain doesn't say: 100, or a stateful test's (decision 185).
+  var byDefault = triesByDefault
   var seed: Seed?
   var examples: [(repeat each Value)] = []
   /// Where each example came from, as `.via(…)` said it, by the example's index.
@@ -194,7 +196,7 @@ public struct Property<each Value> {
           + ".check(…) draws one, pinned as .example(a)")
       return
     }
-    let asked = Run.Asked(tries: tries, seed: seed)
+    let asked = Run.Asked(tries: tries, byDefault: byDefault, seed: seed)
     guard
       var run = Run.starting(asked, in: .current, launch: launch, reporting: reporting)
     else { return }

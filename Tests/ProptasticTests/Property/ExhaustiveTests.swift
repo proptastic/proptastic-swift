@@ -146,6 +146,16 @@ func told<each Value>(
     #expect(none.lines.isEmpty && none.issues.isEmpty)
   }
 
+  /// Steps' runs aren't values a stateful test has `.exhaustively()` for: a pass over few says
+  /// nothing, as Java's does.
+  @Test func aStatefulPassOverFewRunsGivesNoHint() async {
+    let lines = Seen()
+    let reporting = Reporting(say: { _ in }, tell: lines.add)
+    let one = steps { 0 }.step("tick") { count in count += 1 }
+    await forAll(one).seed(0x5eed).check(reporting: reporting)
+    #expect(lines.all.isEmpty)
+  }
+
   @Test func theHintIsPaintedWhereColourIsOn() async {
     let painted = await told(
       forAll(Digits()).seed(0x5eed).tries(10), launch: ["PROPTASTIC_COLOR": "always"]

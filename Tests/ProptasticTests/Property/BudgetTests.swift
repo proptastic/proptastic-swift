@@ -116,7 +116,7 @@ struct Heard {
     #expect(said.issues.isEmpty)
     #expect(
       said.notes == [
-        "proptastic: aStatefulTestsRunsStopOnTheBudget() passed 0 of 100 tries before its "
+        "proptastic: aStatefulTestsRunsStopOnTheBudget() passed 0 of 1,000 tries before its "
           + "budget of 0s ran out"
       ])
   }

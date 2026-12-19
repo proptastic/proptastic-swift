@@ -333,6 +333,23 @@ enum Profile: String, Sendable {
   static let nightlyFactor = 10
 }
 
+/// The tries a property makes unless its chain or `PROPTASTIC_TRIES` says.
+let triesByDefault = 100
+
+/// A stateful property's tries for each step it can take, unless its chain or `PROPTASTIC_TRIES`
+/// says (decision 185): a bug needs its steps in an order, and the tries that takes grow with the
+/// steps there are to pick from.
+let triesForEachStep = 500
+
+/// The fewest tries a stateful property makes unless it says: steps as records are one step.
+let statefulTriesAtLeast = 1_000
+
+/// The tries a stateful property with `steps` steps to pick from makes unless it says: 500 for
+/// each, and at least 1,000 (decision 185).
+func statefulTries(steps: Int) -> Int {
+  max(statefulTriesAtLeast, triesForEachStep * steps)
+}
+
 /// How many times each value of a shrunk counterexample is drawn afresh unless
 /// `PROPTASTIC_REDRAWS` says (decision 89).
 let redrawsByDefault = 20

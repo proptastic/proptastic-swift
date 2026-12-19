@@ -125,11 +125,11 @@ private final class Heard: @unchecked Sendable {
     #expect(said.isEmpty)
     let lines = try #require(told.only).split(separator: "\n")
     let claim =
-      #/followed spec Counter sha256:[0-9a-f]{8} on 100 runs \(TLC traces: (?<steps>[\d,]+) steps, (?<distinct>[\d,]+) distinct\) · actions Increment [\d,]+ · Reset [\d,]+ · left the model 0%/#
+      #/followed spec Counter sha256:[0-9a-f]{8} on 1,000 runs \(TLC traces: (?<steps>[\d,]+) steps, (?<distinct>[\d,]+) distinct\) · actions Increment [\d,]+ · Reset [\d,]+ · left the model 0%/#
     let match = try #require(try claim.wholeMatch(in: String(lines[0])))
     let steps = try #require(Int(match.output.steps.replacing(",", with: "")))
     #expect(try #require(Int(match.output.distinct)) < steps)
-    #expect(lines[1].hasPrefix("  how sure: 0 of 100 runs failed"))
+    #expect(lines[1].hasPrefix("  how sure: 0 of 1,000 runs failed"))
     #expect(!lines.contains { line in line.contains("weren't checked") })
     #expect(traced.runs == ["CounterTraced"])
   }

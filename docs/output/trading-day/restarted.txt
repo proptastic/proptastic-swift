@@ -1,0 +1,19 @@
+✘ Test aDeskRestartedAsNewDoesnt() recorded an issue at TradingDayTests.swift:133:1: Issue recorded
+↳ invariant "within the limit" broke after step 5: fill("B")
+  
+  aDeskRestartedAsNewDoesnt() failed after 2 tries (seed 0x5eed)
+    shrunk steps:
+      1. reserve("A")
+      2. restart()
+      3. reserve("B")
+      4. fill("A")
+      5. fill("B")    ← filled 110, sent [], desk position 110, reserved 0, A done, B done
+    pin it:
+      .example(
+          step("reserve", "A"),
+          step("restart"),
+          step("reserve", "B"),
+          step("fill", "A"),
+          step("fill", "B"),
+      )
+      // typed pins come from @StepBuilder

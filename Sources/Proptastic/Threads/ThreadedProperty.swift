@@ -26,7 +26,8 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
   /// Why it can't run: a mistake in its steps, its threads or a pin, the first said.
   var refusal: String?
 
-  /// `stateful`'s steps on `count` threads, with the tries and seed it was set to.
+  /// `stateful`'s steps on `count` threads, with the tries, if it said any, and seed it was set
+  /// to: unless said, 100 tries, as each runs many schedules, not the stateful default.
   init(_ stateful: StatefulProperty<S>, on count: Int) {
     steps = stateful.steps
     self.count = count
