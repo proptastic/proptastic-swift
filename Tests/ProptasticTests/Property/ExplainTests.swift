@@ -17,7 +17,7 @@ extension Property {
       return []
     }
     let shrunk = Explained(choices: choices, seed: Seed(0x5eed), fault: fault)
-    return await failsForAny(shrunk, redraws: redraws, run, body)
+    return named(await failsForAny(shrunk, redraws: redraws, run, body))
   }
 }
 
@@ -148,7 +148,7 @@ struct Anything: Domain {
           shrunk counterexample: 5, 0
                   fails for any: value 2 of 2
                          pin it: .example(5 as UInt64, 0 as UInt64)
-          ! value 1 of 2 has no name: name its domain with .named("…")
+          ! value 2 of 2 has no name: name its domain with .named("…")
         """))
   }
 

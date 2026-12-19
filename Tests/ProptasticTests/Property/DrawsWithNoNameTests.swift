@@ -130,6 +130,28 @@ private func centsNamedAlone() -> Property<Int, String, Int> {
     #expect(!report[sizes.lowerBound...].contains("has no name"))
   }
 
+  @Test func theLineNamesTheFirstDrawWithNoNameThatFailsForAny() async throws {
+    let issues = await reported { reporting in
+      let three = forAll(Digits(), Digits(), Digits()).seed(0x5eed)
+      await three.check(reporting: reporting) { cents, _, _ in #expect(cents < 5) }
+    }
+    let report = try #require(issues.only)
+    #expect(report.contains("\n          fails for any: value 2 of 3, value 3 of 3\n"))
+    #expect(report.hasSuffix(secondHasNoName))
+  }
+
+  @Test func whereFailsForAnyNamesNoDrawWithNoNameTheLineNamesTheFirst() async throws {
+    let issues = await reported { reporting in
+      let pair = forAll(Digits(), Digits().named("note")).seed(0x5eed)
+      await pair.check(reporting: reporting) { cents, _ in #expect(cents < 5) }
+    }
+    let report = try #require(issues.only)
+    #expect(report.contains("\n          fails for any: note\n"))
+    #expect(
+      report.hasSuffix(
+        "\n" + #"  ! value 1 of 2 has no name: name its domain with .named("…")"#))
+  }
+
   @Test func theLineIsWhereAFirstDrawHasNoName() {
     #expect(unnamedWarning([nil]) == nil)
     #expect(unnamedWarning(["cents", "note"]) == nil)
@@ -138,5 +160,11 @@ private func centsNamedAlone() -> Property<Int, String, Int> {
       unnamedWarning(["cents", nil, nil])
         == #"value 2 of 3 has no name: name its domain with .named("…")"#)
     #expect(drawName(0, of: []) == "the value")
+    #expect(
+      unnamedWarning([nil, "note", nil, nil], free: [1, 2, 3])
+        == #"value 3 of 4 has no name: name its domain with .named("…")"#)
+    #expect(
+      unnamedWarning([nil, "note", nil], free: [1])
+        == #"value 1 of 3 has no name: name its domain with .named("…")"#)
   }
 }
