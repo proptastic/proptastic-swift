@@ -1,0 +1,14 @@
+# The Swift Package Index builds the API reference from this, for each release and for main: every
+# library product's, as CI's `reference` job builds them with warnings as errors.
+version: 1
+builder:
+  configs:
+    - documentation_targets:
+        - Proptastic
+        - ProptasticMacros
+        - ProptasticSync
+        - ProptasticModels
+        - ProptasticIdentifiers
+        - ProptasticSerials
+        - ProptasticPaths
+        - ProptasticInternet

@@ -192,6 +192,27 @@ jobs:
           tool: just@1.59.0
       - run: just docs
 
+  # The API reference, as DocC builds it and the Swift Package Index publishes it (.spi.yml): each
+  # library product's, its catalog and every doc comment, with warnings as errors, so a link that
+  # doesn't resolve fails here rather than on the index after a release (the contract's D6). On
+  # the newest toolchain, strict as `just` builds it.
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: swift:6.3.3-noble@sha256:4f42306306fe7e5a773a8d47d7e2a24dc3a975d1feb77996297ecfd7c329b1e9
+    env:
+      PROPTASTIC_STRICT: "1"
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates git > /dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: >-
+          swift package generate-documentation --warnings-as-errors
+          --target Proptastic --target ProptasticMacros --target ProptasticSync
+          --target ProptasticModels --target ProptasticIdentifiers --target ProptasticSerials
+          --target ProptasticPaths --target ProptasticInternet
+
   # The docs proptastic's contract asks of every edition (decision 184): the repository's files,
   # the README's and CONTRIBUTING's headings, a changelog section for the latest release on main,
   # and the doc-comment lint. contract/docs-check.mjs, pinned beside the contract, fails on one
