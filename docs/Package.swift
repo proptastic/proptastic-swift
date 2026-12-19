@@ -182,6 +182,33 @@ let package = Package(
       dependencies: [.product(name: "ProptasticModels", package: library)],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
+    // The API reference's examples: each Swift listing of the library's doc comments written as
+    // a test on every build, by the plugin, and run, never committed, so the reference shows only
+    // code that builds and passes (the contract's D9). Its own tests hold every word of the
+    // vocabulary to an example in a declaration that spells it.
+    .target(name: "DocExamples", swiftSettings: [.treatAllWarnings(as: .error)]),
+    .executableTarget(
+      name: "doc-examples", dependencies: ["DocExamples"],
+      swiftSettings: [.treatAllWarnings(as: .error)]),
+    .plugin(name: "DocExamplesPlugin", capability: .buildTool(), dependencies: ["doc-examples"]),
+    // The examples' tests, which import every library product, and set PROPTASTIC as a package
+    // that tests its code over ProptasticSync does.
+    .testTarget(
+      name: "DocExamplesTests",
+      dependencies: [
+        "DocExamples",
+        .product(name: "Proptastic", package: library),
+        .product(name: "ProptasticIdentifiers", package: library),
+        .product(name: "ProptasticInternet", package: library),
+        .product(name: "ProptasticMacros", package: library),
+        .product(name: "ProptasticModels", package: library),
+        .product(name: "ProptasticPaths", package: library),
+        .product(name: "ProptasticSerials", package: library),
+        .product(name: "ProptasticSync", package: library),
+      ],
+      swiftSettings: [.define("PROPTASTIC"), .treatAllWarnings(as: .error)],
+      plugins: ["DocExamplesPlugin"]
+    ),
     // What holds the pages to this package: every snippet and capture exported to swift.json,
     // and each property that fails on purpose run alone, what it printed held.
     .testTarget(name: "DocsTests", swiftSettings: [.treatAllWarnings(as: .error)]),

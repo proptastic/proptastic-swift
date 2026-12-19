@@ -6,6 +6,8 @@
   /// property's line, as under Swift Testing.
   ///
   /// ```swift
+  /// import XCTest
+  ///
   /// final class SortTests: PropertyTestCase {
   ///   func testSortKeepsSize() async {
   ///     await forAll(lists(integers(Int.self))).check { xs in

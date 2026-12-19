@@ -35,6 +35,17 @@ public func isbns() -> Identifiers {
 /// check would throw away nine draws in ten.
 ///
 /// ```swift
+/// // ISO 13616's check: the first four characters moved to the end, each letter as its number,
+/// // A as 10, and the whole mod 97 is 1.
+/// func isValidIBAN(_ iban: String) -> Bool {
+///   let moved = iban.dropFirst(4) + iban.prefix(4)
+///   let remainder = moved.reduce(0) { remainder, character in
+///     let value = Int(String(character), radix: 36) ?? 0
+///     return (remainder * (value < 10 ? 10 : 100) + value) % 97
+///   }
+///   return remainder == 1
+/// }
+///
 /// await forAll(ibans()).check { iban in #expect(isValidIBAN(iban)) }
 /// await forAll(ibans().mistyped()).check { iban in #expect(!isValidIBAN(iban)) }
 /// ```

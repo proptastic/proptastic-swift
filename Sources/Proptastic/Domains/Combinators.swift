@@ -183,12 +183,19 @@ public struct FlatMap<D: Domain, Picked: IntoDomain>: Domain, Refusing {
 /// written (decision 6).
 ///
 /// ```swift
+/// struct Trade {
+///   let symbol: String
+///   let quantity: Int
+///   let buy: Bool
+/// }
+///
 /// let trades = domain { source in
 ///   Trade(
 ///     symbol: source.draw(elements("AAPL", "MSFT")),
 ///     quantity: source.draw(integers().atLeast(1).atMost(1_000_000)),
 ///     buy: source.draw(booleans()))
 /// }
+/// await forAll(trades).check { trade in #expect(trade.quantity >= 1) }
 /// ```
 public func domain<Value>(_ body: @escaping (Source) -> Value) -> Made<Value> {
   Made(body: body)

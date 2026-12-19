@@ -20,7 +20,16 @@ public enum PathProfile: Sendable, CaseIterable {
 /// counterexample shrinks toward `a`. Provisional.
 ///
 /// ```swift
-/// await forAll(paths()).check { path in #expect(safelyJoined(root, path).hasPrefix(root)) }
+/// // A path under a root, or nil for one that would leave it.
+/// func joined(_ root: String, _ path: String) -> String? {
+///   let names = path.split(separator: "/", omittingEmptySubsequences: false)
+///   return names.contains { $0 == ".." || $0.isEmpty } ? nil : root + "/" + path
+/// }
+///
+/// await forAll(paths()).check { path in
+///   let names = joined("/srv", path)?.split(separator: "/") ?? []
+///   #expect(!names.contains(".."))
+/// }
 /// ```
 public func paths() -> Paths {
   paths(.portable)

@@ -13,7 +13,10 @@ let mostEmail = 254
 /// counterexample shrinks toward `a@a.com`. Provisional (decision 83).
 ///
 /// ```swift
-/// await forAll(emails()).check { email in #expect(isValidEmail(email)) }
+/// await forAll(emails()).check { email in
+///   #expect(email.split(separator: "@").count == 2)
+///   #expect(email.count <= 254)
+/// }
 /// ```
 public func emails() -> Edges<Emails<Edges<Hosts<Elements<String>>>>> {
   emails(domains()).edges(

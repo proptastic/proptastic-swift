@@ -44,6 +44,12 @@ are held to the same snippets and captures (`docs/Tests/DocsTests/ReadmeTests.sw
 on Linux and on a Mac, as a capture must be the same on both: where one differs, say why in the
 pull request, never mask it.
 
+The API reference is DocC's, and every Swift listing in a doc comment, ```` ```swift ````, is an
+example the docs package runs: its `DocExamplesPlugin` writes each module's as tests on every
+build, never committed, each in a suite named for its file and line, and `just docs` runs them, so
+the reference shows only code that compiles and passes. An example stands alone, declaring what it
+calls, and runs something: a statement, a `@Test` or an XCTest case. Output is ```` ```text ````.
+
 mutastic runs on this code from its first pull request (`.github/workflows/mutants.yml`): each
 pull request's changed lines, failing on a miss that isn't in `.mutastic/baseline.yaml`, and every
 mutant each night, held to the score floor. A new miss is fixed with a test; the baseline is never

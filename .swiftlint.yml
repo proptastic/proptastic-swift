@@ -10,6 +10,7 @@ included:
   - docs/Package.swift
   - docs/Sources
   - docs/Tests
+  - docs/Plugins
 excluded:
   - .build
   - docs/.build

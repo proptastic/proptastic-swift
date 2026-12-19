@@ -7,13 +7,15 @@
 /// A type of your own `@Arbitrary` can't read is drawn by hand, from the `Source`:
 ///
 /// ```swift
-/// struct Cents { let value: UInt64 }
+/// struct Cents: Arbitrary {
+///   let value: UInt64
 ///
-/// extension Cents: Arbitrary {
 ///   static func arbitrary(from source: Source, byType: ByType) -> Cents {
 ///     Cents(value: source.draw(integers(UInt64.self).atMost(1_000_000)))
 ///   }
 /// }
+///
+/// await forAll(any(Cents.self)).check { cents in #expect(cents.value <= 1_000_000) }
 /// ```
 public protocol Arbitrary {
   /// One value, from the choices `source` hands out. `byType` draws a part by its type,

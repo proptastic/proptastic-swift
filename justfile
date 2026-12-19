@@ -33,12 +33,12 @@ build:
 # Formats the code
 [group('check')]
 fmt:
-    swift format format --in-place --recursive Package.swift Sources Tests docs/Package.swift docs/Sources docs/Tests docs/quickstart
+    swift format format --in-place --recursive Package.swift Sources Tests docs/Package.swift docs/Sources docs/Tests docs/Plugins docs/quickstart
 
 # Checks the format and every lint, as errors, without the tests
 [group('check')]
 lint:
-    swift format lint --strict --recursive Package.swift Sources Tests docs/Package.swift docs/Sources docs/Tests docs/quickstart
+    swift format lint --strict --recursive Package.swift Sources Tests docs/Package.swift docs/Sources docs/Tests docs/Plugins docs/quickstart
     "$(sh scripts/swiftlint.sh .build/tools)" lint --quiet
 
 # Runs the tests, or those the arguments pick: just test --filter SeedTests
