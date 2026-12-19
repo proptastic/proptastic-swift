@@ -170,8 +170,8 @@ struct Command {
       return Ended(code: code, output: output)
     }
   #else
-    /// Refused: no program can start another here, as iOS, tvOS, watchOS and visionOS let none,
-    /// so TLC and Lake run where the tests are built, on a Mac or Linux.
+    /// Refused: proptastic starts no program here, so TLC and Lake run where the tests are
+    /// built, on a Mac or Linux.
     func printed(into out: URL, limit: Duration) throws(TLCFailure) -> Ended {
       throw TLCFailure(reason: "couldn't start \(executable.path): \(noProcesses)")
     }
@@ -179,10 +179,11 @@ struct Command {
 }
 
 #if !(os(macOS) || os(Linux))
-  /// Why no program is started here: the system lets no app start another.
+  /// Why proptastic starts no program here: iOS, tvOS, watchOS and visionOS let an app start
+  /// none, and on Android, which could, it has never been run.
   package let noProcesses =
-    "this system lets no program start another, so proptastic runs TLC, Lake, models and "
-    + "crash replays only on macOS and Linux"
+    "proptastic starts other programs only on macOS and Linux, so TLC, Lake, models and crash "
+    + "replays don't run here"
 #endif
 
 /// A folder of its own for one job, removed once it's done.

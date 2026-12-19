@@ -143,7 +143,7 @@ extension Model {
       }
     }
   #else
-    /// Refused: no program can start another here.
+    /// Refused: proptastic starts no program here.
     private static func spawned(
       _ executable: String, _ arguments: [String], in root: URL, building: URL?
     ) throws(ModelFailure) -> any ModelLines {

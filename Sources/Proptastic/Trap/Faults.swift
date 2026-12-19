@@ -1,5 +1,7 @@
 #if canImport(Glibc)
   import Glibc
+#elseif canImport(Android)
+  import Android
 #elseif canImport(Darwin)
   import Darwin
 #endif
@@ -37,6 +39,8 @@ extension Signals {
   static func sender(of info: UnsafePointer<siginfo_t>?) -> pid_t? {
     #if canImport(Glibc)
       info?.pointee._sifields._kill.si_pid
+    #elseif canImport(Android)
+      info?.pointee._sifields._kill._pid
     #else
       info?.pointee.si_pid
     #endif

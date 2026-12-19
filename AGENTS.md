@@ -30,7 +30,12 @@ just release-check 1.3.0  # what releasing 1.3.0 needs (RELEASING.md)
 ```
 
 The library builds with Swift 6.2 and later (Brian, 12 Dec 2026), for macOS 15, iOS 18 and
-Linux. On Linux without a toolchain, use the image CI runs in:
+Linux, and for tvOS 18, watchOS 11, visionOS 2 and Android, which CI's `apple` and `android` jobs
+build as the Swift Package Index does. Only macOS and Linux start another program: code that does
+(TLC, Lake, models, crash replays) sits under `#if os(macOS) || os(Linux)`, with a plain refusal
+in its `#else`, which no test runs, so keep it a line that only refuses.
+
+On Linux without a toolchain, use the image CI runs in:
 `docker run --rm -v "$PWD":/w -w /w swift:6.2-noble swift test`. SwiftLint isn't part of the
 toolchain: `scripts/swiftlint.sh` fetches the pinned version and checks its checksum.
 
