@@ -170,7 +170,7 @@ import Testing
       #expect(Date().timeIntervalSince(started) < 10)
       Thread.sleep(forTimeInterval: 3)
       #expect(!FileManager.default.fileExists(atPath: mark))
-      #expect(fault?.kind == Child.overTime)
+      #expect(fault?.kind == Children.overTime)
       #expect(
         fault?.message
           == "proptastic: a child process replaying the crash ran 1 seconds without ending, so it "
@@ -192,9 +192,9 @@ import Testing
 
     @Test func noChildStartsAfterOneWasStopped() {
       let children = Children(at: "A.swift:1") { _ in
-        Fault(message: "stopped", kind: Child.overTime)
+        Fault(message: "stopped", kind: Children.overTime)
       }
-      #expect(children.trapped(.example(1))?.kind == Child.overTime)
+      #expect(children.trapped(.example(1))?.kind == Children.overTime)
       #expect(children.trapped(.example(2)) == nil)
       #expect(children.started == 1)
     }

@@ -4,7 +4,8 @@
 # sanitizer coverage (`just probes`), and the docs' Swift (`just docs`). On macOS, the code that
 # is macOS's own: Apple's XCTest, which records a failure differently from Linux's; and the docs'
 # Swift again, where a change can move what it prints, as a page's code and captures must be the
-# same on both. And swift-syntax's range, the package built and the macros tested at its lowest
+# same on both. The library built for iOS, tvOS, watchOS and visionOS, as the Swift Package Index
+# builds it. And swift-syntax's range, the package built and the macros tested at its lowest
 # and highest, on both toolchains and on a Mac. Actions and images are pinned to a digest: a tag
 # can be moved.
 name: CI
@@ -72,6 +73,38 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: swift --version
       - run: swift test --filter 'PropertyTestCaseTests|ReportedOnCaseTests|PlainCaseTests|TestedTests'
+
+  # Apple's other systems, built as the Swift Package Index builds them: each with xcodebuild, for
+  # every device of the system (`generic/platform=…`), strict. None lets a program start another,
+  # so there TLC, Lake, models and crash replays say so when asked, and the rest is the library
+  # macOS and Linux have; this holds it to building there, as nothing else here does.
+  apple:
+    name: apple (${{ matrix.system }})
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: iOS
+            destination: generic/platform=iOS
+          - system: tvOS
+            destination: generic/platform=tvOS
+          - system: watchOS
+            destination: generic/platform=watchOS
+          - system: visionOS
+            destination: generic/platform=visionOS
+    env:
+      PROPTASTIC_STRICT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: xcodebuild -version
+      - run: >-
+          xcodebuild -skipMacroValidation -skipPackagePluginValidation
+          -derivedDataPath "$RUNNER_TEMP/derived" build -scheme proptastic-Package
+          -destination "$DESTINATION"
+        env:
+          DESTINATION: ${{ matrix.destination }}
 
   # swift-syntax's range at both ends. Package.swift allows a range, so a package with macros of
   # its own can share one swift-syntax with proptastic; and swift-syntax's API differs from one
