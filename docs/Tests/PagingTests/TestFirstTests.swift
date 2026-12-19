@@ -127,7 +127,7 @@ struct RoundUpTests {
       .example( /* items */1 as Int32, /* perPage */ 1 as Int32)
       .example( /* items */2 as Int32, /* perPage */ 1 as Int32)
       .example( /* items */1 as Int32, /* perPage */ 2 as Int32)
-      .example( /* items */1 as Int32, /* perPage */ 2147483647 as Int32)
+      .example( /* items */1 as Int32, /* perPage */ Int32.max)
       .check { items, perPage in
         let pages = pages(items, perPage)
         let places = Int(pages) * Int(perPage)
@@ -146,7 +146,7 @@ struct RoundUpTests {
 @Suite struct RefactorTests {
   @Test func everyItemHasAPlace() async {
     await forAll(items(), perPage())
-      .example(1, 1).example(2, 1).example(1, 2).example(1, 2_147_483_647)
+      .example(1, 1).example(2, 1).example(1, 2).example(1, Int32.max)
       .check { items, perPage in everyItem(Refactor.pages(items, perPage), items, perPage) }
   }
 }
@@ -176,7 +176,7 @@ struct RefactorFailingTests {
 
   @Test func everyItemHasAPlace() async {
     await forAll(items(), perPage())
-      .example(1, 1).example(2, 1).example(1, 2).example(1, 2_147_483_647)
+      .example(1, 1).example(2, 1).example(1, 2).example(1, Int32.max)
       .check { items, perPage in everyItem(pages(items, perPage), items, perPage) }
   }
 

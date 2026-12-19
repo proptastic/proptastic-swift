@@ -91,10 +91,11 @@ struct Failure {
     ]
   }
 
-  /// Each draw as an event lists it; a stateful test's steps as one, with no name.
+  /// Each draw as an event lists it; a stateful test's steps as one, with no name. Either way its
+  /// whole numbers are in decimal, as they are (decision 188).
   private var values: [JSON] {
     guard let trace else { return input.said }
-    return [.object([("name", .null), ("text", .string(trace.text))])]
+    return [.object([("name", .null), ("text", .string(trace.text(raw: true)))])]
   }
 }
 

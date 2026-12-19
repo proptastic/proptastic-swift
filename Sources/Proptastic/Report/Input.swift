@@ -26,10 +26,12 @@ struct Input {
     return .items(open: ".example(", items: commented, close: ")")
   }
 
-  /// Each draw as an event lists it: its name, or null, and its value as the failure shows it.
+  /// Each draw as an event lists it: its name, or null, and its value as the failure shows it
+  /// but with every whole number in decimal, as it is, for a program to read (decision 188).
   var said: [JSON] {
     zip(values, names).map { value, name in
-      .object([("name", .optional(name)), ("text", .string(Proptastic.shown(value).flat))])
+      let text = Proptastic.shown(value, raw: true).flat
+      return .object([("name", .optional(name)), ("text", .string(text))])
     }
   }
 }

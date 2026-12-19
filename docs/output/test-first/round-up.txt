@@ -2,6 +2,6 @@
 ↳ crashed with SIGTRAP
   
   everyItemHasAPlace() crashed on try 3 (seed 0x5eed), shrunk in 164 child processes
-    shrunk counterexample: items = 1, perPage = 2147483647
-                   pin it: .example(/* items */ 1 as Int32, /* perPage */ 2147483647 as Int32)
+    shrunk counterexample: items = 1, perPage = Int32.max
+                   pin it: .example(/* items */ 1 as Int32, /* perPage */ Int32.max)
                     rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'PagingTests.RoundUpTests/everyItemHasAPlace\('
