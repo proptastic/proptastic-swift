@@ -146,7 +146,7 @@ jobs:
           COUNT: ${{ github.event.pull_request.changed_files }}
           BASE: ${{ github.event.merge_group.base_sha }}
           HEAD_SHA: ${{ github.event.merge_group.head_sha }}
-          DOCS: '^(docs/.*|Sources/.*|Package\.(swift|resolved)|justfile|scripts/lean-models\.sh|\.github/workflows/ci\.yml)$'
+          DOCS: '^(docs/.*|Sources/.*|contract/v1\.json|Package\.(swift|resolved)|justfile|scripts/lean-models\.sh|\.github/workflows/ci\.yml)$'
         run: |
           docs=true
           listed=false
