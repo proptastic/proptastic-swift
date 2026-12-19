@@ -175,7 +175,9 @@ private func refusal(_ body: () throws(ModelsFailure) -> Void) -> String {
     let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
       .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
       .appendingPathComponent("Sources/ProptasticModels")
+    // Its Swift files: the catalog beside them, ProptasticModels.docc, is the reference's.
     let files = try FileManager.default.contentsOfDirectory(atPath: sources.path)
+      .filter { file in file.hasSuffix(".swift") }
     #expect(files.contains("Models.swift"))
     for file in files {
       let text = try String(contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
