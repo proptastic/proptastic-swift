@@ -22,6 +22,7 @@ just lint          # swift-format and SwiftLint, without the tests
 just test --filter SeedTests  # one suite's tests
 just coverage      # the tests measured, held to the line-coverage floor (100%)
 just probes        # the coverage probes' tests, in a build with sanitizer coverage
+just reference     # the API reference, built by DocC with warnings as errors
 just pin-contract  # copy proptastic's contract at main (or a commit) and pin it
 just docs          # the docs' Swift compiled and run, each capture held to its run
 just docs-output   # write the docs' captures and docs/swift.json again

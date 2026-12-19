@@ -59,7 +59,11 @@ let package = Package(
     // is what CI builds and tests at both ends, its lowest and highest released (`just syntax`):
     // from 600.0.0, Swift 6.0's, to the 604 releases. A new major is added once it passes there.
     // Package.resolved pins 602.0.0 for proptastic's own builds, as Swift 6.2 ships it prebuilt.
-    .package(url: "https://github.com/swiftlang/swift-syntax.git", "600.0.0"..<"605.0.0")
+    .package(url: "https://github.com/swiftlang/swift-syntax.git", "600.0.0"..<"605.0.0"),
+    // DocC, for the API reference: `swift package generate-documentation` builds it, as CI does
+    // with warnings as errors and the Swift Package Index does for each release. A plugin only,
+    // so a package depending on proptastic never builds or fetches it.
+    .package(url: "https://github.com/swiftlang/swift-docc-plugin.git", from: "1.4.0"),
   ],
   targets: [
     .target(

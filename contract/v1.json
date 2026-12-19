@@ -46,7 +46,7 @@
       },
       "docs": {
         "label": "Java", "language": "java", "heldBy": "`DocsTest`",
-        "lint": { "file": "build.gradle.kts", "has": ["Xdoclint:all"], "lacks": "Xdoclint:all,-missing" },
+        "lint": { "file": "config/checkstyle/checkstyle.xml", "has": ["MissingJavadocType", "MissingJavadocMethod", "JavadocVariable"] },
         "referenceBuild": { "file": "build.gradle.kts", "has": ["addBooleanOption(\"Xwerror\", true)"] },
         "reference": "https://javadoc.io/doc/io.proptastic/proptastic/{version}"
       },
@@ -107,11 +107,11 @@
         "C6": { "state": "implemented", "prs": ["proptastic/proptastic#258"] },
         "C7": { "state": "implemented", "prs": ["proptastic/proptastic#260"] },
         "D1": { "state": "implemented", "since": "1.2.0" },
-        "D2": { "state": "pending", "cards": ["DP4"], "target": "1.3.0", "left": "An `Install` heading, and a link to the API reference on javadoc.io; the rest holds." },
+        "D2": { "state": "implemented", "prs": ["proptastic/proptastic#466"] },
         "D3": { "state": "implemented", "since": "1.0.0" },
         "D4": { "state": "implemented", "since": "1.2.0" },
         "D5": { "state": "implemented", "since": "1.0.0" },
-        "D6": { "state": "pending", "cards": ["DP4"], "target": "1.3.0", "left": "doclint leaves out `missing`, and about 74 public declarations have no doc comment; the Javadoc build already fails on a warning." },
+        "D6": { "state": "implemented", "prs": ["proptastic/proptastic#467"] },
         "D7": { "state": "pending", "cards": ["DP5"], "target": "1.3.0", "left": "javadoc.io serves each release; /reference/api/, generated from the doclet, doesn't link it." },
         "D8": { "state": "pending", "cards": ["DP5"], "target": "1.3.0" }
       }
@@ -262,13 +262,13 @@
         "C6": { "state": "implemented", "prs": ["proptastic/proptastic-rs#63"] },
         "C7": { "state": "implemented", "prs": ["proptastic/proptastic-rs#45"] },
         "D1": { "state": "implemented", "since": "1.2.0" },
-        "D2": { "state": "pending", "cards": ["DP3"], "target": "1.3.0", "left": "A link to the API reference on docs.rs; the rest holds." },
-        "D3": { "state": "pending", "cards": ["DP3"], "target": "1.3.0", "left": "README.md's blocks and crates/proptastic/README.md, the crates.io page, are run by nothing." },
+        "D2": { "state": "implemented", "prs": ["proptastic/proptastic-rs#258"] },
+        "D3": { "state": "implemented", "prs": ["proptastic/proptastic-rs#258"] },
         "D4": { "state": "implemented", "since": "1.2.0" },
         "D5": { "state": "implemented", "since": "1.1.0" },
-        "D6": { "state": "pending", "cards": ["DP3"], "target": "1.3.0", "left": "`missing_docs` for the library crates, and about 80 public items without a doc comment; crates-docs.sh already builds the reference as docs.rs does, warnings as errors." },
+        "D6": { "state": "implemented", "prs": ["proptastic/proptastic-rs#258"] },
         "D7": { "state": "pending", "cards": ["DP5"], "target": "1.3.0", "left": "docs.rs builds each release; /reference/api/ doesn't link it." },
-        "D8": { "state": "pending", "cards": ["DP5"], "target": "1.3.0" }
+        "D8": { "state": "pending", "cards": ["DP5", "RL17b", "RL18b"], "target": "1.3.0", "left": "Five Rust sides of the site are still `<Coming>`: following a Lean model stops short of the smallest failure (RL17b, counter-in-lean), and a spec too big for a graph isn't followed by TLC traces yet (RL18b, counter-in-tla and failure-output)." }
       }
     },
     "swift": {
@@ -385,12 +385,12 @@
         "C6": { "state": "implemented", "prs": ["proptastic/proptastic-swift#31"] },
         "C7": { "state": "implemented", "prs": ["proptastic/proptastic-swift#31"] },
         "D1": { "state": "implemented", "prs": ["proptastic/proptastic-swift#136"] },
-        "D2": { "state": "pending", "cards": ["DP6"], "target": "1.3.0", "left": "A link to the API reference on the Swift Package Index, which serves nothing until the package is listed there; the headings and the other links hold." },
+        "D2": { "state": "pending", "cards": ["DP6"], "target": "1.3.0", "left": "A link to the API reference on the Swift Package Index, which serves nothing until the package is listed there: the listing goes through the index's add-package form, which a person submits, not an agent (https://github.com/SwiftPackageIndex/PackageList/issues/new?template=add_package.yml&title=Add+proptastic-swift&list=https%3A%2F%2Fgithub.com%2Fproptastic%2Fproptastic-swift.git); the headings and the other links hold." },
         "D3": { "state": "implemented", "prs": ["proptastic/proptastic-swift#135"] },
         "D4": { "state": "implemented", "prs": ["proptastic/proptastic-swift#136"] },
         "D5": { "state": "implemented", "prs": ["proptastic/proptastic-swift#136"] },
-        "D6": { "state": "pending", "cards": ["DP6"], "target": "1.3.0", "left": "The reference, built by DocC with warnings as errors in CI; swift-format's `AllPublicDeclarationsHaveDocumentation` already fails a public declaration without a doc comment." },
-        "D7": { "state": "pending", "cards": ["DP6","DP5"], "target": "1.3.0", "left": "The reference on the Swift Package Index, which needs `.spi.yml` and the package listed, and a link from /reference/api/." },
+        "D6": { "state": "implemented", "prs": ["proptastic/proptastic-swift#139"] },
+        "D7": { "state": "pending", "cards": ["DP6","DP5"], "target": "1.3.0", "left": "`.spi.yml` names every library product, and CI builds each reference (proptastic-swift#139); the package isn't listed on the Swift Package Index yet, as the listing goes through its add-package form, which a person submits (https://github.com/SwiftPackageIndex/PackageList/issues/new?template=add_package.yml&title=Add+proptastic-swift&list=https%3A%2F%2Fgithub.com%2Fproptastic%2Fproptastic-swift.git), and /reference/api/ doesn't link it." },
         "D8": { "state": "pending", "cards": ["DP5"], "target": "1.3.0" }
       }
     }
