@@ -5,3 +5,4 @@
     shrunk counterexample: 0, 9223372036854775808
                    pin it: .example(0 as UInt64, 9223372036854775808 as UInt64)
                     rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'DomainsTests.LanguageTypesFailingTests/aLargerCounterIsPast\('
+    ! value 1 of 2 has no name: name its domain with .named("…")

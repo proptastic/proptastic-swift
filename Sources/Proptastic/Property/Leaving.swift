@@ -10,8 +10,8 @@ struct Failure {
   var shrunk = false
   /// Whether its input passed when it ran again.
   var flaky = false
-  /// The draws that fail whatever their value, by name (decision 60).
-  var failsForAny: [String] = []
+  /// The places of the draws that fail whatever their value (decision 60).
+  var free: [Int] = []
   /// The seed the pin line falls back on where the input has no source form; nil for a pinned
   /// example, which has no pin line.
   var seed: Seed?
@@ -47,7 +47,7 @@ struct Failure {
     let what = trace == nil ? "counterexample" : "steps"
     let value = trace?.text ?? counterexampleText(input.shown, width: width - 4)
     var facts = [Fact(key: shrunk ? "shrunk " + what : what, value: value)]
-    if !failsForAny.isEmpty {
+    if !free.isEmpty {
       facts.append(Fact(key: "fails for any", value: failsForAny.joined(separator: ", ")))
     }
     if let seed { facts.append(pinned(seed, width: width - 4)) }
@@ -66,10 +66,20 @@ struct Failure {
   }
 
   /// proptastic's report, as the failure prints it after the check's message, plain: the header,
-  /// the facts, and a flaky one's warning.
+  /// the facts, and its warnings.
   func rendered(width: Int) -> String {
-    block(header, facts: facts(width: width), warnings: flaky ? [flakyWarning] : [], width: width)
-      + statistics
+    block(header, facts: facts(width: width), warnings: warnings, width: width) + statistics
+  }
+
+  /// The draws that fail whatever their value, as `fails for any:` names them (decision 60).
+  var failsForAny: [String] { free.map { place in drawName(place, of: input.names) } }
+
+  /// The `!` lines under the facts: a flaky one's warning; then, for an input a run found, not a
+  /// pinned example, how to name a draw it has no name for (decision 187). A stateful test's steps
+  /// are its one draw, so need no such line.
+  var warnings: [String] {
+    let unnamed = seed == nil ? nil : unnamedWarning(input.names, free: free)
+    return (flaky ? [flakyWarning] : []) + (unnamed.map { line in [line] } ?? [])
   }
 
   /// What every failure's event says: whether it shrank or was flaky, the input, the check's
