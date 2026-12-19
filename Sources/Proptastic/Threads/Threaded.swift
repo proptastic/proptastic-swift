@@ -133,12 +133,72 @@ public struct Part {
 
 /// One thread's steps, in order, for `.example(…)` on steps run on threads, a `thread(…)` for each
 /// thread: `thread([step("withdraw", 60 as Int64)])`, as a failure's `pin it:` line gives them.
+///
+/// ```swift
+/// final class Account: @unchecked Sendable {
+///   let lock = Proptastic.lock("account")
+///   var balance: Int64
+///
+///   init(_ balance: Int64) { self.balance = balance }
+///
+///   func deposit(_ amount: Int64) {
+///     lock.withLock { _ in balance += amount }
+///   }
+///
+///   func withdraw(_ amount: Int64) -> Bool {
+///     lock.withLock { _ in
+///       guard balance >= amount else { return false }
+///       balance -= amount
+///       return true
+///     }
+///   }
+/// }
+///
+/// let amounts = integers(Int64.self).atLeast(1).atMost(100)
+/// let account = steps { Account(100) }
+///   .step("withdraw", amounts) { account, amount in record(account.withdraw(amount)) }
+///   .invariant("never overdrawn") { account in account.balance >= 0 }
+/// await forAll(account).threads(2)
+///   .example(thread([step("withdraw", 60 as Int64)]), thread([step("withdraw", 60 as Int64)]))
+///   .tries(0)
+///   .check()
+/// ```
 public func thread(_ steps: [Step]) -> Part {
   Part(first: false, steps: steps)
 }
 
 /// The steps taken on one thread before the threads start, for `.example(…)` on steps run on
 /// threads, before the `thread(…)`s: `first([step("deposit", 100 as Int64)])` (decision 109).
+///
+/// ```swift
+/// final class Account: @unchecked Sendable {
+///   let lock = Proptastic.lock("account")
+///   var balance: Int64
+///
+///   init(_ balance: Int64) { self.balance = balance }
+///
+///   func deposit(_ amount: Int64) {
+///     lock.withLock { _ in balance += amount }
+///   }
+///
+///   func withdraw(_ amount: Int64) -> Bool {
+///     lock.withLock { _ in
+///       guard balance >= amount else { return false }
+///       balance -= amount
+///       return true
+///     }
+///   }
+/// }
+///
+/// let amounts = integers(Int64.self).atLeast(1).atMost(100)
+/// let account = steps { Account(0) }
+///   .step("deposit", amounts) { account, amount in account.deposit(amount) }
+///   .step("withdraw", amounts) { account, amount in record(account.withdraw(amount)) }
+///   .invariant("never overdrawn") { account in account.balance >= 0 }
+/// let deposit = first([step("deposit", 100 as Int64)])
+/// let withdrawal = thread([step("withdraw", 60 as Int64)])
+/// await forAll(account).threads(2).example(deposit, withdrawal, withdrawal).tries(0).check()
+/// ```
 public func first(_ steps: [Step]) -> Part {
   Part(first: true, steps: steps)
 }

@@ -14,6 +14,12 @@ extension Strings {
   /// classes, a Unicode property) is refused, naming it, and an expression `Regex` can't compile
   /// with its own reason (decision 42). The regex sets the length and the characters, so call it
   /// on `strings()` alone.
+  ///
+  /// ```swift
+  /// await forAll(strings().matching(#"[A-Z]{3}-\d{4}"#)).check { code in
+  ///   #expect(code.count == 8)
+  /// }
+  /// ```
   public func matching(_ regex: String) -> Matching {
     guard self == strings() else {
       return Matching(

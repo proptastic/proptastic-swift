@@ -49,6 +49,10 @@ example the docs package runs: its `DocExamplesPlugin` writes each module's as t
 build, never committed, each in a suite named for its file and line, and `just docs` runs them, so
 the reference shows only code that compiles and passes. An example stands alone, declaring what it
 calls, and runs something: a statement, a `@Test` or an XCTest case. Output is ```` ```text ````.
+Every word of the contract's vocabulary has one in the doc comment of a declaration that spells
+it, which `WordsTests` holds. The `lean(…)` example follows the docs' Lean counter, which only a
+build of `docs/models/lean` runs: `sh scripts/lean-models.sh <folder>` builds it as CI does, and
+elsewhere the example is skipped, saying how.
 
 mutastic runs on this code from its first pull request (`.github/workflows/mutants.yml`): each
 pull request's changed lines, failing on a miss that isn't in `.mutastic/baseline.yaml`, and every

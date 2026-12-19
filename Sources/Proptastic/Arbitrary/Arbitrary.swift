@@ -36,6 +36,12 @@ extension Arbitrary {
 
 /// Every value of `type` by its type, as its `Arbitrary` says: `any(UInt8.self)`,
 /// `any([Set<Int32>].self)`, `any(Trade.self)`.
+///
+/// ```swift
+/// await forAll(any([Int32].self)).check { numbers in
+///   #expect(numbers.sorted().count == numbers.count)
+/// }
+/// ```
 public func any<T: Arbitrary>(_ type: T.Type) -> Arbitraries<T> {
   Arbitraries(given: [:], refusal: nil)
 }
@@ -57,6 +63,23 @@ public struct Arbitraries<T: Arbitrary>: Domain, Refusing {
   /// every `Line` of every `Order` (E25). The key path is typed by the struct and the field, so a
   /// field renamed or retyped breaks at compile time. A key path `T` never draws, a field of a type
   /// it doesn't hold or one that isn't a field drawn by type, is refused when its property runs.
+  ///
+  /// ```swift
+  /// struct Line: Arbitrary {
+  ///   let quantity: UInt32
+  ///
+  ///   static func arbitrary(from source: Source, byType: ByType) -> Line {
+  ///     Line(quantity: byType.field(\Line.quantity, from: source))
+  ///   }
+  ///
+  ///   static func holds(_ parts: inout Parts) {
+  ///     parts.holds(\Line.quantity)
+  ///   }
+  /// }
+  ///
+  /// let lines = any(Line.self).with(\Line.quantity, integers(UInt32.self).atLeast(1).atMost(9))
+  /// await forAll(lines).check { line in #expect((1...9).contains(line.quantity)) }
+  /// ```
   public func with<S: Arbitrary, F, D: IntoDomain>(_ field: KeyPath<S, F>, _ domain: D) -> Self
   where D.Value == F {
     var given = given

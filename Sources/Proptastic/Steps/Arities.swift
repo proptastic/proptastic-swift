@@ -18,6 +18,17 @@ extension Steps {
   /// `Handles` earlier steps kept, or `fromState { … }`. A step that records an issue fails, `step
   /// 3 failed: pay(1)`; one that throws, `step 3 threw: pay(1)`; one that rejects its argument
   /// with `try assume(…)` before it changes anything, or whose handle isn't live, is skipped.
+  ///
+  /// ```swift
+  /// struct Purse { var cents = 0 }
+  ///
+  /// let purse = steps { Purse() }
+  ///   .step("pay", integers(Int.self).atLeast(1).atMost(100)) { purse, cents in
+  ///     purse.cents += cents
+  ///   }
+  ///   .invariant("never negative") { purse in purse.cents >= 0 }
+  /// await forAll(purse).check()
+  /// ```
   public func step<A: Argument>(
     _ name: String, _ first: A, take: @escaping (inout S, A.Value) throws -> Void
   ) -> Self {

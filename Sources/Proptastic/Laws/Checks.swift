@@ -45,6 +45,17 @@ extension Property {
   /// `transitive`, `a == b` and `b == c` make `a == c`; `hash`, equal values hash the same, so a
   /// `Set` holds no two equal values and a `Dictionary` finds a key again. A failure shrinks the
   /// three together, and is pinned as `.example(a, b, c)`.
+  ///
+  /// ```swift
+  /// struct Version: Hashable {
+  ///   let major: Int
+  ///   let minor: Int
+  /// }
+  ///
+  /// let digits = integers(Int.self).atLeast(0).atMost(9)
+  /// let versions = domain(digits, digits) { major, minor in Version(major: major, minor: minor) }
+  /// await forAll(versions).checkEquals()
+  /// ```
   public func checkEquals() async where repeat each Value: Hashable {
     await checkEquals(reporting: .issues(at: origin), keeping: origin, launch: .current)
   }
@@ -68,6 +79,17 @@ extension Property {
   /// puts them the same way from `c`. A fourth, `consistent with equals`, `.orderedSame` exactly
   /// when `==` says equal, only warns, on stderr, and the run passes. A failure shrinks the three
   /// together, and is pinned as `.example(a, b, c)`.
+  ///
+  /// ```swift
+  /// struct Job: Equatable {
+  ///   let name: String
+  ///   let priority: Int
+  /// }
+  ///
+  /// let priorities = integers(Int.self).atLeast(1).atMost(3)
+  /// let jobs = domain(strings(), priorities, into: Job.init)
+  /// await forAll(jobs).checkOrdering(KeyPathComparator(\Job.priority))
+  /// ```
   public func checkOrdering<Comparator: SortComparator>(_ comparator: Comparator) async
   where Comparator.Compared == (repeat each Value), repeat each Value: Equatable {
     await checkOrdering(

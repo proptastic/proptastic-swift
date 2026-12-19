@@ -22,6 +22,12 @@
 /// A first character drawn as an edge is one time in 8 one a spreadsheet reads as a formula: `=`,
 /// `+`, `-`, `@`, `＝`, a tab or a carriage return. Only the random draw leans to them, so a saved
 /// counterexample draws as it always did.
+///
+/// ```swift
+/// await forAll(strings()).check { text in
+///   #expect(String(text.unicodeScalars) == text)
+/// }
+/// ```
 public func strings() -> Strings {
   Strings(Strings.Spec(), refusal: nil)
 }
@@ -137,6 +143,12 @@ public struct Strings: Domain, Refusing, Equatable {
   /// is drawn twice as often, and the first is the simplest, the character a counterexample
   /// shrinks to. An alphabet turns off the awkward characters `strings()` leans to, so keep
   /// `strings()` where untrusted text comes in.
+  ///
+  /// ```swift
+  /// await forAll(strings().from("ACGT")).check { strand in
+  ///   #expect(strand.allSatisfy { base in "ACGT".contains(base) })
+  /// }
+  /// ```
   public func from(_ alphabets: String...) -> Strings {
     let alphabet = alphabets.flatMap(\.unicodeScalars)
     guard !alphabet.isEmpty else {
@@ -150,6 +162,12 @@ public struct Strings: Domain, Refusing, Equatable {
   /// so no try is discarded and a counterexample shrinks to `"a"`. Whitespace is Unicode's
   /// White_Space and the separators below the space, U+001C to U+001F, each a Unicode scalar
   /// (decision 96).
+  ///
+  /// ```swift
+  /// await forAll(strings().nonBlank()).check { name in
+  ///   #expect(!name.unicodeScalars.allSatisfy { scalar in scalar.properties.isWhitespace })
+  /// }
+  /// ```
   public func nonBlank() -> Strings {
     respecified { spec in spec.nonBlank = true }
   }
@@ -157,6 +175,12 @@ public struct Strings: Domain, Refusing, Equatable {
   /// No line breaks: line feed, carriage return, the vertical tab, form feed, next line, and the
   /// line and paragraph separators are never drawn, left out by their place rather than filtered
   /// (decision 96). Other awkward characters stay.
+  ///
+  /// ```swift
+  /// await forAll(strings().singleLine()).check { line in
+  ///   #expect(line.split(whereSeparator: \.isNewline).count <= 1)
+  /// }
+  /// ```
   public func singleLine() -> Strings {
     respecified { spec in spec.singleLine = true }
   }
@@ -164,6 +188,12 @@ public struct Strings: Domain, Refusing, Equatable {
   /// About `average` characters on average, within the bounds: `strings().averageLength(30)`.
   /// Without it, a string is its least length and about 7 more. The longest bound still cuts a
   /// draw off, so an average near it comes out a little shorter.
+  ///
+  /// ```swift
+  /// await forAll(strings().averageLength(40)).check { text in
+  ///   #expect(text.split(separator: " ").joined(separator: " ").count <= text.count)
+  /// }
+  /// ```
   public func averageLength(_ average: Double) -> Strings {
     respecified { spec in spec.sizing = spec.sizing.averaging(average) }
   }

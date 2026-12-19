@@ -18,6 +18,16 @@ public struct Model: Equatable, Sendable {
 /// A model in any language: an executable that speaks the model protocol, then its arguments,
 /// `command("python3", "models/desk.py")`. A path is taken from the package's root, and a name
 /// with no `/` is looked for on the `PATH`.
+///
+/// ```swift
+/// // The leap-year rule, a program of the package's own that speaks the model protocol.
+/// let rule = command(".build/debug/leap-model")
+/// func isLeap(_ year: UInt32) -> Bool {
+///   year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+/// }
+///
+/// await forAll(integers(UInt32.self).atLeast(1).atMost(3_000)).follows(rule, isLeap)
+/// ```
 public func command(_ executable: String, _ arguments: String...) -> Model {
   Model(program: .command(executable: executable, arguments: arguments))
 }
@@ -28,6 +38,26 @@ public func command(_ executable: String, _ arguments: String...) -> Model {
 /// `trading-desk`); `PROPTASTIC_MODELS` moves the directory. A model that isn't built skips the
 /// property, naming how to build it, or fails it under `CI` or where
 /// `PROPTASTIC_MODEL_UNAVAILABLE_SKIP=off` (decision 179).
+///
+/// ```swift
+/// // What a test does to a counter, as the Lean model's `Op` reads it.
+/// enum Op: String, Encodable {
+///   case increment = "INCREMENT"
+///   case reset = "RESET"
+/// }
+///
+/// // The count after each operation, as the code under test says it.
+/// func counts(_ ops: [Op]) -> [UInt64] {
+///   var count: UInt64 = 0
+///   return ops.map { op in
+///     count = op == .increment ? count + 1 : 0
+///     return count
+///   }
+/// }
+///
+/// // The model Lake built in models/lean, the program `counter`.
+/// await forAll(lists(elements(Op.increment, Op.reset))).follows(lean("Counter"), counts)
+/// ```
 public func lean(_ name: String) -> Model {
   Model(program: .lean(project: nil, executable: Model.executable(for: name), name: name))
 }

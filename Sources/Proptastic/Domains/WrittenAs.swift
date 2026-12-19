@@ -11,6 +11,14 @@ extension Domain {
   /// collection or a struct another domain builds, or returned unchanged by `map`, found by its
   /// type and how it's shown; `map` can't know how to write a value it makes anew, so that value
   /// has none unless its own domain says, `.map(transform).writtenAs(…)`.
+  ///
+  /// ```swift
+  /// struct Money: Equatable { let cents: Int }
+  ///
+  /// let moneys = integers(Int.self).atLeast(0).atMost(10_000).map { cents in Money(cents: cents) }
+  ///   .writtenAs { money in "Money(cents: \(money.cents))" }
+  /// await forAll(moneys).check { money in #expect(money.cents >= 0) }
+  /// ```
   public func writtenAs(_ form: @escaping (Value) throws -> String) -> WrittenAs<Self> {
     WrittenAs(domain: self, form: form)
   }

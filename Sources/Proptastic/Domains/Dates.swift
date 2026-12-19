@@ -108,6 +108,15 @@ public struct Dates: Domain, Refusing {
 
   /// Only dates on `weekdays`: `.on(.saturday, .sunday)`. Drawn by construction, as `excluding`
   /// is.
+  ///
+  /// ```swift
+  /// var gregorian = Calendar(identifier: .gregorian)
+  /// gregorian.timeZone = .gmt
+  /// let utc = gregorian
+  /// await forAll(dates().on(.saturday, .sunday)).check { day in
+  ///   #expect(utc.isDateInWeekend(day))
+  /// }
+  /// ```
   public func on(_ weekdays: Locale.Weekday...) -> Self {
     let kept = Set(weekdays.compactMap(mondayZero))
     return leaving("on(\(listed(weekdays)))") { day in !kept.contains(day.weekday) }

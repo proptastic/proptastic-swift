@@ -64,6 +64,12 @@ extension Property {
   /// the seed draws nothing (decision 47). Draws with more than 100,000 values are refused,
   /// naming the most; a filter's or an assumption's rejected values count among them. A pass says
   /// `<test> passed every value, all <n>`.
+  ///
+  /// ```swift
+  /// await forAll(integers(UInt8.self)).exhaustively().check { byte in
+  ///   #expect(UInt8(String(byte)) == byte)
+  /// }
+  /// ```
   public func exhaustively() -> Self {
     var property = self
     property.exhaustive = true

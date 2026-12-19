@@ -3,6 +3,12 @@ import Testing
 
 /// Starts a property over one draw from each domain: `forAll(lists(integers()))`, or several,
 /// `forAll(names, amounts)`, as many as Swift's parameter packs take.
+///
+/// ```swift
+/// await forAll(lists(integers(Int.self)), integers(Int.self)).check { xs, x in
+///   #expect((xs + [x]).count == xs.count + 1)
+/// }
+/// ```
 public func forAll<each D: IntoDomain>(
   _ domain: repeat each D, fileID: String = #fileID, filePath: String = #filePath,
   line: Int = #line
@@ -90,6 +96,12 @@ public struct Property<each Value> {
   }
 
   /// How many random tries to make: 100 unless said. `PROPTASTIC_TRIES` wins over it.
+  ///
+  /// ```swift
+  /// await forAll(integers(Int.self)).tries(1_000).check { number in
+  ///   #expect(Int(String(number)) == number)
+  /// }
+  /// ```
   public func tries(_ count: Int) -> Self {
     var property = self
     property.tries = count
@@ -98,6 +110,12 @@ public struct Property<each Value> {
 
   /// The seed the random tries are drawn from: a new one each run unless said. It wins over
   /// `PROPTASTIC_SEED` (decision 11).
+  ///
+  /// ```swift
+  /// await forAll(lists(booleans())).seed(0x5eed).check { flags in
+  ///   #expect(flags.filter { $0 }.count <= flags.count)
+  /// }
+  /// ```
   public func seed(_ seed: UInt64) -> Self {
     var property = self
     property.seed = Seed(seed)
@@ -106,6 +124,12 @@ public struct Property<each Value> {
 
   /// An input to check before any random try: it doesn't count toward the tries, and is never
   /// shrunk.
+  ///
+  /// ```swift
+  /// await forAll(lists(integers(Int.self))).example([]).example([2, 1, 2]).check { xs in
+  ///   #expect(xs.sorted().count == xs.count)
+  /// }
+  /// ```
   public func example(_ value: repeat each Value) -> Self {
     var property = self
     property.examples.append((repeat each value))
@@ -114,6 +138,13 @@ public struct Property<each Value> {
 
   /// Each of `values` as an example, in order, as `.example(…)` pins one: the list a
   /// parameterised `@Test(arguments:)` reads too. Several draws pin tuples, `.examples([(0, 1)])`.
+  ///
+  /// ```swift
+  /// let edges = [0, 1, -1, Int.max, Int.min]
+  /// await forAll(integers(Int.self)).examples(edges).check { number in
+  ///   #expect(Int(String(number)) == number)
+  /// }
+  /// ```
   public func examples(_ values: some Sequence<(repeat each Value)>) -> Self {
     var property = self
     property.examples.append(contentsOf: values)
@@ -122,6 +153,12 @@ public struct Property<each Value> {
 
   /// Its own name, `.id("fields-round-trip")`: letters, digits, `.`, `_` and `-`. Its corpus is
   /// keyed on it, not the test's name, so renaming or moving the test keeps its entries.
+  ///
+  /// ```swift
+  /// await forAll(strings()).id("utf8-round-trip").check { text in
+  ///   #expect(String(decoding: Array(text.utf8), as: UTF8.self) == text)
+  /// }
+  /// ```
   public func id(_ name: String) -> Self {
     var property = self
     if let refused = idRefusal(name) {
@@ -133,6 +170,12 @@ public struct Property<each Value> {
   }
 
   /// Says where the example before it came from, `.via("issue 123")`: shown if it fails.
+  ///
+  /// ```swift
+  /// await forAll(strings()).example("\u{202e}").via("issue 123").check { text in
+  ///   #expect(text.unicodeScalars.count >= text.count)
+  /// }
+  /// ```
   public func via(_ text: String) -> Self {
     var property = self
     if examples.isEmpty {
@@ -153,6 +196,12 @@ public struct Property<each Value> {
   /// inherits `PropertyTestCase`, when an `XCTAssert…` fails (S9); an `#expect` or `#require`
   /// there fails it too, saying to use an `XCTAssert…` or a throw, as XCTest would never see it
   /// (S8).
+  ///
+  /// ```swift
+  /// await forAll(strings()).check { text in
+  ///   #expect(String(text.reversed().reversed()) == text)
+  /// }
+  /// ```
   public func check(_ body: @escaping (repeat each Value) throws -> Void) async {
     await check(reporting: .issues(at: origin), keeping: origin, launch: .current, body)
   }

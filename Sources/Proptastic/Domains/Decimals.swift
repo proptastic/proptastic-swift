@@ -90,6 +90,12 @@ private func rounded(_ value: Int128, _ divisor: Int128, up: Bool) -> (Int128, B
 /// place further along, `1.2005` from `1.2`, or just below one, `1.2499`, a negative tie, `-1.25`,
 /// or the value's digits a hundred times over, `1200` from `1.2` (decisions 82 and 158). A
 /// `Decimal` keeps a value, not its places, so `1.0` and `1.00` are drawn as one.
+///
+/// ```swift
+/// await forAll(decimals(), decimals()).check { first, second in
+///   #expect(first + second == second + first)
+/// }
+/// ```
 public func decimals() -> Decimals {
   Decimals(Decimals.Kept(), written: Written(base: "decimals()"), refusal: nil)
 }
@@ -150,6 +156,15 @@ public struct Decimals: Domain, Refusing {
 
   /// At most `most` places after the point, `.places(2)` for cents; refused below 0 or past 128,
   /// the most a `Decimal` holds.
+  ///
+  /// ```swift
+  /// await forAll(decimals().atLeast(0).places(2)).check { amount in
+  ///   var cents = amount * 100
+  ///   var whole = Decimal()
+  ///   NSDecimalRound(&whole, &cents, 0, .plain)
+  ///   #expect(whole == cents)
+  /// }
+  /// ```
   public func places(_ most: Int) -> Self {
     var kept = kept
     kept.places = most

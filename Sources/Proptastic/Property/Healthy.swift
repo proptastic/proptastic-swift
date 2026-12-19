@@ -11,6 +11,13 @@ extension Property {
   /// random tries discarded or of the values filters drew rejected; `large`, more than 1 in 4
   /// draws taking over 10,000 choices; and `slow`, drawing them taking over a second, which only
   /// warns (decision 46). Any other name is refused.
+  ///
+  /// ```swift
+  /// let tens = integers(Int.self).atLeast(0).atMost(99).filter { number in number % 10 == 0 }
+  /// await forAll(tens).allow("filter", "one number in ten is a multiple of ten").check { ten in
+  ///   #expect(ten % 10 == 0)
+  /// }
+  /// ```
   public func allow(_ check: String, _ reason: String) -> Self {
     var property = self
     property.refusal = refusal ?? Health.refusal(of: check)
