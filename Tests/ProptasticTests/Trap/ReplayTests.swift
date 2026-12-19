@@ -119,6 +119,25 @@ func trappingFrom5() -> Children {
         """)
   }
 
+  /// A crash's input is drawn again in the parent from the choices a child tried, so its event
+  /// keeps every whole number in decimal, as any failure's does (decision 188).
+  @Test func aCrashsEventKeepsItsNumbersInDecimal() async throws {
+    let package = try Package()
+    let reports = await reported { reporting in
+      guard let run = try? keptRun(reporting, in: package, ["PROPTASTIC_SHRINK": "false"])
+      else { return }
+      _ = await forAll(Digits().map { digit in UInt64.max - digit }).reportedCrash(
+        .choices(Choices(under(9, [7]))), run, trappingFrom5())
+    }
+    #expect(
+      try #require(reports.only).hasSuffix(
+        "  counterexample: UInt64.max - 7\n          pin it: .example(UInt64.max - 7)"))
+    let counterexample = try #require(try package.event()["counterexample"] as? [String: Any])
+    #expect(counterexample["text"] as? String == "UInt64.max - 7")
+    let values = try #require(counterexample["values"] as? [[String: Any]])
+    #expect(values.map { $0["text"] as? String } == ["18446744073709551608"])
+  }
+
   @Test func aSearchedTryThatCrashedIsReplayedAsTheSearchsTryFromItsSeed() async throws {
     let package = try Package()
     let reports = await reported { reporting in

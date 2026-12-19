@@ -294,12 +294,15 @@ func said(_ name: String, _ arguments: [Any]) -> Said {
   let source = Writer().all(arguments).map { sources in
     Spelled.items(open: "step(", items: [.text(Escaping.quoted(name))] + sources, close: ")")
   }
-  return Said(shown: shownStep(name, arguments), source: source)
+  return Said(
+    shown: shownStep(name, arguments), source: source, raw: shownStep(name, arguments, raw: true))
 }
 
-/// A named step as a failure shows it, however it's pinned: `deposit("alice", 1)`.
-func shownStep(_ name: String, _ arguments: [Any]) -> Spelled {
-  .items(open: name + "(", items: arguments.map(shown), close: ")")
+/// A named step as a failure shows it, however it's pinned: `deposit("alice", 1)`; or, `raw`, as
+/// an event lists it, its whole numbers in decimal.
+func shownStep(_ name: String, _ arguments: [Any], raw: Bool = false) -> Spelled {
+  .items(
+    open: name + "(", items: arguments.map { argument in shown(argument, raw: raw) }, close: ")")
 }
 
 /// A step's drawn arguments, each taken in turn as the value its drawer resolves.

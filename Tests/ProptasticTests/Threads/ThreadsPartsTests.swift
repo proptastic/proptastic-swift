@@ -36,7 +36,7 @@ func failures<S>(_ threaded: ThreadedProperty<S>) async -> [String] {
 
 /// A step as a failure shows it and pins it, both as `text`.
 func said(_ text: String) -> Proptastic.Said {
-  Proptastic.Said(shown: .text(text), source: .text(text))
+  Proptastic.Said(shown: .text(text), source: .text(text), raw: .text(text))
 }
 
 @Suite struct ExplorerTests {
@@ -216,15 +216,17 @@ func said(_ text: String) -> Proptastic.Said {
     #expect(shown.note == typedPins)
     shown.first = [said("open()")]
     #expect(try #require(shown.source).flat.hasPrefix(".example(first([open()]), thread(["))
-    shown.threads[1] = [Proptastic.Said(shown: .text("a"), source: nil)]
+    shown.threads[1] = [Proptastic.Said(shown: .text("a"), source: nil, raw: .text("a"))]
     #expect(shown.source == nil)
     shown.threads[1] = []
-    shown.first = [Proptastic.Said(shown: .text("a"), source: nil)]
+    shown.first = [Proptastic.Said(shown: .text("a"), source: nil, raw: .text("a"))]
     #expect(shown.source == nil)
     shown.first = []
     shown.threads = [[said("a")], []]
     #expect(shown.note == typedPins)
-    shown.threads = [[Proptastic.Said(shown: .text("a"), source: .text("a"), byName: false)], []]
+    shown.threads = [
+      [Proptastic.Said(shown: .text("a"), source: .text("a"), byName: false, raw: .text("a"))], [],
+    ]
     #expect(shown.note.isEmpty)
     let empty = Interleaving(events: [], first: [], threads: [[], []], line: nil, key: nil)
     #expect(empty.source?.flat == ".example(thread([]), thread([]))")

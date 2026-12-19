@@ -116,25 +116,19 @@ private func bracketed(_ items: [Spelled], as name: String = "") -> Spelled {
   .items(open: name + "[", items: items, close: name.isEmpty ? "]" : "])")
 }
 
-/// A string, character, boolean or number as a literal: an integer type's least by its name,
-/// `Int64.min`, any other value of a type but `Int` with its type, `50 as Int64`; a floating-point
-/// type's not-a-number and infinities by their names, `Double.nan`, and a value of a type but
-/// `Double` with its type, `1.5 as Float`. Nil for anything else.
+/// A string, character, boolean or number as a literal: a whole number at or near its type's bound
+/// by its name, `Int64.min`, one near a power of two in hex, `0xFFFF_FFFF as UInt64` (decision
+/// 188), any other of a type but `Int` with its type, `50 as Int64`; a floating-point type's
+/// not-a-number and infinities by their names, `Double.nan`, and a value of a type but `Double`
+/// with its type, `1.5 as Float`. Nil for anything else.
 private func literal(_ value: Any) -> String? {
   if let text = quoted(value) { return text }
   return switch value {
   case let truth as Bool: String(truth)
-  case let whole as any FixedWidthInteger: integer(whole)
+  case let whole as any FixedWidthInteger: WholeNumbers.source(whole)
   case let real as any BinaryFloatingPoint: floatingPoint(real)
   default: nil
   }
-}
-
-/// `value` as a literal of its type: `Int64.min`, `50 as Int64`, or `50` for an `Int`.
-private func integer<Whole: FixedWidthInteger>(_ value: Whole) -> String {
-  let name = String(describing: Whole.self)
-  if Whole.isSigned && value == Whole.min { return name + ".min" }
-  return Whole.self == Int.self ? String(value) : "\(value) as \(name)"
 }
 
 /// `value` as a literal of its type: `Double.nan`, `-Float.infinity`, `1.5 as Float`, or `1.5`
@@ -184,13 +178,14 @@ func typeName(_ value: Any) -> String {
 }
 
 /// A set's items, or a dictionary's entries, in a stable order (E28): by how each item, or each
-/// entry's key, is shown, runs of digits by their value, as Rust's are, since a `Set` and a
-/// `Dictionary` iterate in an order that changes from one process to the next.
+/// entry's key, is shown with its whole numbers in decimal, runs of digits by their value, as
+/// Rust's are, since a `Set` and a `Dictionary` iterate in an order that changes from one process
+/// to the next. Decimal, so `UInt64.max` comes after `5` and `0x1_0000_0000` (decision 188).
 func inOrder(_ mirror: Mirror) -> [Any] {
   let entries = mirror.displayStyle == .dictionary
   let keyed = mirror.children.map { child in
     let key = entries ? Mirror(reflecting: child.value).children.map(\.value)[0] : child.value
-    return (key: shown(key).flat, value: child.value)
+    return (key: shown(key, raw: true).flat, value: child.value)
   }
   return keyed.sorted { first, second in naturallyBefore(first.key, second.key) }.map(\.value)
 }

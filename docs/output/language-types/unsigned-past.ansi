@@ -2,6 +2,6 @@
 ↳ Expectation failed: (past → true) == ((later > earlier) → false)
   
   [1maLargerCounterIsPast()[0m [1;31mfailed[0m after 4 tries (seed [36m0x5eed[0m)
-    [2mshrunk counterexample:[0m [1m0, 9223372036854775808[0m
-                   [2mpin it:[0m [36m.example(0 as UInt64, 9223372036854775808 as UInt64)[0m
+    [2mshrunk counterexample:[0m [1m0, 0x8000_0000_0000_0000[0m
+                   [2mpin it:[0m [36m.example(0 as UInt64, 0x8000_0000_0000_0000 as UInt64)[0m
                     [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'DomainsTests.LanguageTypesFailingTests/aLargerCounterIsPast\('[0m

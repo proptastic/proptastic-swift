@@ -45,14 +45,17 @@ struct Interleaving: Equatable, Sendable {
 
   /// `first` and the steps taken first, numbered, when there are any; then the threads' columns,
   /// unless no thread started a step.
-  var text: String {
+  var text: String { text(raw: false) }
+
+  /// ``text``, or, `raw`, as an event lists it, each step's whole numbers in decimal.
+  func text(raw: Bool) -> String {
     var lines: [String] = []
     if !first.isEmpty {
       lines.append("first")
-      lines += first.enumerated().map { place, said in "\(place + 1). \(said.shown.flat)" }
+      lines += first.enumerated().map { place, said in "\(place + 1). \(said.text(raw: raw))" }
       if events.isEmpty { return lines.joined(separator: "\n") }
     }
-    let cells = self.cells
+    let cells = self.cells(raw: raw)
     var widths = threads.indices.map { thread in header(thread).count }
     for (thread, cell) in cells { widths[thread] = max(widths[thread], cell.unicodeScalars.count) }
     lines.append(headers(widths))
@@ -64,11 +67,11 @@ struct Interleaving: Equatable, Sendable {
   }
 
   /// Each event as its column shows it, after its thread, the locks in as few lines as say them.
-  private var cells: [(Int, String)] {
+  private func cells(raw: Bool) -> [(Int, String)] {
     compacted(events).map { event in
       switch event {
       case .started(let thread, let number):
-        (thread, "\(number). \(threads[thread][number - 1].shown.flat)")
+        (thread, "\(number). \(threads[thread][number - 1].text(raw: raw))")
       case .detail(let thread, let text): (thread, detailed + text)
       case .ended(let thread, let text): (thread, answered + "→ " + text)
       case .held(let thread, let verb, let lock): (thread, detailed + verb + " " + lock)

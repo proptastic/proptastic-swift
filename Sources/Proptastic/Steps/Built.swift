@@ -81,7 +81,9 @@ struct StepName {
     let source = Writer().all(arguments.map(pin.referencing)).map { sources in
       Spelled.items(open: pin.function + "(", items: pin.labeled(sources), close: ")")
     }
-    return Said(shown: shownStep(name, arguments), source: source, byName: false)
+    return Said(
+      shown: shownStep(name, arguments), source: source, byName: false,
+      raw: shownStep(name, arguments, raw: true))
   }
 }
 
@@ -138,7 +140,7 @@ func recordSaid(_ value: Any) -> Said {
   if Mirror(reflecting: value).displayStyle == .enum {
     source = source.map { spelled in qualified(spelled, by: typeName(value)) }
   }
-  return Said(shown: shown(value), source: source, byName: false)
+  return Said(shown: shown(value), source: source, byName: false, raw: shown(value, raw: true))
 }
 
 /// An enum's case, `.buy` or `.card("x")`, named with its type, `Side.buy`.

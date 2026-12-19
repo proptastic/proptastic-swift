@@ -10,19 +10,31 @@ struct Said: Equatable, Sendable {
   /// Whether its pin names the step by its name, `step("withdraw", …)`, so the pin line notes
   /// where typed pins come from; a step `@StepBuilder` made pins as its own call.
   var byName = true
+  /// The step as an event lists it, its whole numbers in decimal, `withdraw("alice", 4294967295)`
+  /// where it's shown `withdraw("alice", UInt32.max)` (decision 188).
+  var raw: Spelled
+
+  /// The step's text as a failure shows it, or, `raw`, as an event lists it.
+  func text(raw wanted: Bool) -> String {
+    (wanted ? raw : shown).flat
+  }
 
   /// The step as one that kept `kept`, shown as making them: `let account1 = open()`, or `open()
   /// // keeps account1, account2` for several (decision 105).
   func keeping(_ kept: [KeptHandle]) -> Said {
     var said = self
-    switch kept.count {
-    case 0: break
-    case 1: said.shown = .field(prefix: "let \(kept[0]) = ", value: shown)
-    default:
-      said.shown = .text(
-        shown.flat + "  // keeps " + kept.map(\.description).joined(separator: ", "))
-    }
+    said.shown = making(shown, kept)
+    said.raw = making(raw, kept)
     return said
+  }
+
+  /// `step` as making `kept`: `let account1 = open()`, or `open()  // keeps account1, account2`.
+  private func making(_ step: Spelled, _ kept: [KeptHandle]) -> Spelled {
+    switch kept.count {
+    case 0: step
+    case 1: .field(prefix: "let \(kept[0]) = ", value: step)
+    default: .text(step.flat + "  // keeps " + kept.map(\.description).joined(separator: ", "))
+    }
   }
 }
 
@@ -93,10 +105,13 @@ struct Trace: Equatable, Sendable {
 
   /// The steps numbered, a line each, and the state after the last where there's a text for it:
   /// what a failure shows under `shrunk steps:`.
-  var text: String {
-    if let threads { return threads.text }
+  var text: String { text(raw: false) }
+
+  /// ``text``, or, `raw`, as an event lists it, each step's whole numbers in decimal.
+  func text(raw: Bool) -> String {
+    if let threads { return threads.text(raw: raw) }
     guard !taken.isEmpty else { return "(none: it failed at the start)" }
-    var lines = taken.enumerated().map { place, said in "\(place + 1). \(said.shown.flat)" }
+    var lines = taken.enumerated().map { place, said in "\(place + 1). \(said.text(raw: raw))" }
     if let state { lines[lines.count - 1] += "    ← " + state }
     return lines.joined(separator: "\n")
   }

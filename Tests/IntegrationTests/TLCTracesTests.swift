@@ -288,7 +288,7 @@ private func drawn(_ name: String) -> DrawnStep<Int> {
 
 /// The step `name`, with no arguments, as a run says it took it.
 private func took(_ name: String) -> Said {
-  Said(shown: .text(name + "()"), source: .text(name + "()"))
+  Said(shown: .text(name + "()"), source: .text(name + "()"), raw: .text(name + "()"))
 }
 
 /// TLC's stand-in that `launch` names.

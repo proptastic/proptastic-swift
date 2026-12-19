@@ -35,12 +35,12 @@ func written(_ value: Any) -> String? {
 }
 
 @Suite struct WrittenPinTests {
-  @Test func integersAreWrittenWithTheirTypeButIntsAndTheLeastByName() {
+  @Test func integersAreWrittenWithTheirTypeButIntsAndTheBoundsByName() {
     #expect(written(50) == "50")
     #expect(written(Int.min) == "Int.min")
     #expect(written(Int64(-50)) == "-50 as Int64")
     #expect(written(Int64.min) == "Int64.min")
-    #expect(written(Int64.max) == "9223372036854775807 as Int64")
+    #expect(written(Int64.max) == "Int64.max")
     #expect(written(UInt64.min) == "0 as UInt64")
     #expect(written(UInt8.max) == "255 as UInt8")
   }
