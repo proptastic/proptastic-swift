@@ -5,6 +5,7 @@
 #   scripts/release-check.sh X.Y.Z
 #
 #   - X.Y.Z has its changelog: the entries waiting in changes/, or its section in CHANGELOG.md
+#   - X.Y.Z has its release notes, release-notes/X.Y.Z.md, and they keep their rules
 #   - the contract's release rule: nothing in Swift's adoption is pending for X.Y.Z or earlier
 #     (contract/contract.mjs, pinned beside the contract)
 #   - the docs the contract asks of every edition hold as Swift's adoption says
@@ -33,6 +34,15 @@ problem() {
 
 sh scripts/changelog.sh check --for "$version" 2> "$tmp/changelog" ||
   problem "the changelog: $(tr '\n' ' ' < "$tmp/changelog")"
+
+# The notes the release publishes (RELEASING.md, "Release notes"): before the release commit, the
+# file, which check --for has held to its rules; after, the notes as the release prints them.
+if grep -q "^## $version " CHANGELOG.md 2> /dev/null; then
+  sh scripts/changelog.sh notes "$version" > /dev/null 2> "$tmp/notes" ||
+    problem "the release notes: $(tr '\n' ' ' < "$tmp/notes")"
+elif [ ! -s "release-notes/$version.md" ]; then
+  problem "the release notes: write release-notes/$version.md from scripts/changelog.sh preview $version (RELEASING.md, \"Release notes\")"
+fi
 
 node contract/contract.mjs release swift "$version" > /dev/null 2> "$tmp/contract" ||
   problem "the contract: $(tr '\n' ' ' < "$tmp/contract")"
