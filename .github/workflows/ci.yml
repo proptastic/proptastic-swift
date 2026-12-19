@@ -4,9 +4,10 @@
 # sanitizer coverage (`just probes`), and the docs' Swift (`just docs`). On macOS, the code that
 # is macOS's own: Apple's XCTest, which records a failure differently from Linux's; and the docs'
 # Swift again, where a change can move what it prints, as a page's code and captures must be the
-# same on both. And swift-syntax's range, the package built and the macros tested at its lowest
-# and highest, on both toolchains and on a Mac. Actions and images are pinned to a digest: a tag
-# can be moved.
+# same on both. The library built for iOS, tvOS, watchOS, visionOS and Android, as the Swift
+# Package Index builds it. And swift-syntax's range, the package built and the macros tested at
+# its lowest and highest, on both toolchains and on a Mac. Actions and images are pinned to a
+# digest: a tag can be moved.
 name: CI
 
 on:
@@ -72,6 +73,58 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: swift --version
       - run: swift test --filter 'PropertyTestCaseTests|ReportedOnCaseTests|PlainCaseTests|TestedTests'
+
+  # Apple's other systems, built as the Swift Package Index builds them: each with xcodebuild, for
+  # every device of the system (`generic/platform=…`), strict. None lets a program start another,
+  # so there TLC, Lake, models and crash replays say so when asked, and the rest is the library
+  # macOS and Linux have; this holds it to building there, as nothing else here does.
+  apple:
+    name: apple (${{ matrix.system }})
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: iOS
+            destination: generic/platform=iOS
+          - system: tvOS
+            destination: generic/platform=tvOS
+          - system: watchOS
+            destination: generic/platform=watchOS
+          - system: visionOS
+            destination: generic/platform=visionOS
+    env:
+      PROPTASTIC_STRICT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: xcodebuild -version
+      - run: >-
+          xcodebuild -skipMacroValidation -skipPackagePluginValidation
+          -derivedDataPath "$RUNNER_TEMP/derived" build -scheme proptastic-Package
+          -destination "$DESTINATION"
+        env:
+          DESTINATION: ${{ matrix.destination }}
+
+  # Android, built as the Swift Package Index builds it: for arm64 devices, by Swift's Android SDK
+  # and the NDK, pinned by checksum and cached (scripts/android-sdk.sh), strict. proptastic starts
+  # no program there, as it has never been run there; this holds it to building.
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: swift:6.3.3-noble@sha256:4f42306306fe7e5a773a8d47d7e2a24dc3a975d1feb77996297ecfd7c329b1e9
+    env:
+      PROPTASTIC_STRICT: "1"
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl git unzip zstd > /dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /android
+          key: android-${{ hashFiles('scripts/android-sdk.sh') }}
+      - run: sh scripts/android-sdk.sh /android
+      - run: swift build --swift-sdks-path /android/sdks --swift-sdk aarch64-unknown-linux-android28
 
   # swift-syntax's range at both ends. Package.swift allows a range, so a package with macros of
   # its own can share one swift-syntax with proptastic; and swift-syntax's API differs from one

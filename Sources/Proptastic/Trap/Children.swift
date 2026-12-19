@@ -17,6 +17,9 @@ final class Children {
   private let launch: (Running) -> Fault?
   /// How many children it has started.
   private(set) var started = 0
+  /// The place a child stopped for running past its limit is said to have trapped at.
+  static let overTime = Fault.Kind.trapped(at: "a child process past its time")
+
   /// Whether a child ran past its time and was stopped: none is started after it, as the next
   /// would likely be stuck as well.
   private var stopped = false
@@ -35,7 +38,7 @@ final class Children {
     guard !stopped else { return nil }
     started += 1
     let fault = launch(Running(at: at, trying: trying))
-    stopped = fault?.kind == Child.overTime
+    stopped = fault?.kind == Self.overTime
     return fault
   }
 }
@@ -148,9 +151,6 @@ func escapedForRegex(_ text: String) -> String {
     /// runs this long is taken as stuck, as a child waiting for something that never comes is.
     var limit: TimeInterval = 120
 
-    /// The place a child stopped for running past its limit is said to have trapped at.
-    static let overTime = Fault.Kind.trapped(at: "a child process past its time")
-
     /// How it looks at whether it has ended: the system's own look, but in tests.
     var look: (pid_t) -> ChildEnd? = ChildEnd.of
 
@@ -201,7 +201,7 @@ func escapedForRegex(_ text: String) -> String {
         "proptastic: a child process replaying the crash ran \(grouped(Int(limit))) seconds "
         + "without ending, so it was stopped and the crash isn't shrunk: "
         + ([executable.path] + arguments).joined(separator: " ")
-      return Fault(message: message, kind: Self.overTime)
+      return Fault(message: message, kind: Children.overTime)
     }
   }
 

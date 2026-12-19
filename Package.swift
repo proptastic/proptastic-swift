@@ -1,7 +1,8 @@
 // swift-tools-version: 6.2
 // proptastic's Swift edition: property-based testing that reads the same in every language.
 // Swift 6.2 is the oldest toolchain it builds with (Brian, 12 Dec 2026), and macOS 15 and iOS 18
-// the oldest systems, for `Int128` and the task executors steps on threads run on.
+// the oldest systems, for `Int128` and the task executors steps on threads run on: tvOS 18,
+// watchOS 11 and visionOS 2 are the same releases of Apple's other systems.
 import CompilerPluginSupport
 import Foundation
 import PackageDescription
@@ -29,7 +30,7 @@ let macros: Set<String> = ["ProptasticMacrosPlugin", "ProptasticMacros", "Propta
 
 let package = Package(
   name: "proptastic",
-  platforms: [.macOS(.v15), .iOS(.v18)],
+  platforms: [.macOS(.v15), .iOS(.v18), .tvOS(.v18), .watchOS(.v11), .visionOS(.v2)],
   products: [
     .library(name: "Proptastic", targets: ["Proptastic"]),
     // The synchronisation the code under test imports in place of `Synchronization` under

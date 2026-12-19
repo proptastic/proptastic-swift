@@ -43,9 +43,10 @@ Add the package to your `Package.swift`, and its `Proptastic` product to your te
 .product(name: "Proptastic", package: "proptastic-swift"),
 ```
 
-It needs Swift 6.2 or later, and runs on macOS 15, iOS 18 and Linux. A property is a chain inside
-a plain `@Test`, so `swift test` and Xcode run it as they run any other test. Here is a sort that
-goes through a set on the way, and a set keeps one of each:
+It needs Swift 6.2 or later, and runs on macOS 15 and Linux; it builds for iOS 18 and Apple's other
+systems too, without what starts another program: see [Platforms](#platforms). A property is a chain
+inside a plain `@Test`, so `swift test` and Xcode run it as they run any other test. Here is a sort
+that goes through a set on the way, and a set keeps one of each:
 
 <!-- snippet: quickstart-sort -->
 ```swift title="Sources/Sort/Sort.swift"
@@ -146,7 +147,7 @@ the details.
 ## Status
 
 The Swift edition runs under Swift Testing or XCTest, on SwiftPM or Xcode, with Swift 6.2 or
-later, on macOS 15, iOS 18 and Linux. It checks properties of values, of steps and of threads,
+later, on the platforms below. It checks properties of values, of steps and of threads,
 shrinks what fails, tries a saved counterexample first, and prints a failure for people and one
 for coding agents. Its first release, 1.2.0, has what the Java and Rust editions' 1.2.0 have but
 `zones()`, `bytes().inBase64()`, `.inHex()` and `.nonCanonical()`, which come in 1.3.0; from
@@ -154,6 +155,16 @@ for coding agents. Its first release, 1.2.0, has what the Java and Rust editions
 changed, and the changes waiting for the next are in [changes/](changes/).
 [Compatibility](https://docs.proptastic.io/reference/compatibility/) says what each release keeps
 from the one before: your tests, your pins, what a seed draws, the files and the command line.
+
+## Platforms
+
+proptastic runs in full on macOS 15 and Linux, and its own tests run there. It builds for iOS 18,
+tvOS 18, watchOS 11 and visionOS 2, for tests run in a simulator or on a device, and CI holds it
+to that; its own tests don't run there yet. Those systems let an app start no other program, so
+there TLC, a Lean or command model, and replaying a crash in a child process each say they can't
+when asked, and a crash is reported unshrunk. Android builds the same way, with the same parts
+left out. WebAssembly isn't supported: WASI has no processes, signals or threads, and proptastic
+names a crash by its signal and runs steps on threads.
 
 ## Contributing
 

@@ -2,6 +2,9 @@ import Foundation
 
 #if canImport(Glibc)
   import Glibc
+
+#elseif canImport(Android)
+  import Android
 #elseif canImport(Darwin)
   import Darwin
 #endif
@@ -50,6 +53,8 @@ enum Signals {
     var action = sigaction()
     #if canImport(Glibc)
       action.__sigaction_handler.sa_sigaction = onTrap
+    #elseif canImport(Android)
+      action.sa_sigaction = onTrap
     #else
       action.__sigaction_u.__sa_sigaction = onTrap
     #endif

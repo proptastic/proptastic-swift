@@ -1,7 +1,9 @@
 // Install: the manifest it has a reader write, `quickstart/Package.swift`. Its URL isn't fetched
 // until a release is tagged, so it's held to what SwiftPM reads of it: the manifest compiles, its
 // dependency is this repository from the release on, its test target takes the product this
-// repository's manifest names, and it asks for the systems this repository's manifest does.
+// repository's manifest names, and it asks for macOS and iOS as this repository's manifest does:
+// the systems most readers test on, the install page saying what to add for tvOS, watchOS or
+// visionOS.
 import Foundation
 import Testing
 
@@ -19,7 +21,8 @@ import Testing
     }
     #expect(products == ["Proptastic"])
     #expect(library.products.map(\.name).contains("Proptastic"))
-    #expect(manifest.platforms == library.platforms)
+    let readers = ["macos", "ios"]
+    #expect(manifest.platforms == library.platforms.filter { readers.contains($0.platformName) })
   }
 
   /// What `swift package dump-package` reads of the manifest in `folder`, without fetching

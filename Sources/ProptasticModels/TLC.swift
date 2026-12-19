@@ -1,9 +1,11 @@
 import Foundation
 
-#if canImport(Glibc)
-  import Glibc
-#elseif canImport(Darwin)
-  import Darwin
+#if os(macOS) || os(Linux)
+  #if canImport(Glibc)
+    import Glibc
+  #elseif canImport(Darwin)
+    import Darwin
+  #endif
 #endif
 
 /// TLC, run once, as a process of its own (the `tlc` binding, E18): `java -cp <PROPTASTIC_TLC>
@@ -123,50 +125,66 @@ struct Command {
     let output: String
   }
 
-  /// How it ended, its output and errors both written into `out`, once it ended; refused when it
-  /// couldn't start or ran past `limit`.
-  func printed(into out: URL, limit: Duration) throws(TLCFailure) -> Ended {
-    let process = Process()
-    process.executableURL = executable
-    process.arguments = arguments
-    process.currentDirectoryURL = folder
-    let ended = DispatchSemaphore(value: 0)
-    process.terminationHandler = { _ in ended.signal() }
-    let descriptor = open(out.path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
-    guard descriptor != -1 else {
-      throw TLCFailure(reason: "couldn't write \(out.path): \(String(cString: strerror(errno)))")
+  #if os(macOS) || os(Linux)
+    /// How it ended, its output and errors both written into `out`, once it ended; refused when it
+    /// couldn't start or ran past `limit`.
+    func printed(into out: URL, limit: Duration) throws(TLCFailure) -> Ended {
+      let process = Process()
+      process.executableURL = executable
+      process.arguments = arguments
+      process.currentDirectoryURL = folder
+      let ended = DispatchSemaphore(value: 0)
+      process.terminationHandler = { _ in ended.signal() }
+      let descriptor = open(out.path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+      guard descriptor != -1 else {
+        throw TLCFailure(reason: "couldn't write \(out.path): \(String(cString: strerror(errno)))")
+      }
+      let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+      defer { try? file.close() }
+      do {
+        process.standardOutput = file
+        process.standardError = file
+        process.standardInput = FileHandle.nullDevice
+        try process.run()
+      } catch {
+        throw TLCFailure(reason: "couldn't start \(executable.path): \(error)")
+      }
+      return try waited(process, ended, out, limit)
     }
-    let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-    defer { try? file.close() }
-    do {
-      process.standardOutput = file
-      process.standardError = file
-      process.standardInput = FileHandle.nullDevice
-      try process.run()
-    } catch {
-      throw TLCFailure(reason: "couldn't start \(executable.path): \(error)")
-    }
-    return try waited(process, ended, out, limit)
-  }
 
-  /// `process` waited for, up to `limit`: what it printed into `out`.
-  private func waited(
-    _ process: Process, _ ended: DispatchSemaphore, _ out: URL, _ limit: Duration
-  ) throws(TLCFailure) -> Ended {
-    let seconds = Double(limit.components.seconds)
-    guard ended.wait(timeout: .now() + seconds) == .success else {
-      // Killed, not asked to stop: a child inherits the signals its parent blocks or ignores, and
-      // under the tests SIGTERM didn't stop one.
-      kill(process.processIdentifier, SIGKILL)
-      throw TLCFailure(reason: "nothing in \(limit.components.seconds)s")
+    /// `process` waited for, up to `limit`: what it printed into `out`.
+    private func waited(
+      _ process: Process, _ ended: DispatchSemaphore, _ out: URL, _ limit: Duration
+    ) throws(TLCFailure) -> Ended {
+      let seconds = Double(limit.components.seconds)
+      guard ended.wait(timeout: .now() + seconds) == .success else {
+        // Killed, not asked to stop: a child inherits the signals its parent blocks or ignores, and
+        // under the tests SIGTERM didn't stop one.
+        kill(process.processIdentifier, SIGKILL)
+        throw TLCFailure(reason: "nothing in \(limit.components.seconds)s")
+      }
+      guard let output = try? String(contentsOf: out, encoding: .utf8) else {
+        throw TLCFailure(reason: "couldn't read what it printed, \(out.path)")
+      }
+      let code = process.terminationReason == .exit ? process.terminationStatus : nil
+      return Ended(code: code, output: output)
     }
-    guard let output = try? String(contentsOf: out, encoding: .utf8) else {
-      throw TLCFailure(reason: "couldn't read what it printed, \(out.path)")
+  #else
+    /// Refused: proptastic starts no program here, so TLC and Lake run where the tests are
+    /// built, on a Mac or Linux.
+    func printed(into out: URL, limit: Duration) throws(TLCFailure) -> Ended {
+      throw TLCFailure(reason: "couldn't start \(executable.path): \(noProcesses)")
     }
-    let code = process.terminationReason == .exit ? process.terminationStatus : nil
-    return Ended(code: code, output: output)
-  }
+  #endif
 }
+
+#if !(os(macOS) || os(Linux))
+  /// Why proptastic starts no program here: iOS, tvOS, watchOS and visionOS let an app start
+  /// none, and on Android, which could, it has never been run.
+  package let noProcesses =
+    "proptastic starts other programs only on macOS and Linux, so TLC, Lake, models and crash "
+    + "replays don't run here"
+#endif
 
 /// A folder of its own for one job, removed once it's done.
 struct Work {

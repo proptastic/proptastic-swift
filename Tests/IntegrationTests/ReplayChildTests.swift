@@ -65,7 +65,7 @@ import Testing
       var running = child("exec sleep 30", limit: 1)
       running.look = { _ in .reaped }
       let start = Date()
-      #expect(running.trapped()?.kind == Child.overTime)
+      #expect(running.trapped()?.kind == Children.overTime)
       #expect(Date().timeIntervalSince(start) >= 1)
     }
 
