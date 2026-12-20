@@ -39,6 +39,7 @@ struct SourceLineTests {
     #expect(SourceLine.code("a(b) // c(d") == "a(b) ")
     #expect(SourceLine.code(#"a("// not")"#) == #"a("// not")"#)
     #expect(SourceLine.depth(#"f("unclosed"#) == 1)
+    #expect(SourceLine.depth(#"f("ends in \"#) == 1)
   }
 
   @Test func aBlankOrMissingLineHasNone() {

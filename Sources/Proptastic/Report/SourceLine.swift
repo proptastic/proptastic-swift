@@ -66,7 +66,7 @@ enum SourceLine {
   /// on, and without a closing `;`.
   private static func closed(_ text: String) -> String {
     var said = text.trimmingCharacters(in: .whitespaces)
-    while said.hasSuffix(";") || (depth(said) < 0 && ")]}".contains(said.last ?? " ")) {
+    while said.hasSuffix(";") || (depth(said) < 0 && said.last.map { ")]}".contains($0) } == true) {
       said = String(said.dropLast()).trimmingCharacters(in: .whitespaces)
     }
     return said
