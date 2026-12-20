@@ -22,13 +22,25 @@
   /// doesn't inherit this one, a try fails only by throwing, so `XCTUnwrap` and a thrown error
   /// still work there.
   open class PropertyTestCase: XCTestCase {
+    /// `said`, led by the line of the test the assertion is on, read from `path`, where it can be
+    /// (decision 191): XCTest's own message says the values, not what was asserted.
+    static func led(_ said: String, path: String?, line: Int) -> String {
+      let width = lineWidth(columns: ProcessInfo.processInfo.environment["COLUMNS"])
+      guard let path, let shown = SourceLine.at(path: path, line: line, width: width) else {
+        return said
+      }
+      return shown + "\n" + said
+    }
+
     #if canImport(Darwin)
       /// An issue recorded inside a try goes to that try, which fails; any other, to XCTest. Apple's
       /// XCTest calls this on the main thread, where a try runs on a Mac.
       override open func record(_ issue: XCTIssue) {
         let location = issue.sourceCodeContext.location
         let place = location.map { place in "\(place.fileURL.path):\(place.lineNumber)" }
-        if !CurrentTry.shared.took(issue.compactDescription, at: place) {
+        let said = Self.led(
+          issue.compactDescription, path: location?.fileURL.path, line: location?.lineNumber ?? 0)
+        if !CurrentTry.shared.took(said, at: place) {
           super.record(issue)
         }
       }
@@ -38,7 +50,8 @@
         withDescription description: String, inFile filePath: String, atLine lineNumber: Int,
         expected: Bool
       ) {
-        if !CurrentTry.shared.took(description, at: "\(filePath):\(lineNumber)") {
+        let said = Self.led(description, path: filePath, line: lineNumber)
+        if !CurrentTry.shared.took(said, at: "\(filePath):\(lineNumber)") {
           super.recordFailure(
             withDescription: description, inFile: filePath, atLine: lineNumber, expected: expected)
         }
