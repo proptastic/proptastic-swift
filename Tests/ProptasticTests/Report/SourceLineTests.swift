@@ -24,6 +24,13 @@ struct SourceLineTests {
     ]
     #expect(SourceLine.statement(lines, 1) == "XCTAssertEqual(sort(xs).count, xs.count)")
     #expect(SourceLine.statement(["a", "  .b()"], 1) == "a.b()")
+    #expect(
+      SourceLine.statement(["XCTAssertEqual(xs, [", "  1,", "  2", "])"], 1)
+        == "XCTAssertEqual(xs, [1, 2])")
+  }
+
+  @Test func aClosingSemicolonIsDropped() {
+    #expect(SourceLine.statement(["XCTAssertTrue(ok);"], 1) == "XCTAssertTrue(ok)")
   }
 
   @Test func aStatementLongerThanTheMostEndsInAnEllipsis() throws {
@@ -34,12 +41,20 @@ struct SourceLineTests {
     #expect(said.hasSuffix(" …"))
   }
 
+  @Test func aStatementOfTheMostLinesIsReadWhole() {
+    let most = ["x", "f("] + Array(repeating: "  x,", count: SourceLine.mostLines - 2) + [")"]
+    #expect(SourceLine.statement(most, 2) == "f(x, x, x, x, x, x,)")
+    let over = ["x", "f("] + Array(repeating: "  x,", count: SourceLine.mostLines - 1) + [")"]
+    #expect(SourceLine.statement(over, 2) == "f(x, x, x, x, x, x, x, …")
+  }
+
   @Test func bracketsInStringsAndCommentsCloseNothing() {
     #expect(SourceLine.depth(#"XCTAssertEqual(s, ")", "\")")"#) == 0)
     #expect(SourceLine.code("a(b) // c(d") == "a(b) ")
     #expect(SourceLine.code(#"a("// not")"#) == #"a("// not")"#)
     #expect(SourceLine.depth(#"f("unclosed"#) == 1)
     #expect(SourceLine.depth(#"f("ends in \"#) == 1)
+    #expect(SourceLine.depth(#"f("\"(")"#) == 0)
   }
 
   @Test func aBlankOrMissingLineHasNone() {
@@ -58,6 +73,9 @@ struct SourceLineTests {
       width: 48)
     #expect(cut == "↳ XCTAssertEqual(aRatherLo…   SortTests.swift:20")
     #expect(cut.count == 48)
+    let fits = SourceLine.laidOut("XCTAssertTrue(ok)", place: "SortTests.swift:20", width: 40)
+    #expect(fits == "↳ XCTAssertTrue(ok)   SortTests.swift:20")
+    #expect(fits.count == 40)
   }
 
   @Test func aLineOfThisFileIsReadAndEscaped() throws {

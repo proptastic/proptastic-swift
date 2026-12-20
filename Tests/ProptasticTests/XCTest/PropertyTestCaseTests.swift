@@ -43,6 +43,12 @@ class AssertingPropertyTestCase: PropertyTestCase {
 /// Properties under XCTest, in a class that inherits `PropertyTestCase`: each test passes only
 /// when no try's failure reached XCTest, as any that did would fail it.
 final class PropertyTestCaseTests: AssertingPropertyTestCase {
+  func testAFailureWhoseLineCantBeReadIsSaidAlone() {
+    XCTAssertEqual(PropertyTestCase.led("failed", path: nil, line: 1), "failed")
+    XCTAssertEqual(
+      PropertyTestCase.led("failed", path: "/no/such/SortTests.swift", line: 1), "failed")
+  }
+
   func testAFailingAssertionFailsTheTryAndOnlyTheReportIsSaid() async throws {
     let line = #line + 4
     let issues = await property {
