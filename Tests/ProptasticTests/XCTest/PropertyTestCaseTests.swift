@@ -43,7 +43,14 @@ class AssertingPropertyTestCase: PropertyTestCase {
 /// Properties under XCTest, in a class that inherits `PropertyTestCase`: each test passes only
 /// when no try's failure reached XCTest, as any that did would fail it.
 final class PropertyTestCaseTests: AssertingPropertyTestCase {
+  func testAFailureWhoseLineCantBeReadIsSaidAlone() {
+    XCTAssertEqual(PropertyTestCase.led("failed", path: nil, line: 1), "failed")
+    XCTAssertEqual(
+      PropertyTestCase.led("failed", path: "/no/such/SortTests.swift", line: 1), "failed")
+  }
+
   func testAFailingAssertionFailsTheTryAndOnlyTheReportIsSaid() async throws {
+    let line = #line + 4
     let issues = await property {
       await reported { reporting in
         await forAll(Digits()).seed(0x5eed).check(reporting: reporting) { digit in
@@ -53,7 +60,11 @@ final class PropertyTestCaseTests: AssertingPropertyTestCase {
     }
     XCTAssertEqual(issues.count, 1)
     let lines = try XCTUnwrap(issues.first).split(separator: "\n")
-    let failed = try XCTUnwrap(lines.first)
+    // The line it failed on leads, read from this file (decision 191), then XCTest's message
+    XCTAssertEqual(
+      try XCTUnwrap(lines.first),
+      "↳ XCTAssertLessThan(digit, 5)   PropertyTestCaseTests.swift:\(line)")
+    let failed = lines[1]
     XCTAssertTrue(failed.hasPrefix(#"XCTAssertLessThan failed: ("5") is not less than ("5")"#))
     XCTAssertTrue(
       lines.contains(
