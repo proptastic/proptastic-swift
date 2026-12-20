@@ -6,9 +6,9 @@
 #
 # Every change reaches main through a pull request whose required checks passed, admins
 # included, and main can't be force-pushed or deleted. The required checks are the jobs every
-# pull request runs: CI's two Swift versions, the syntax builds, mutants on the change, the
-# docs check and the API reference build (decision 184), and the commit
-# checks.
+# pull request runs: CI's two Swift versions, the syntax builds, the builds for iOS, tvOS,
+# watchOS, visionOS and Android (as the Swift Package Index builds them), mutants on the
+# change, the docs check and the API reference build (decision 184), and the commit checks.
 # `whole` isn't one, as only main's nightly runs it. Each is pinned to GitHub Actions (app 15368),
 # so a status from anywhere else can't stand in for it. A job renamed in a workflow must be
 # renamed here too, or no pull request can merge.
@@ -25,6 +25,11 @@ syntax (swift 6.3, highest)
 syntax (swift 6.3, dependant)
 syntax (macOS, lowest)
 syntax (macOS, highest)
+apple (iOS)
+apple (tvOS)
+apple (watchOS)
+apple (visionOS)
+android
 mutants
 docs-check
 reference
