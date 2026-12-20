@@ -29,7 +29,7 @@ struct SourceLineTests {
         == "XCTAssertEqual(xs, [1, 2])")
   }
 
-  @Test func aClosingSemicolonAndUnopenedBracketsGo() {
+  @Test func onlyAClosingSemicolonOrBracketGoes() {
     #expect(SourceLine.statement(["XCTAssertTrue(ok);"], 1) == "XCTAssertTrue(ok)")
     #expect(SourceLine.statement(["XCTAssertTrue(ok)), b"], 1) == "XCTAssertTrue(ok)), b")
   }
