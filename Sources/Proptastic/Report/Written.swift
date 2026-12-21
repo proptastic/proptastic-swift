@@ -38,10 +38,13 @@ struct Writer {
     return reflected(value, mirror)
   }
 
-  /// `Optional(5)`, or `nil`.
+  /// `Optional(5)`, or `nil`; `.some(nil)` for an optional holding an optional, as
+  /// `Optional(nil)` builds `nil` there, not the value that failed.
   private func optional(_ mirror: Mirror) -> Spelled? {
     guard let some = mirror.children.first else { return .text("nil") }
-    return source(some.value).map { inner in .items(open: "Optional(", items: [inner], close: ")") }
+    let nested = Mirror(reflecting: some.value).displayStyle == .optional
+    let open = nested ? ".some(" : "Optional("
+    return source(some.value).map { inner in .items(open: open, items: [inner], close: ")") }
   }
 
   /// `value` as source by what `mirror` shows of it: a collection, a tuple, a struct
