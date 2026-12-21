@@ -59,9 +59,15 @@ func plain(_ label: String) -> String {
 /// `labels` joined by dots, its leading labels dropped while it's longer than a host name may be
 /// and more than one label stands before the top-level domain's.
 func withinHost(_ labels: [String]) -> String {
+  within(labels, most: mostHost)
+}
+
+/// `labels` joined by dots, its leading labels dropped while it's longer than `most` and more than
+/// one label stands before the top-level domain's.
+func within(_ labels: [String], most: Int) -> String {
   var labels = ArraySlice(labels)
   var host = labels.joined(separator: ".")
-  while host.utf8.count > mostHost && labels.count > 2 {
+  while host.utf8.count > most && labels.count > 2 {
     labels = labels.dropFirst()
     host = labels.joined(separator: ".")
   }
