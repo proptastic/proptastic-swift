@@ -70,23 +70,27 @@ extension Shrinker {
     let (first, second) = (segment(one), segment(two))
     guard first != second, first.map(\.bound) == second.map(\.bound) else { return }
     let (low, high) = shortlex(first, second) == .before ? (one, two) : (two, one)
+    // Where the two differ last, so `xs = [0], ys = [1]` relate by the element, not the flag that
+    // ends the list: a number's one choice, where it's the only one.
+    let at = differing(first, second)
     for raise in [0] + raisings {
-      guard let raised = raised(segment(low), by: raise),
+      guard let raised = raised(segment(low), by: raise, at: at),
         shortlex(raised, segment(high)) == .before
       else { continue }
       if await attempt(replacing: [(high, raised)]) { return }
     }
-    if await lowerBoth(one.upperBound - 1, two.upperBound - 1) { return }
-    await zeroedAndRaised(low, high)
+    if await lowerBoth(one.lowerBound + at, two.lowerBound + at) { return }
+    await zeroedAndRaised(low, high, at: at)
   }
 
   /// The lower of two draws at `low`, its choices all 0, and the higher at `high` equal to it,
   /// then one or two choices above it: where lowering both together can't reach the least pair,
   /// as a number's choices step between its signs, `a = 1, b = 2` to `a = 0, b = 1`.
-  private func zeroedAndRaised(_ low: Range<Int>, _ high: Range<Int>) async {
+  /// The choice raised is `at`, where the two differed before the lower was zeroed.
+  private func zeroedAndRaised(_ low: Range<Int>, _ high: Range<Int>, at: Int) async {
     let zeroed = segment(low).map { choice in Choice(value: 0, bound: choice.bound) }
     for raise in [0] + raisings {
-      guard let raised = raised(zeroed, by: raise) else { continue }
+      guard let raised = raised(zeroed, by: raise, at: at) else { continue }
       if await attempt(replacing: [(low, zeroed), (high, raised)]) { return }
     }
   }
@@ -123,10 +127,21 @@ extension Shrinker {
   }
 }
 
-/// `low` with its last choice `raise` higher, if that's within its bound.
-func raised(_ low: [Choice], by raise: UInt64) -> [Choice]? {
-  guard let last = low.last else { return nil }
-  let raised = last.value.addingReportingOverflow(raise)
-  guard !raised.overflow, raised.partialValue <= last.bound else { return nil }
-  return low.dropLast() + [Choice(value: raised.partialValue, bound: last.bound)]
+/// `low` with its choice at `at`, its last if nil, `raise` higher, if that's within its bound.
+func raised(_ low: [Choice], by raise: UInt64, at: Int? = nil) -> [Choice]? {
+  guard let at = at ?? (low.isEmpty ? nil : low.count - 1), low.indices.contains(at) else {
+    return nil
+  }
+  let choice = low[at]
+  let raised = choice.value.addingReportingOverflow(raise)
+  guard !raised.overflow, raised.partialValue <= choice.bound else { return nil }
+  var result = low
+  result[at] = Choice(value: raised.partialValue, bound: choice.bound)
+  return result
+}
+
+/// The last place two draws of as many choices differ, or the last place when they're equal
+/// (decision 193): where a draw of several choices is raised and lowered.
+func differing(_ first: [Choice], _ second: [Choice]) -> Int {
+  first.indices.last { $0 < second.count && first[$0] != second[$0] } ?? max(first.count - 1, 0)
 }

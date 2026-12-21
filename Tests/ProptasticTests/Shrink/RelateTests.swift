@@ -131,6 +131,26 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     #expect((records.first, records.second) == ([3, 40], [3, 40]))
   }
 
+  /// Draws of several choices are raised and lowered at the last choice where they differ, so
+  /// two that differ in their first choice relate by it, not by their last.
+  @Test func drawsOfSeveralChoicesRelateWhereTheyDiffer() async throws {
+    let pairs = domain(bytes, bytes) { first, second in [first, second] }
+    let records = try await related(pairs, "3/255 40/255 9/255 40/255") { first, second in
+      (second[0] == first[0] &+ 1 && second[1] == first[1]) || (first, second) == ([3, 40], [9, 40])
+    }
+    #expect((records.first, records.second) == ([0, 0], [1, 0]))
+  }
+
+  @Test func theLastDifferingChoiceIsWhereDrawsAreRelated() {
+    let choices = { (values: [UInt64]) in values.map { Choice(value: $0, bound: 255) } }
+    #expect(differing(choices([3, 40]), choices([9, 40])) == 0)
+    #expect(differing(choices([3, 40]), choices([3, 41])) == 1)
+    #expect(differing(choices([1, 2, 3]), choices([1, 2, 3])) == 2)
+    #expect(differing([], []) == 0)
+    #expect(raised(choices([3, 40]), by: 1, at: 0)?.map(\.value) == [4, 40])
+    #expect(raised(choices([3, 40]), by: 1, at: 2) == nil)
+  }
+
   /// The byte can be 0 only once the first number is: shrinking is stuck until the two numbers are
   /// brought together, then takes the byte down. A byte isn't drawn as a number is, so it's never
   /// brought together with them.
