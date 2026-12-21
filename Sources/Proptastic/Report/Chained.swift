@@ -3,8 +3,9 @@
 /// as `#line` says it, so `.located()` on the last of a chain's lines starts at its receiver, `fee`,
 /// on the line the chain begins: `fee.map { … }.located()`, not `.located()` alone.
 ///
-/// It reads back over names, `?`, `!`, bracketed groups and trailing closures, across lines that start with a `.`,
-/// as far as ``SourceLine/mostLines`` lines; where nothing chains it on, the place is as given.
+/// It reads back over names, `?`, `!`, bracketed groups and trailing closures, across lines that
+/// start with a `.`, as far as ``SourceLine/mostLines`` lines. A line that doesn't start with a
+/// `.` chains on nothing, nor does one with nothing before it to chain on.
 struct Chained {
   /// One character of the lines read back, outside comments: the line it's on, counted from 1,
   /// and its place in that line's code.

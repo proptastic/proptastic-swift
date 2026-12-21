@@ -54,6 +54,14 @@ struct SourceLineTests {
     // An unmatched bracket before the dot stops the reading back, as does the file's start.
     #expect(SourceLine.statement(["  x)", "  .located()"], 2) == ".located()")
     #expect(SourceLine.statement([".located()"], 1) == ".located()")
+    // A line that doesn't start with a dot is read as it is.
+    #expect(SourceLine.statement(["  fee", "  located()"], 2) == "located()")
+    // A receiver may start the file, be a closure that does, or follow brackets or a space.
+    #expect(SourceLine.statement(["fee", "  .located()"], 2) == "fee.located()")
+    #expect(SourceLine.statement(["{ fee }", "  .located()"], 2) == "{ fee }.located()")
+    #expect(SourceLine.statement(["  f(x) { y }", "  .located()"], 2) == "f(x) { y }.located()")
+    #expect(SourceLine.statement(["  a = { y }", "  .located()"], 2) == "{ y }.located()")
+    #expect(SourceLine.statement(["  f (x)", "  .located()"], 2) == "(x).located()")
     // A chain longer than the most lines is read back only that far.
     let long = ["start"] + Array(repeating: "  .step()", count: SourceLine.mostLines + 2)
     let said = SourceLine.statement(long, long.count) ?? ""

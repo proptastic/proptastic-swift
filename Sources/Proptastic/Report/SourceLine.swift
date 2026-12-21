@@ -55,9 +55,7 @@ enum SourceLine {
   private static func firstPart(_ lines: [String], _ number: Int) -> (Int, Substring) {
     let line = Substring(code(lines[number - 1]))
     if let assertion = line.range(of: "XCT") { return (number, line[assertion.lowerBound...]) }
-    guard line.drop(while: \.isWhitespace).hasPrefix("."),
-      let start = Chained(lines, number).start
-    else { return (number, line) }
+    guard let start = Chained(lines, number).start else { return (number, line) }
     return (start.line, Substring(code(lines[start.line - 1])).dropFirst(start.column))
   }
 
