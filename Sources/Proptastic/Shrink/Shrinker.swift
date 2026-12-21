@@ -48,10 +48,12 @@ struct ShrinkTest {
   }
 }
 
-/// What shrinking found, and how many times a candidate was kept on the way.
+/// What shrinking found, how many times a candidate was kept on the way, and how many runs it
+/// took.
 struct Shrunk {
   let choices: Typed
   let steps: Int
+  var runs = 0
 }
 
 /// The smallest failing choices found from `start`, which fail the property, within `budget` runs
@@ -67,7 +69,7 @@ func shrink(
 func shrink(_ start: Typed, budget: Int = shrinkBudget, seeing test: ShrinkTest) async -> Shrunk {
   let shrinker = Shrinker(start, budget: budget, seeing: test)
   await shrinker.run()
-  return Shrunk(choices: shrinker.current, steps: shrinker.steps)
+  return Shrunk(choices: shrinker.current, steps: shrinker.steps, runs: shrinker.runs)
 }
 
 /// The shrinker: a failing try's choices made as small as they go while the property still fails
