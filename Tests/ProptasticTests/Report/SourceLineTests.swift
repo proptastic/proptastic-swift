@@ -29,6 +29,58 @@ struct SourceLineTests {
         == "XCTAssertEqual(xs, [1, 2])")
   }
 
+  @Test func aCallChainedOverLinesIsReadFromItsReceiver() {
+    // A helper method's `#line` is the line its call is on, the chain's last.
+    let lines = [
+      "    let place = fee",
+      "      .map { fee in fee + 1 }",
+      "      .located()",
+      "    next()",
+    ]
+    #expect(SourceLine.statement(lines, 3) == "fee.map { fee in fee + 1 }.located()")
+    #expect(SourceLine.statement(lines, 2) == "fee.map { fee in fee + 1 }.located()")
+    // A closure over lines, and calls, subscripts, generics, `?` and `!` are the receiver's.
+    let closure = ["  orders.filter { order in", "    order.open", "  }", "  .located()"]
+    #expect(SourceLine.statement(closure, 4) == "orders.filter { order in order.open }.located()")
+    let receiver = [#"  let n = Set<Int>(f(g[1], 2)).first?.words!"#, "    .located()"]
+    #expect(
+      SourceLine.statement(receiver, 2) == #"Set<Int>(f(g[1], 2)).first?.words!.located()"#)
+  }
+
+  @Test func aCallChainedOnNothingStartsWhereItIs() {
+    // A line that ends with no receiver, an opening bracket or a comma, chains nothing on.
+    #expect(SourceLine.statement(["  check {", "    .located()", "  }"], 2) == ".located()")
+    #expect(SourceLine.statement(["  f(a,", "    .located())"], 2) == ".located()")
+    // An unmatched bracket before the dot stops the reading back, as does the file's start.
+    #expect(SourceLine.statement(["  x)", "  .located()"], 2) == ".located()")
+    #expect(SourceLine.statement([".located()"], 1) == ".located()")
+    // A line that doesn't start with a dot is read as it is.
+    #expect(SourceLine.statement(["  fee", "  located()"], 2) == "located()")
+    // A receiver may start the file, be a closure that does, or follow brackets or a space.
+    #expect(SourceLine.statement(["fee", "  .located()"], 2) == "fee.located()")
+    #expect(SourceLine.statement(["{ fee }", "  .located()"], 2) == "{ fee }.located()")
+    #expect(SourceLine.statement(["  f(x) { y }", "  .located()"], 2) == "f(x) { y }.located()")
+    #expect(SourceLine.statement(["  a = { y }", "  .located()"], 2) == "{ y }.located()")
+    // A closure after another closure's brace starts at its own brace.
+    #expect(SourceLine.statement(["  g { x } { y }", "  .located()"], 2) == "{ y }.located()")
+    #expect(SourceLine.statement(["  f (x)", "  .located()"], 2) == "(x).located()")
+    // A chain longer than the most lines is read back only that far.
+    let long = ["start"] + Array(repeating: "  .step()", count: SourceLine.mostLines + 2)
+    let said = SourceLine.statement(long, long.count) ?? ""
+    #expect(said.hasPrefix("step().step()"))
+    #expect(!said.contains("start"))
+  }
+
+  @Test func aHelperCalledAtTheEndOfAChainShowsTheWholeChain() {
+    let fee: Int? = 1
+    let line =
+      fee
+      .map { fee in fee + 1 }
+      .located()
+    let shown = SourceLine.at(path: #filePath, line: line, width: 200)
+    #expect(shown == "↳ fee.map { fee in fee + 1 }.located()   SourceLineTests.swift:\(line)")
+  }
+
   @Test func onlyAClosingSemicolonOrBracketGoes() {
     #expect(SourceLine.statement(["XCTAssertTrue(ok);"], 1) == "XCTAssertTrue(ok)")
     #expect(SourceLine.statement(["XCTAssertTrue(ok)), b"], 1) == "XCTAssertTrue(ok)), b")
@@ -91,4 +143,9 @@ struct SourceLineTests {
     #expect(SourceLine.at(path: "/no/such/SortTests.swift", line: 1, width: 100) == nil)
     #expect(SourceLine.at(path: #filePath, line: 100_000, width: 100) == nil)
   }
+}
+
+extension Optional {
+  /// The line this is called on, as a helper's `#line` says it.
+  fileprivate func located(line: Int = #line) -> Int { line }
 }
