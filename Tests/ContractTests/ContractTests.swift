@@ -51,6 +51,21 @@ import Testing
     }
   }
 
+  /// A line feed, a tab and a carriage return take their short escape in a value, a pin line and
+  /// an event alike, never the `\\u` form (decision 17).
+  @Test func eachShortEscapeIsTheContracts() throws {
+    let escaping = try #require(contract["escaping"] as? [String: Any])
+    let short = try #require(escaping["short"] as? [[String: Any]])
+    #expect(short.count == 3)
+    for entry in short {
+      let point = try #require(UInt32(entry["point"] as? String ?? "", radix: 16))
+      let scalar = try #require(Unicode.Scalar(point))
+      let quoted = "\"" + (try #require(entry["escape"] as? String)) + "\""
+      #expect(Escaping.quoted(String(scalar)) == quoted, "\(entry)")
+      #expect(JSON.quoted(String(scalar)) == quoted, "\(entry)")
+    }
+  }
+
   @Test func aSeedIsReadAsTheContractSays() throws {
     let settings = try #require(contract["settings"] as? [String: Any])
     let variables = try #require(settings["variables"] as? [[String: Any]])
