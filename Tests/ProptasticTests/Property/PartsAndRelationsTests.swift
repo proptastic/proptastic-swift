@@ -193,7 +193,7 @@ private func bit<T: FixedWidthInteger>(_ type: T.Type) -> Integers<T> {
   @Test func aPartShownInTwoPlacesIsNotLeftOut() async throws {
     let twice = forAll(lists(integers(UInt8.self)).map { xs in xs + xs })
     let said = try await failure(twice) { xs in #expect(xs.count < 4) }
-    #expect(counterexample(said) == "[0, 0, 0, 0]")
+    #expect(counterexample(said) == "[0x00, 0x00, 0x00, 0x00] as [UInt8]")
   }
 
   /// A value of 9 or more fails, so 20 fresh values, few of them under 9, would leave it out.
