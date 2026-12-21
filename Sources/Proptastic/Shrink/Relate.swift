@@ -17,8 +17,8 @@ func shrunkRelated(
     shrunk = Shrunk(choices: again.choices, steps: steps + again.steps, runs: runs + again.runs)
     together = await related(shrunk.choices, budget: budget - shrunk.runs, seeing: test)
   }
-  let steps = shrunk.steps + together.steps
-  return Shrunk(choices: together.choices, steps: steps, runs: shrunk.runs + together.runs)
+  // Bringing the draws together took no step, so left the choices as they were.
+  return Shrunk(choices: shrunk.choices, steps: shrunk.steps, runs: shrunk.runs + together.runs)
 }
 
 /// The best from `start`, which fails, with the property's draws brought together, within
@@ -106,6 +106,7 @@ extension Shrinker {
   /// The choices at `first` and `second` lowered by the same amount, as far as still fails: by
   /// twos first, which keep a number's sign where its choices step between signs, then by ones.
   private func lowerBoth(_ first: Int, _ second: Int) async -> Bool {
+    let before = steps
     let (one, two) = (value(first), value(second))
     for step: UInt64 in [2, 1] {
       let most = min(one, two) / step
@@ -115,10 +116,10 @@ extension Shrinker {
         let by = (most - kept) * step
         return await self.attempt(values: [(first, one - by), (second, two - by)])
       }
-      if await lowered(0) { return true }
-      if await halve(most, lowered) { return true }
+      if await lowered(0) { break }
+      if await halve(most, lowered) { break }
     }
-    return false
+    return steps > before
   }
 }
 

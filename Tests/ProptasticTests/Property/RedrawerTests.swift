@@ -167,8 +167,9 @@ private func zeros(_ count: Int) -> String {
 
   /// A try that a filter rejects, or that a domain stops, isn't counted, and never runs.
   @Test func aTryAFilterRejectsOrADomainStopsIsNotCounted() async throws {
-    let zeros = forAll(lists(bytes.filter { byte in byte == 0 }).ofSize(2))
-    let filtered = try await zeros.redrawer("0/255 0/255", redraws: 3) { _ in
+    // Fresh bytes are seldom 5, so the filter gives up on each.
+    let fives = forAll(lists(bytes.filter { byte in byte == 5 }).ofSize(2))
+    let filtered = try await fives.redrawer("5/255 5/255", redraws: 3) { _ in
       #expect(Bool(false))
     }
     #expect(await filtered.partsLeftOut() == [[]])

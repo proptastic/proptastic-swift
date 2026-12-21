@@ -131,6 +131,30 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     #expect((records.first, records.second) == ([3, 40], [3, 40]))
   }
 
+  /// The byte can be 0 only once the first number is: shrinking is stuck until the two numbers are
+  /// brought together, then takes the byte down. A byte isn't drawn as a number is, so it's never
+  /// brought together with them.
+  @Test func shrinkingAgainCountsItsStepsAndRuns() async throws {
+    let numbers = integers(Int32.self)
+    let three = { (source: Source) in
+      (
+        source.draw(numbers, in: .draw), source.draw(numbers, in: .draw),
+        source.draw(bytes, in: .draw)
+      )
+    }
+    let begin = Source.spanned(try Choices(parsing: ints(37, 38) + " 9/255").choices)
+    _ = three(begin)
+    let test = ShrinkTest.failing { candidate in
+      let source = Source.spanned(candidate)
+      let (first, second, third) = three(source)
+      let fails = second == first &+ 1 && (third == 9 || first == 0)
+      return fails ? source.typed : nil
+    }
+    let shrunk = await shrunkRelated(begin.typed, seeing: test)
+    #expect(shrunk.choices.choices.map(\.value) == [0, 1, 0])
+    #expect((shrunk.runs, shrunk.steps) == (188, 3))
+  }
+
   @Test func aLastChoiceAtItsBoundIsNotRaised() {
     #expect(raised([Choice(value: 255, bound: 255)], by: 0)?.first?.value == 255)
     #expect(raised([Choice(value: 254, bound: 255)], by: 1)?.first?.value == 255)
