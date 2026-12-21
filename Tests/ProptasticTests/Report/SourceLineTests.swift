@@ -61,6 +61,8 @@ struct SourceLineTests {
     #expect(SourceLine.statement(["{ fee }", "  .located()"], 2) == "{ fee }.located()")
     #expect(SourceLine.statement(["  f(x) { y }", "  .located()"], 2) == "f(x) { y }.located()")
     #expect(SourceLine.statement(["  a = { y }", "  .located()"], 2) == "{ y }.located()")
+    // A closure after another closure's brace starts at its own brace.
+    #expect(SourceLine.statement(["  g { x } { y }", "  .located()"], 2) == "{ y }.located()")
     #expect(SourceLine.statement(["  f (x)", "  .located()"], 2) == "(x).located()")
     // A chain longer than the most lines is read back only that far.
     let long = ["start"] + Array(repeating: "  .step()", count: SourceLine.mostLines + 2)

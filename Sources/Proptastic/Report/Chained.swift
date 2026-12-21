@@ -70,7 +70,7 @@ struct Chained {
       } else if let open = Self.opening[character], let opened = opening(at - 1, open) {
         at = open == "{" ? trailing(opened) : opened
       } else {
-        return at
+        break
       }
     }
     return at
