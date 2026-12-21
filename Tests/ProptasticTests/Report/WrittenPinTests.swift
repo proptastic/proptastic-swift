@@ -75,8 +75,16 @@ func written(_ value: Any) -> String? {
   @Test func optionalsAndTuplesAreWrittenAsSwiftWritesThem() {
     #expect(written(Optional(Int64(5)) as Any) == "Optional(5 as Int64)")
     #expect(written(Int?.none as Any) == "nil")
+    #expect(written([nil, "X"] as [String?]) == #"[nil, Optional("X")]"#)
     #expect(written((low: 1, high: "a")) == #"(low: 1, high: "a")"#)
     #expect(written((1, 2)) == "(1, 2)")
+  }
+
+  @Test func anOptionalHoldingAnOptionalIsWrittenAsSomeAsOptionalOfNilBuildsNil() {
+    #expect(written(Int??.some(nil) as Any) == ".some(nil)")
+    #expect(written(Int???.some(.some(nil)) as Any) == ".some(.some(nil))")
+    #expect(written(Int??.some(5) as Any) == ".some(Optional(5))")
+    #expect(written(Int??.none as Any) == "nil")
   }
 
   @Test func aStructIsBuiltByItsFieldsAndNamedAsTheTestNamesIt() {
