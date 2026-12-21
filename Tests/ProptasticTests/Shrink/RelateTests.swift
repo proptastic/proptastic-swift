@@ -136,7 +136,8 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
   @Test func drawsOfSeveralChoicesRelateWhereTheyDiffer() async throws {
     let pairs = domain(bytes, bytes) { first, second in [first, second] }
     let records = try await related(pairs, "3/255 40/255 9/255 40/255") { first, second in
-      (second[0] == first[0] &+ 1 && second[1] == first[1]) || (first, second) == ([3, 40], [9, 40])
+      (second[0] == first[0] &+ 1 && second[1] == first[1])
+        || (first, second) == ([3, 40], [9, 40])
     }
     #expect((records.first, records.second) == ([0, 0], [1, 0]))
   }
