@@ -123,16 +123,18 @@ public final class Source {
   /// now: what `close` ends. A source that keeps no spans gives none, which closes as nothing.
   package func open(_ label: Label, from: Int? = nil) -> Int? {
     let from = from ?? mark
-    guard let recorder, let span = recorder.open(label, from: from) else { return nil }
-    if !holes.isEmpty { openHole(span, label, from: from, depth: recorder.depth(span)) }
+    guard let span = recorder?.open(label, from: from) else { return nil }
+    if !holes.isEmpty, let depth = recorder?.depth(span) {
+      openHole(span, label, from: from, depth: depth)
+    }
     return span
   }
 
   /// Ends `span`, which `open` gave, after the last choice drawn.
   package func close(_ span: Int?) {
-    guard let span, let recorder else { return }
-    recorder.close(span, at: mark)
-    if let hole = inside { closeHole(recorder.isClosed(hole.span)) }
+    guard let span else { return }
+    recorder?.close(span, at: mark)
+    if let hole = inside, let closed = recorder?.isClosed(hole.span) { closeHole(closed) }
   }
 
   /// A value of `domain` in a span labelled `label`, from `from`, the next choice unless said.
