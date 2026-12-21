@@ -39,7 +39,7 @@ struct Unwritable: Error {}
     }
     #expect(
       listed.hasSuffix(
-        "counterexample: [$0.00, $0.05]\n"
+        "counterexample: [_, $0.05]\n"
           + "                 pin it: .example([Money(cents: 0), Money(cents: 5)])"))
   }
 

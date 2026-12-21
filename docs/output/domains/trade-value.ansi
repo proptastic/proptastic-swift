@@ -3,7 +3,7 @@
   
   [1maTradesValueIsItsQuantityTimesItsPrice()[0m [1;31mfailed[0m after 10 tries (seed [36m0x5eed[0m)
     [2mshrunk counterexample:[0m
-      [1mTrade(symbol: "AAPL", side: buy, quantity: 2148, priceInCents: 999760)[0m
+      [1mTrade(symbol: _, side: _, quantity: 2148, priceInCents: 999760)[0m
     [2mpin it:[0m
       [36m.example(Trade([0m
           [36msymbol: "AAPL",[0m

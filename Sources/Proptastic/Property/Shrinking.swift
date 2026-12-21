@@ -45,12 +45,13 @@ extension Property {
       let explained = Explained(choices: found.choices, seed: found.seed, fault: shrunk.fault)
       failure.free = await failsForAny(
         explained, redraws: run.settings.redraws, run, body)
+      failure.input.general = await general(explained, free: failure.free, run, body)
     }
     run.failed(failure, found: found)
   }
 
   /// `caught`, replayed once, then, where the run shrinks, shrunk to the smallest input that fails
-  /// the same way (E29). An input that passes when it runs again is flaky and isn't shrunk, as
+  /// the same way (E29), its draws brought together where that's smaller (decision 193). An input that passes when it runs again is flaky and isn't shrunk, as
   /// shrinking would chase noise (decision 18); a shrunk input that doesn't fail the same way when
   /// it runs again is dropped for the one found.
   func shrunk(_ caught: Caught, _ run: Run, _ body: @escaping (repeat each Value) throws -> Void)
@@ -62,7 +63,7 @@ extension Property {
       return flaky
     }
     guard run.settings.shrink else { return caught }
-    let result = await shrink(start, seeing: candidateTest(caught, run, body))
+    let result = await shrunkRelated(start, seeing: candidateTest(caught, run, body))
     let smallest = result.choices.choices
     guard let again = await trial(smallest, run, body), again.fault.same(caught.fault)
     else { return caught }

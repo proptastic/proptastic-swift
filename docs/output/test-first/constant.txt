@@ -2,6 +2,6 @@
 ↳ Expectation failed: (Int(pages) * Int(perPage) → 1) >= (Int(items) → 2)
   
   everyItemHasAPlace() failed after 1 try (seed 0x5eed)
-    shrunk counterexample: items = 2, perPage = 1
+    shrunk counterexample: items = 2, perPage = items - 1
                    pin it: .example(/* items */ 2 as Int32, /* perPage */ 1 as Int32)
                     rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'PagingTests.ConstantTests/everyItemHasAPlace\('

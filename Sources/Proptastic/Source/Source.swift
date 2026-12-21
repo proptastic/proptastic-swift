@@ -6,20 +6,24 @@
 /// `domain { source in Trade(quantity: source.draw(quantities)) }`.
 public final class Source {
   /// Where a try's choices come from.
-  private enum Origin {
+  enum Origin {
     /// Drawn afresh, leaning to small values and the largest, where bugs live.
     case random(SplitMix64)
     /// Read back from choices a try drew, each clamped to the bound it's drawn under now, then 0.
     case replay([Choice], next: Int)
   }
 
-  private var origin: Origin
+  var origin: Origin
   /// The choices drawn so far, each with its bound.
   private(set) var drawn: [Choice] = []
   /// The choices a lean wrote ahead, the next last: the flags and choices drawn next are these.
   private var written: [UInt64] = []
   /// Each draw's span, kept only on a replay the shrinker asks for.
   private var recorder: Recorder?
+  /// The parts of a replay to draw afresh, each where its span opens (decision 192).
+  var holes: [Hole] = []
+  /// The part a replay is drawing afresh now, if one is.
+  var inside: InsideHole?
   /// The draws that found an edge their domain's plain path also draws, and the plain choices.
   private var plainly = Forms()
   /// The draws whose plain path drew one of their domain's edges, and the edge's choices.
@@ -118,12 +122,22 @@ public final class Source {
   /// Opens a span labelled `label` at `from`, the next choice unless said, inside the span open
   /// now: what `close` ends. A source that keeps no spans gives none, which closes as nothing.
   package func open(_ label: Label, from: Int? = nil) -> Int? {
-    recorder?.open(label, from: from ?? mark)
+    let from = from ?? mark
+    guard let span = recorder?.open(label, from: from) else { return nil }
+    openHole(span, label, from: from)
+    return span
+  }
+
+  /// How many spans `span` is inside, where this source keeps spans.
+  func depth(_ span: Int) -> Int? {
+    recorder?.depth(span)
   }
 
   /// Ends `span`, which `open` gave, after the last choice drawn.
   package func close(_ span: Int?) {
-    if let span { recorder?.close(span, at: mark) }
+    guard let span else { return }
+    recorder?.close(span, at: mark)
+    if let hole = inside, let closed = recorder?.isClosed(hole.span) { closeHole(closed) }
   }
 
   /// A value of `domain` in a span labelled `label`, from `from`, the next choice unless said.
