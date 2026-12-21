@@ -24,7 +24,9 @@ public func emails() -> Edges<Emails<Edges<Hosts<Elements<String>>>>> {
 }
 
 /// Email addresses as `emails()` draws them, at the hosts `hosts` draws:
-/// `emails(domains(elements("test")))`.
+/// `emails(domains(elements("test")))`. A host too long to leave room for one character of local
+/// part loses leading labels, as `domains(_:)` drops them, so the email stays within 254
+/// characters.
 public func emails<H: IntoDomain>(_ hosts: H) -> Emails<H.AsDomain> where H.Value == String {
   Emails(hosts: hosts.asDomain, local: strings().matching(localPart))
 }
@@ -36,12 +38,20 @@ public struct Emails<H: Domain>: Domain where H.Value == String {
   /// The local parts.
   let local: Matching
 
-  /// A local part, then a host, the local part cut to leave room for the host.
+  /// A local part, then a host, the local part cut to leave room for the host, and a host too long
+  /// for one character of it cut to its last labels.
   public func draw(_ source: Source) -> String {
     let local = source.draw(self.local)
-    let host = source.draw(hosts)
+    let host = hostWithinEmail(source.draw(hosts))
     return localWithin(local, host) + "@" + host
   }
+}
+
+/// `host`, its leading labels dropped as `withinHost` drops them, until an email at it has room
+/// for `@` and one character of local part.
+func hostWithinEmail(_ host: String) -> String {
+  let labels = host.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+  return within(labels, most: mostEmail - 2)
 }
 
 /// As much of `local` as leaves room for `@` and `host` in an email, but at least its first

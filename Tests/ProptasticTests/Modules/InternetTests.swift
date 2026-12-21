@@ -137,6 +137,37 @@ private func smallestLines(_ domain: some Domain<String>) async -> [String] {
     #expect(localWithin(local, host(mostEmail)) == "a", "at least one character")
   }
 
+  @Test func anEmailDropsAHostsLeadingLabelsToFit() {
+    let label = { (letter: String, length: Int) in String(repeating: letter, count: length) }
+    let fits = [label("a", 63), label("b", 63), label("c", 63), label("d", 60)]
+      .joined(separator: ".")
+    #expect(fits.utf8.count == mostEmail - 2)
+    #expect(hostWithinEmail(fits) == fits, "252 leaves room for one")
+    let host = [label("a", 63), label("b", 63), label("c", 63), label("d", 61)]
+      .joined(separator: ".")
+    #expect(host.utf8.count == mostHost)
+    #expect(hostWithinEmail(host) == String(host.dropFirst(64)), "the leading label goes")
+    let two = label("a", 200) + "." + label("b", 60)
+    #expect(hostWithinEmail(two) == two, "a label stays")
+  }
+
+  /// A host of `length` characters, from 193 to 253: three labels of 63, then a top-level domain
+  /// of what's left, so an email at it has room for 61 to 0 characters of local part.
+  private static func hostOf(_ length: Int) -> String {
+    String(repeating: String(repeating: "a", count: 63) + ".", count: 3)
+      + String(repeating: "b", count: length - 192)
+  }
+
+  @Test func anEmailAtALongHostIsADotAtomWithinItsLength() throws {
+    let atom = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+"
+    let email = "\(atom)(\\.\(atom))*@\(hostPattern)"
+    let drawn = drawnValues(emails(integers().atLeast(193).atMost(253).map(Self.hostOf)))
+    #expect(try drawn.allSatisfy { address in try fullyMatches(email, address) }, "dot-atom")
+    #expect(drawn.allSatisfy { address in address.utf8.count <= mostEmail })
+    let locals = drawn.map { address in address.split(separator: "@")[0] }
+    #expect(locals.contains { local in local.contains(".") })
+  }
+
   @Test func urlsAreAsAParserLeavesThem() async throws {
     let url = try Regex(
       "(?<scheme>https?)://(?<host>\(hostPattern))(:(?<port>[0-9]+))?/(?<path>[^?#]*)"
