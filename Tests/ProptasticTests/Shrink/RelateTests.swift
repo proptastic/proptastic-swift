@@ -142,6 +142,16 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     #expect((records.first, records.second) == ([0, 0], [1, 0]))
   }
 
+  /// Lowered together at the choice where they differ, in each draw's own place: the second
+  /// draw's choices start after the first's, and its first choice can't be lowered.
+  @Test func drawsOfSeveralChoicesAreLoweredTogetherWhereTheyDiffer() async throws {
+    let pairs = domain(bytes, bytes) { first, second in [first, second] }
+    let records = try await related(pairs, "5/255 40/255 5/255 41/255") { first, second in
+      first[0] == 5 && second[0] == 5 && second[1] == first[1] &+ 1
+    }
+    #expect((records.first, records.second) == ([5, 0], [5, 1]))
+  }
+
   @Test func theLastDifferingChoiceIsWhereDrawsAreRelated() {
     let choices = { (values: [UInt64]) in values.map { Choice(value: $0, bound: 255) } }
     #expect(differing(choices([3, 40]), choices([9, 40])) == 0)

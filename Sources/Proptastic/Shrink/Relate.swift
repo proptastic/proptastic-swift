@@ -141,7 +141,8 @@ func raised(_ low: [Choice], by raise: UInt64, at: Int? = nil) -> [Choice]? {
 }
 
 /// The last place two draws of as many choices differ, or the last place when they're equal
-/// (decision 193): where a draw of several choices is raised and lowered.
+/// (decision 193): where a draw of several choices is raised and lowered. `relate` asks only of
+/// draws drawn alike, so the two are always as long.
 func differing(_ first: [Choice], _ second: [Choice]) -> Int {
-  first.indices.last { $0 < second.count && first[$0] != second[$0] } ?? max(first.count - 1, 0)
+  first.indices.last { first[$0] != second[$0] } ?? max(first.count - 1, 0)
 }
