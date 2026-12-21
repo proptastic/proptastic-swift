@@ -33,6 +33,9 @@ private func bracketed(_ items: [Spelled]) -> Spelled {
     #expect(
       three.differs(.items(open: "[", items: [.text("0"), .text("1"), .text("2")], close: "])"))
         == [])
+    #expect(
+      three.differs(.items(open: "Set([", items: [.text("0"), .text("1"), .text("2")], close: "]"))
+        == [])
     #expect(three.differs(.text("0")) == [])
     // A field's value is its only item, so the way goes through it.
     #expect(order("15").differs(order("16")) == [1, 0])
@@ -75,5 +78,9 @@ private func bracketed(_ items: [Spelled]) -> Spelled {
     let held = Spelled.field(prefix: "order: ", value: order("15"))
     #expect(held.elided([[0, 1]]).flat == #"order: Order(id: 1, quantity: _, note: "")"#)
     #expect(Spelled.text("7").elided([[0]]).flat == "7")
+    // A way into one item leaves the others' same places as they are.
+    let (one, two) = (bracketed([.text("1"), .text("2")]), bracketed([.text("3"), .text("4")]))
+    let pairs = bracketed([one, two])
+    #expect(pairs.elided([[0, 1]]).flat == "[[1, _], [3, 4]]")
   }
 }

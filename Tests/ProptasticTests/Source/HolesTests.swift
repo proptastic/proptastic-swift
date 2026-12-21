@@ -50,6 +50,14 @@ import Testing
     // A hole inside one drawn afresh isn't opened again.
     let whole = Hole(from: 0, to: 5, label: .draw, depth: 0, seed: nil)
     #expect(try drawn(text, [whole, element(2, seed: 3)]).0 == [])
+    // Nor inside one drawn as its simplest, where its first element has no flag to stop it.
+    let least = Source.holed(
+      try Choices(parsing: "7/9 1/1 8/9 0/1").choices,
+      [
+        Hole(from: 0, to: 4, label: .draw, depth: 0),
+        Hole(from: 0, to: 1, label: .element, depth: 2, seed: 3),
+      ])
+    #expect(least.draw(lists(integers(UInt32.self).atMost(9)).ofSize(atLeast: 1), in: .draw) == [0])
     // A source that keeps no spans opens none.
     let plain = Source.replay(try Choices(parsing: text))
     plain.holes = [element(2)]

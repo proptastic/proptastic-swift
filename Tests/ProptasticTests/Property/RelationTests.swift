@@ -40,6 +40,7 @@ import Testing
     #expect(nudged(choices, by: 2) == nil)
     #expect(nudged(choices, by: -4)?.map(\.value) == [3, 4])
     #expect(nudged([Choice(value: 1, bound: 9)], by: -2) == nil)
+    #expect(nudged([Choice(value: 1, bound: 9)], by: -1)?.last == Choice(value: 0, bound: 9))
     #expect(nudged([Choice(value: .max, bound: .max)], by: 1) == nil)
     #expect(nudged([], by: 0) == nil)
   }
@@ -55,5 +56,8 @@ import Testing
     #expect(kept.relation(0, 1) == nil)
     let later = Related(values: [Int32(0), Int32(0)], names: ["a", "b"], kept: [false, true])
     #expect(later.relation(0, 1) == nil)
+    // A property made without names names none of its draws.
+    let none = Related(values: [Int32(0), Int32(0)], names: [], kept: [false, false])
+    #expect(none.relation(0, 1) == nil)
   }
 }

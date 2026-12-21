@@ -2,18 +2,20 @@
 /// is a choice or two above, as a number's choices step between its signs.
 let raisings: [UInt64] = [1, 2]
 
-/// The smallest failing choices from `start` within the budget: shrunk, then, while bringing the
-/// property's draws together makes them smaller still (decision 193), shrunk again from there.
-func shrunkRelated(_ start: Typed, seeing test: ShrinkTest) async -> Shrunk {
-  var shrunk = await shrink(start, seeing: test)
+/// The smallest failing choices from `start` within `budget` runs: shrunk, then, while bringing
+/// the property's draws together makes them smaller still (decision 193), shrunk again from there.
+func shrunkRelated(
+  _ start: Typed, budget: Int = shrinkBudget, seeing test: ShrinkTest
+) async -> Shrunk {
+  var shrunk = await shrink(start, budget: budget, seeing: test)
   // Once the budget is spent, `related` tries nothing, so takes no steps, and this ends.
-  var together = await related(shrunk.choices, budget: shrinkBudget - shrunk.runs, seeing: test)
-  while together.steps > 0, shrunk.runs + together.runs < shrinkBudget {
+  var together = await related(shrunk.choices, budget: budget - shrunk.runs, seeing: test)
+  while together.steps > 0 {
     let runs = shrunk.runs + together.runs
     let steps = shrunk.steps + together.steps
-    let again = await shrink(together.choices, budget: shrinkBudget - runs, seeing: test)
+    let again = await shrink(together.choices, budget: budget - runs, seeing: test)
     shrunk = Shrunk(choices: again.choices, steps: steps + again.steps, runs: runs + again.runs)
-    together = await related(shrunk.choices, budget: shrinkBudget - shrunk.runs, seeing: test)
+    together = await related(shrunk.choices, budget: budget - shrunk.runs, seeing: test)
   }
   let steps = shrunk.steps + together.steps
   return Shrunk(choices: together.choices, steps: steps, runs: shrunk.runs + together.runs)
@@ -23,7 +25,7 @@ func shrunkRelated(_ start: Typed, seeing test: ShrinkTest) async -> Shrunk {
 /// `budget` runs of `test`: what shrinking runs once the shared passes are stuck.
 func related(_ start: Typed, budget: Int, seeing test: ShrinkTest) async -> Shrunk {
   let shrinker = Shrinker(start, budget: budget, seeing: test, nested: true)
-  while !shrinker.spent, await shrinker.relateDraws() {}
+  while await shrinker.relateDraws() {}
   return Shrunk(choices: shrinker.current, steps: shrinker.steps, runs: shrinker.runs)
 }
 
@@ -36,17 +38,15 @@ func related(_ start: Typed, budget: Int, seeing test: ShrinkTest) async -> Shru
 /// so a relation is preferred only among inputs no larger than the one shrinking found. It runs
 /// outside the shared passes, so the contract's shrink traces (decision 176) are unchanged.
 extension Shrinker {
-  /// Brings each two of the property's draws together, as `related` says.
+  /// Brings each two of the property's draws together, as `related` says: whether any step was
+  /// kept. Once the budget is spent, no candidate runs, so none is.
   func relateDraws() async -> Bool {
-    var progress = false
+    let before = steps
     let count = draws().count
     for later in 1..<max(count, 1) {
-      for earlier in 0..<later {
-        if spent { return progress }
-        progress = await relate(earlier, later) || progress
-      }
+      for earlier in 0..<later { await relate(earlier, later) }
     }
-    return progress
+    return steps > before
   }
 
   /// Where each of the property's draws is in the best so far, from its first choice to the
@@ -64,35 +64,31 @@ extension Shrinker {
   /// The draws at `earlier` and `later`, if they're drawn alike but not the same: the higher made
   /// equal to the lower, then one or two above it, else both lowered together, else the lower
   /// made its simplest and the higher equal to it or a little above.
-  private func relate(_ earlier: Int, _ later: Int) async -> Bool {
+  private func relate(_ earlier: Int, _ later: Int) async {
     let draws = draws()
-    guard later < draws.count else { return false }
     let (one, two) = (draws[earlier], draws[later])
     let (first, second) = (segment(one), segment(two))
-    guard first != second, !first.isEmpty, first.map(\.bound) == second.map(\.bound) else {
-      return false
-    }
+    guard first != second, first.map(\.bound) == second.map(\.bound) else { return }
     let (low, high) = shortlex(first, second) == .before ? (one, two) : (two, one)
     for raise in [0] + raisings {
       guard let raised = raised(segment(low), by: raise),
         shortlex(raised, segment(high)) == .before
       else { continue }
-      if await attempt(replacing: [(high, raised)]) { return true }
+      if await attempt(replacing: [(high, raised)]) { return }
     }
-    if await lowerBoth(one.upperBound - 1, two.upperBound - 1) { return true }
-    return await zeroedAndRaised(low, high)
+    if await lowerBoth(one.upperBound - 1, two.upperBound - 1) { return }
+    await zeroedAndRaised(low, high)
   }
 
   /// The lower of two draws at `low`, its choices all 0, and the higher at `high` equal to it,
   /// then one or two choices above it: where lowering both together can't reach the least pair,
   /// as a number's choices step between its signs, `a = 1, b = 2` to `a = 0, b = 1`.
-  private func zeroedAndRaised(_ low: Range<Int>, _ high: Range<Int>) async -> Bool {
+  private func zeroedAndRaised(_ low: Range<Int>, _ high: Range<Int>) async {
     let zeroed = segment(low).map { choice in Choice(value: 0, bound: choice.bound) }
     for raise in [0] + raisings {
       guard let raised = raised(zeroed, by: raise) else { continue }
-      if await attempt(replacing: [(low, zeroed), (high, raised)]) { return true }
+      if await attempt(replacing: [(low, zeroed), (high, raised)]) { return }
     }
-    return false
   }
 
   /// The best's choices in `range`.

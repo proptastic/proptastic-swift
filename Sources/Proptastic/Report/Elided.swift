@@ -63,13 +63,15 @@ extension Spelled {
   /// field as `_` after its label, `Trade(symbol: _, quantity: 2)` (decision 192).
   func elided(_ ways: [[Int]]) -> Spelled {
     guard !ways.isEmpty else { return self }
+    // The ways into the item at `place`, from it: empty for the item itself.
     let inside = { (place: Int) in
-      ways.compactMap { way in way.count > 1 && way[0] == place ? Array(way.dropFirst()) : nil }
+      ways.filter { way in way.first == place }.map { way in Array(way.dropFirst()) }
     }
     switch self {
     case .items(let open, let items, let close):
       let kept = items.enumerated().map { place, item in
-        ways.contains([place]) ? item.leftOut : item.elided(inside(place))
+        let ways = inside(place)
+        return ways.contains([]) ? item.leftOut : item.elided(ways)
       }
       return .items(open: open, items: kept, close: close)
     case .field(let prefix, let value):

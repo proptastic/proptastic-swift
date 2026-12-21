@@ -55,7 +55,7 @@ extension Property {
     let values = redrawer.values(of: redrawer.choices)
     let ways = await redrawer.partsLeftOut(besides: free)
     var general: [Spelled?] = values.indices.map { draw in
-      draw < ways.count && !ways[draw].isEmpty ? shown(values[draw]).elided(ways[draw]) : nil
+      ways[draw].isEmpty ? nil : shown(values[draw]).elided(ways[draw])
     }
     let kept = values.indices.map { draw in free.contains(draw) || general[draw] != nil }
     let said = await redrawer.related(Related(values: values, names: names, kept: kept))

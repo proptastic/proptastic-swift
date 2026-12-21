@@ -46,7 +46,7 @@ extension Redrawer {
     let (values, spans) = drawn(choices)
     let forms = values.map { value in shown(value) }
     let draws = spans.inside(nil, [.draw])
-    let freeDraws = free.filter { draw in draw < draws.count }.map { draw in draws[draw] }
+    let freeDraws = free.map { draw in draws[draw] }
     let inFree = { (span: Int) in
       freeDraws.contains { draw in
         spans.from(draw) <= spans.from(span) && spans.to(span) <= spans.to(draw)
@@ -75,14 +75,13 @@ extension Redrawer {
     let parts = (0..<spans.count).filter { span in
       guard spans.length(span) > 0, let parent = spans.parent(span) else { return false }
       switch spans.label(span) {
-      case .field: return spans.label(parent) == .record
+      case .field: return true
       case .element: return spans.label(parent) == .list
       default: return false
       }
     }
-    let outermost = parts.sorted { one, other in
-      (spans.depth(one), one) < (spans.depth(other), other)
-    }
+    // A stable sort: parts as deep keep their order.
+    let outermost = parts.sorted { one, other in spans.depth(one) < spans.depth(other) }
     return Array(outermost.prefix(mostParts))
   }
 

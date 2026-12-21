@@ -124,10 +124,13 @@ public final class Source {
   package func open(_ label: Label, from: Int? = nil) -> Int? {
     let from = from ?? mark
     guard let span = recorder?.open(label, from: from) else { return nil }
-    if !holes.isEmpty, let depth = recorder?.depth(span) {
-      openHole(span, label, from: from, depth: depth)
-    }
+    openHole(span, label, from: from)
     return span
+  }
+
+  /// How many spans `span` is inside, where this source keeps spans.
+  func depth(_ span: Int) -> Int? {
+    recorder?.depth(span)
   }
 
   /// Ends `span`, which `open` gave, after the last choice drawn.

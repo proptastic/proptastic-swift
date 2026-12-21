@@ -138,9 +138,7 @@ extension Redrawer {
   /// if none does.
   func following(_ pair: RelatedPair, _ seed: UInt64?) -> [Choice]? {
     let shrunkDraws = drawn(choices).spans
-    let spans = shrunkDraws.inside(nil, [.draw])
-    guard pair.later < spans.count else { return nil }
-    let span = spans[pair.earlier]
+    let span = shrunkDraws.inside(nil, [.draw])[pair.earlier]
     let hole = Hole(
       from: shrunkDraws.from(span), to: shrunkDraws.to(span), label: .draw, depth: 0, seed: seed)
     let source = Source.holed(choices, [hole])
@@ -149,15 +147,13 @@ extension Redrawer {
     let draws = drawn.spans.inside(nil, [.draw]).map { span in
       drawn.spans.from(span)..<drawn.spans.to(span)
     }
-    guard let wanted = pair.relation.applied(earlier), pair.later < draws.count else { return nil }
+    guard let wanted = pair.relation.applied(earlier) else { return nil }
     let fresh = Array(drawn.choices[draws[pair.earlier]])
     return nudges.lazy.compactMap { nudge -> [Choice]? in
       guard let copy = nudged(fresh, by: nudge) else { return nil }
       var candidate = drawn.choices
       candidate.replaceSubrange(draws[pair.later], with: copy)
-      let values = values(of: candidate).map(eventText)
-      let follows = values[pair.later] == wanted && values[pair.earlier] == earlier
-      return follows ? candidate : nil
+      return eventText(values(of: candidate)[pair.later]) == wanted ? candidate : nil
     }.first
   }
 }
@@ -165,10 +161,7 @@ extension Redrawer {
 /// `choices` with the last moved by `nudge`, if it stays within its bound.
 func nudged(_ choices: [Choice], by nudge: Int) -> [Choice]? {
   guard let last = choices.last else { return nil }
-  let moved =
-    nudge < 0
-    ? last.value.subtractingReportingOverflow(UInt64(-nudge))
-    : last.value.addingReportingOverflow(UInt64(nudge))
-  guard !moved.overflow, moved.partialValue <= last.bound else { return nil }
-  return choices.dropLast() + [Choice(value: moved.partialValue, bound: last.bound)]
+  let moved = Int128(last.value) + Int128(nudge)
+  guard moved >= 0, moved <= Int128(last.bound) else { return nil }
+  return choices.dropLast() + [Choice(value: UInt64(moved), bound: last.bound)]
 }

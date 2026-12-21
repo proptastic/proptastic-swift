@@ -29,14 +29,16 @@ extension Source {
     return source
   }
 
-  /// Starts drawing afresh if `span`, labelled `label`, opening at the choice `from`, `depth`
-  /// spans deep, is one of the holes: from the place it opens, as replayed.
-  func openHole(_ span: Int, _ label: Label, from: Int, depth: Int) {
+  /// Starts drawing afresh if `span`, labelled `label`, opening at the choice `from`, is one of
+  /// the holes: from the place it opens, as replayed, as deep as the hole says.
+  func openHole(_ span: Int, _ label: Label, from: Int) {
     guard inside == nil, case .replay(let choices, let next) = origin else { return }
     // The replay reads its choice `next` next, as the draw's `mark`: so `from` is the replay's
     // choice this far back from it.
     let at = next - (mark - from)
-    let matches = { (hole: Hole) in hole.from == at && hole.label == label && hole.depth == depth }
+    let matches = { (hole: Hole) in
+      hole.from == at && hole.label == label && hole.depth == self.depth(span)
+    }
     guard let place = holes.firstIndex(where: matches) else { return }
     let hole = holes.remove(at: place)
     origin = hole.seed.map { seed in .random(SplitMix64(seed: seed)) } ?? .replay([], next: 0)
@@ -48,6 +50,5 @@ extension Source {
     guard let hole = inside, closed else { return }
     origin = .replay(hole.choices, next: hole.resume)
     inside = nil
-    write([])
   }
 }

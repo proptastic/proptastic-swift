@@ -76,12 +76,11 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     // twos keeps it.
     let numbers = integers(Int32.self)
     let next = try await related(numbers, ints(37, 38)) { first, second in second == first &+ 1 }
-    #expect((next.first, next.second) == (0, 1))
+    #expect((next.first, next.second, next.runs, next.steps) == (0, 1, 8, 2))
     let least = try await related(numbers, ints(37, 38)) { first, second in
       second == first &+ 1 && first >= 20
     }
-    #expect((least.first, least.second) == (20, 21))
-    #expect(least.runs <= 20)
+    #expect((least.first, least.second, least.runs, least.steps) == (20, 21, 20, 4))
   }
 
   @Test func drawsAreLoweredByOnesWhereTwosPass() async throws {
@@ -95,7 +94,7 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     let pair = try await related(bytes, "1/255 3/255") { first, second in
       (first, second) == (1, 3) || (first, second) == (0, 1)
     }
-    #expect((pair.first, pair.second) == (0, 1))
+    #expect((pair.first, pair.second, pair.runs, pair.steps) == (0, 1, 5, 1))
   }
 
   @Test func onlyDrawsDrawnAlikeAreRelated() async throws {
@@ -122,6 +121,14 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     }
     let shrunk = await Proptastic.related(begin.typed, budget: 100, seeing: test)
     #expect(shrunk.choices.choices.map(\.value) == [3, 3])
+  }
+
+  @Test func twoDrawsOfRecordsAreRelatedWhole() async throws {
+    let pairs = domain(bytes, bytes) { first, second in [first, second] }
+    let records = try await related(pairs, "3/255 40/255 3/255 41/255") { first, second in
+      first == second || (first, second) == ([3, 40], [3, 41])
+    }
+    #expect((records.first, records.second) == ([3, 40], [3, 40]))
   }
 
   @Test func aLastChoiceAtItsBoundIsNotRaised() {
@@ -151,7 +158,17 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     }
     let shrunk = await shrunkRelated(begin.typed, seeing: test)
     #expect(shrunk.choices.choices.map(\.value) == [0, 1])
-    #expect(shrunk.runs < shrinkBudget)
+    #expect((shrunk.runs, shrunk.steps) == (275, 2))
+    // Shrinking alone takes 260 runs and no step; bringing the two together takes a step at 263
+    // and one at 268, and shrinking again and bringing together again end at 275. Within a
+    // budget, each phase has what the ones before it left.
+    let start = begin.typed.choices.map(\.value)
+    let phases = [(261, 0, start), (265, 1, [1, 3]), (270, 2, [0, 1]), (274, 2, [0, 1])]
+    for (budget, steps, values) in phases {
+      let spent = await shrunkRelated(begin.typed, budget: budget, seeing: test)
+      let reached = spent.choices.choices.map(\.value)
+      #expect((spent.runs, spent.steps, reached) == (budget, steps, values))
+    }
     let alone = await shrink(begin.typed, seeing: test)
     #expect(alone.choices.choices.map(\.value) != [0, 1])
   }
