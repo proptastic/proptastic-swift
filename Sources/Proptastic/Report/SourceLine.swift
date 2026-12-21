@@ -11,9 +11,10 @@ import Foundation
 ///
 /// Swift Testing's `#expect` shows the expression and its values itself, so only XCTest's
 /// failures get it. The statement starts at the assertion's `XCT` on its line, after a closure's
-/// opening; its lines are joined until its brackets close, without comments; one longer than
-/// ``mostLines`` ends in `…`. Where the file can't be read there's no line, and the failure is as
-/// before.
+/// opening, or, for a helper's call on a line of its own, at the receiver it's chained on
+/// (``Chained``); its lines are joined until its brackets close, without comments; one longer
+/// than ``mostLines`` ends in `…`. Where the file can't be read there's no line, and the failure is
+/// as before.
 enum SourceLine {
   /// What a source line starts with, as Swift Testing marks what it adds under an issue.
   static let mark = "↳ "
@@ -36,8 +37,7 @@ enum SourceLine {
   /// The statement at line `number` of `lines`, counted from 1, on one line; none on a blank.
   static func statement(_ lines: [String], _ number: Int) -> String? {
     guard number >= 1, number <= lines.count else { return nil }
-    var first = Substring(code(lines[number - 1]))
-    if let assertion = first.range(of: "XCT") { first = first[assertion.lowerBound...] }
+    let (number, first) = firstPart(lines, number)
     var text = first.trimmingCharacters(in: .whitespaces)
     var next = number
     while next < lines.count, next - number + 1 < mostLines, continues(text, lines[next]) {
@@ -47,6 +47,18 @@ enum SourceLine {
     let said = closed(text)
     guard !said.isEmpty else { return nil }
     return depth(said) > 0 ? said + " …" : said
+  }
+
+  /// Where the statement at line `number` of `lines` starts, and its first line's code from there:
+  /// at the assertion's `XCT` on its line; for a call on a line of its own, chained on what's
+  /// above, at the chain's receiver (``Chained``); else the line's code.
+  private static func firstPart(_ lines: [String], _ number: Int) -> (Int, Substring) {
+    let line = Substring(code(lines[number - 1]))
+    if let assertion = line.range(of: "XCT") { return (number, line[assertion.lowerBound...]) }
+    guard line.drop(while: \.isWhitespace).hasPrefix("."),
+      let start = Chained(lines, number).start
+    else { return (number, line) }
+    return (start.line, Substring(code(lines[start.line - 1])).dropFirst(start.column))
   }
 
   /// Whether the statement in `text` goes on at `line`.
