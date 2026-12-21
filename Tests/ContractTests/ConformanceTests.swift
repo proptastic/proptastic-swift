@@ -42,6 +42,18 @@ import Testing
     "C7": {
       await reported(forAll(doubles()).seed(1)) { number in #expect(!number.isInfinite) }
     },
+    "C8": {
+      let printed = [1.0e-5, 1.0e-4, 0.001, 9_999_999.0, 1.0e7, 0.300_000_000_000_000_04]
+      return await reported(forAll(lists(doubles())).example(printed).seed(1)) { numbers in
+        #expect(numbers.isEmpty)
+      }
+    },
+    "C9": {
+      let printed: [Float] = [2.441_406_2e-4, 1.0e-5, .leastNonzeroMagnitude, 1.677_721_6e7]
+      return await reported(forAll(lists(floats())).example(printed).seed(1)) { numbers in
+        #expect(numbers.isEmpty)
+      }
+    },
   ]
 
   /// The entries of the contract's `conformance.<key>`.

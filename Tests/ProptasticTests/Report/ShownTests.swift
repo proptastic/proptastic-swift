@@ -104,6 +104,18 @@ final class Account {}
     #expect(shown(Float(0.25)).flat == "0.25")
   }
 
+  /// A finite `Double` or `Float` as Java prints it (decision 195), in a failure and in what its
+  /// event reads alike; another floating-point type as its own `description` writes it.
+  @Test func aFiniteDoubleOrFloatIsShownAsJavaShowsIt() {
+    #expect(shown(1e-5).flat == "1.0E-5")
+    #expect(shown(1e-5, raw: true).flat == "1.0E-5")
+    #expect(shown(Float(1e7)).flat == "1.0E7")
+    #expect(shown(Double.leastNonzeroMagnitude).flat == "4.9E-324")
+    #expect(shown([0.0001, -0.0]).flat == "[1.0E-4, -0.0]")
+    #expect(shown(Optional(2.0) as Any).flat == "Optional(2.0)")
+    #expect(shown(CGFloat(0.0001)).flat == "0.0001")
+  }
+
   @Test func aTupleShowsItsLabelsWhereItHasThem() {
     #expect(shown((1, "a")).flat == #"(1, "a")"#)
     #expect(shown((1, "it's\u{0}")).flat == #"(1, "it's\u{0}")"#)

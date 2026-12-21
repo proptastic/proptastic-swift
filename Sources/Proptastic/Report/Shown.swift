@@ -1,8 +1,9 @@
 import Foundation
 
 /// `value` as a failure shows it to people (decision 30): a string quoted, with what a reader
-/// can't see escaped (E7); a floating-point value's infinities `Infinity` and `-Infinity` and
-/// not-a-number `NaN`, as every edition prints them (decision 117); bytes in hex, `[0xCA, 0xFE] as
+/// can't see escaped (E7); a floating-point value's infinities `Infinity` and `-Infinity`,
+/// not-a-number `NaN` and a finite `Double` or `Float`, `1.0E-5`, as Java prints them, in every
+/// edition (decisions 117 and 195); bytes in hex, `[0xCA, 0xFE] as
 /// [UInt8]` (decision 93); an array, set, dictionary, tuple, optional, struct or enum's payload
 /// item by item, so a string inside one is shown the same way, a set's items and a dictionary's
 /// entries in a stable order (E28); a `Date` as `java.time` writes an instant, to the nanosecond;
@@ -38,11 +39,18 @@ func quoted(_ value: Any) -> String? {
   }
 }
 
-/// A floating-point value that isn't a number, or is infinite, as Java prints it: `NaN`,
-/// `Infinity`, `-Infinity`; nil for anything else.
+/// A floating-point value as Java prints it (decisions 117 and 195): not-a-number and the
+/// infinities `NaN`, `Infinity` and `-Infinity`, and a finite `Double` or `Float` as
+/// ``JavaDecimal`` writes it, `1.0E-5`; nil for anything else.
 private func special(_ value: Any) -> String? {
-  guard let real = value as? any FloatingPoint, !real.isFinite else { return nil }
-  return real.isNaN ? "NaN" : real.sign == .minus ? "-Infinity" : "Infinity"
+  guard let real = value as? any FloatingPoint else { return nil }
+  if real.isNaN { return "NaN" }
+  if real.isInfinite { return real.sign == .minus ? "-Infinity" : "Infinity" }
+  return switch value {
+  case let double as Double: JavaDecimal.text(double)
+  case let float as Float: JavaDecimal.text(float)
+  default: nil
+  }
 }
 
 /// A `Date` as `java.time` writes an `Instant`, read in UTC to the nearest nanosecond, its
