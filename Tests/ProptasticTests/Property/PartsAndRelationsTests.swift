@@ -189,6 +189,13 @@ private func bit<T: FixedWidthInteger>(_ type: T.Type) -> Integers<T> {
     #expect(counterexample(said) == "Set([0, 1])")
   }
 
+  /// A part shown twice changes two items when drawn afresh, which no one `_` stands for.
+  @Test func aPartShownInTwoPlacesIsNotLeftOut() async throws {
+    let twice = forAll(lists(integers(UInt8.self)).map { xs in xs + xs })
+    let said = try await failure(twice) { xs in #expect(xs.count < 4) }
+    #expect(counterexample(said) == "[0, 0, 0, 0]")
+  }
+
   /// A value of 9 or more fails, so 20 fresh values, few of them under 9, would leave it out.
   @Test func aPartIsTriedAtItsSimplestFirst() async throws {
     let one = forAll(lists(integers(Int.self).atLeast(0).atMost(1_000_000)).ofSize(1))

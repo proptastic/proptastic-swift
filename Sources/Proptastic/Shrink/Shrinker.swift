@@ -53,7 +53,7 @@ struct ShrinkTest {
 struct Shrunk {
   let choices: Typed
   let steps: Int
-  var runs = 0
+  let runs: Int
 }
 
 /// The smallest failing choices found from `start`, which fail the property, within `budget` runs

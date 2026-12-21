@@ -39,9 +39,9 @@ extension Spelled {
   /// field a field's value is in; nil for the whole, a set's element or a dictionary's entry, whose
   /// order isn't theirs alone, or anything else.
   func elidable(_ way: [Int]) -> [Int]? {
-    guard part(way[...]) != nil, let last = way.last else { return nil }
+    guard part(ArraySlice(way)) != nil, let last = way.last else { return nil }
     let outer = Array(way.dropLast())
-    switch part(outer[...]) {
+    switch part(ArraySlice(outer)) {
     case .items(let open, let items, _): return leavesOut(items[last], from: open) ? way : nil
     case .field:
       guard let field = outer.last, case .items(let open, let items, _) = part(outer.dropLast())

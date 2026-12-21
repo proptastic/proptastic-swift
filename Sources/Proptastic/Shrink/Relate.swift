@@ -6,7 +6,8 @@ let raisings: [UInt64] = [1, 2]
 /// property's draws together makes them smaller still (decision 193), shrunk again from there.
 func shrunkRelated(_ start: Typed, seeing test: ShrinkTest) async -> Shrunk {
   var result = await shrink(start, seeing: test)
-  while result.runs < shrinkBudget {
+  // Once the budget is spent, `related` tries nothing, so takes no steps, and this ends.
+  while true {
     let together = await related(result.choices, budget: shrinkBudget - result.runs, seeing: test)
     let runs = result.runs + together.runs
     let steps = result.steps + together.steps
@@ -16,7 +17,6 @@ func shrunkRelated(_ start: Typed, seeing test: ShrinkTest) async -> Shrunk {
     let again = await shrink(together.choices, budget: shrinkBudget - runs, seeing: test)
     result = Shrunk(choices: again.choices, steps: steps + again.steps, runs: runs + again.runs)
   }
-  return result
 }
 
 /// The best from `start`, which fails, with the property's draws brought together, within
