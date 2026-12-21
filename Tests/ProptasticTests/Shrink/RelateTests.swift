@@ -15,7 +15,7 @@ private func related<D: IntoDomain>(
   let test = ShrinkTest.failing { candidate in
     let source = Source.spanned(candidate)
     let pair = draw(source)
-    return fails(pair.first, pair.second) ? source.typed : nil
+    return fails(pair.0, pair.1) ? source.typed : nil
   }
   let shrunk = await Proptastic.related(begin.typed, budget: budget, seeing: test)
   let end = draw(.replay(shrunk.choices.choices))
@@ -118,7 +118,7 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     let test = ShrinkTest.failing { candidate in
       let source = Source.spanned(candidate)
       let pair = source.draw(pairs, in: .draw)
-      return pair.first == pair.second || pair == (3, 40) ? source.typed : nil
+      return pair.0 == pair.1 || pair == (3, 40) ? source.typed : nil
     }
     let shrunk = await Proptastic.related(begin.typed, budget: 100, seeing: test)
     #expect(shrunk.choices.choices.map(\.value) == [3, 3])
@@ -147,7 +147,7 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     let test = ShrinkTest.failing { candidate in
       let source = Source.spanned(candidate)
       let pair = (source.draw(numbers, in: .draw), source.draw(numbers, in: .draw))
-      return pair.second == pair.first &+ 1 ? source.typed : nil
+      return pair.1 == pair.0 &+ 1 ? source.typed : nil
     }
     let shrunk = await shrunkRelated(begin.typed, seeing: test)
     #expect(shrunk.choices.choices.map(\.value) == [0, 1])

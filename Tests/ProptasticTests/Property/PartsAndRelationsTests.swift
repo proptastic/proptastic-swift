@@ -150,9 +150,9 @@ private func bit<T: FixedWidthInteger>(_ type: T.Type) -> Integers<T> {
     #expect(counterexample(said) == "a = 7, xs = []")
     let some = try await failure(both) { first, xs in #expect(first < 7 || xs.count < 2) }
     #expect(counterexample(some) == "a = 7, xs = [_, _]")
-    let any = forAll(
+    let twoAny = forAll(
       integers(Int32.self).named("a"), lists(integers(UInt16.self)).ofSize(2).named("xs"))
-    let kept = try await failure(any) { first, _ in #expect(first < 7) }
+    let kept = try await failure(twoAny) { first, _ in #expect(first < 7) }
     #expect(counterexample(kept) == "a = 7, xs = [0, 0]")
     #expect(kept.contains("fails for any: xs\n"))
   }
