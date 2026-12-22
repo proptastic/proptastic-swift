@@ -219,8 +219,11 @@ func runningID() throws -> String {
     #expect(try area().inputs().map(\.text) == ["1/1 3/255 0/1"])
   }
 
+  /// Seeded, so a run can't draw 50 inputs whose coin skips the refused draw.
   @Test func anInputWhoseDrawIsRefusedIsDiscarded() async throws {
-    let launch = Launch(environment: ["PROPTASTIC_FUZZ": try runningID(), "PROPTASTIC_TRIES": "50"])
+    let launch = Launch(environment: [
+      "PROPTASTIC_FUZZ": try runningID(), "PROPTASTIC_TRIES": "50", "PROPTASTIC_FUZZ_SEED": "0x7",
+    ])
     let issues = await Search.Wiring.$current.withValue(wiring) {
       await reported { reporting in
         let property = forAll(

@@ -1,0 +1,230 @@
+import Testing
+
+@testable import Proptastic
+
+/// What bringing the draws together reaches from the choices `start`, each two draws of `domain`
+/// failing where `fails` says: the values it ends at, its runs and its steps.
+private func related<D: IntoDomain>(
+  _ domain: D, _ start: String, budget: Int = 100, _ fails: @escaping (D.Value, D.Value) -> Bool
+) async throws -> Reached<D.Value> {
+  let draw = { (source: Source) in (source.draw(domain, in: .draw), source.draw(domain, in: .draw))
+  }
+  let begin = Source.spanned(try Choices(parsing: start).choices)
+  let first = draw(begin)
+  #expect(fails(first.0, first.1), "\(start) fails")
+  let test = ShrinkTest.failing { candidate in
+    let source = Source.spanned(candidate)
+    let pair = draw(source)
+    return fails(pair.0, pair.1) ? source.typed : nil
+  }
+  let shrunk = await Proptastic.related(begin.typed, budget: budget, seeing: test)
+  let end = draw(.replay(shrunk.choices.choices))
+  return Reached(first: end.0, second: end.1, runs: shrunk.runs, steps: shrunk.steps)
+}
+
+/// Where bringing two draws together ended, and what it cost.
+private struct Reached<Value> {
+  let first: Value
+  let second: Value
+  let runs: Int
+  let steps: Int
+}
+
+/// A byte, one choice.
+private var bytes: Integers<UInt8> { integers(UInt8.self) }
+
+/// The choices of two 32-bit numbers, as text: index 0 is 0, then 1, -1, 2, -2…
+private func ints(_ first: Int32, _ second: Int32) -> String {
+  let index = { (value: Int32) in value > 0 ? 2 * Int(value) - 1 : -2 * Int(value) }
+  return "\(index(first))/4294967295 \(index(second))/4294967295"
+}
+
+/// Two draws drawn alike brought together once shrinking is stuck (decision 193).
+@Suite struct RelateTests {
+  @Test func theHigherDrawIsSetEqualToTheLower() async throws {
+    let later = try await related(bytes, "3/255 40/255") { first, second in
+      first == second || (first, second) == (3, 40)
+    }
+    #expect((later.first, later.second, later.runs, later.steps) == (3, 3, 1, 1))
+    let earlier = try await related(bytes, "40/255 3/255") { first, second in
+      first == second || (first, second) == (40, 3)
+    }
+    #expect((earlier.first, earlier.second, earlier.runs, earlier.steps) == (3, 3, 1, 1))
+  }
+
+  @Test func theHigherIsSetOneOrTwoAboveTheLower() async throws {
+    let one = try await related(bytes, "3/255 40/255") { first, second in
+      second == first &+ 1 || (first, second) == (3, 40)
+    }
+    #expect((one.first, one.second) == (0, 1))
+    let two = try await related(bytes, "3/255 40/255") { first, second in
+      second == first &+ 2 || (first, second) == (3, 40)
+    }
+    #expect((two.first, two.second) == (0, 2))
+  }
+
+  @Test func aDrawIsNeverRaisedPastWhereItWas() async throws {
+    // 4 and 5: equal passes, and 6, two above, would be larger than 5.
+    let kept = try await related(bytes, "4/255 5/255") { first, second in
+      second > first && second - first <= 2 && first >= 4
+    }
+    #expect((kept.first, kept.second, kept.runs, kept.steps) == (4, 5, 6, 0))
+  }
+
+  @Test func drawsAChoiceApartAreLoweredTogether() async throws {
+    // A choice up is a number's other sign, so b = a + 1 is two choices up, and lowering both by
+    // twos keeps it.
+    let numbers = integers(Int32.self)
+    let next = try await related(numbers, ints(37, 38)) { first, second in second == first &+ 1 }
+    #expect((next.first, next.second, next.runs, next.steps) == (0, 1, 8, 2))
+    let least = try await related(numbers, ints(37, 38)) { first, second in
+      second == first &+ 1 && first >= 20
+    }
+    #expect((least.first, least.second, least.runs, least.steps) == (20, 21, 20, 4))
+  }
+
+  @Test func drawsAreLoweredByOnesWhereTwosPass() async throws {
+    let odd = try await related(bytes, "5/255 6/255") { first, second in
+      second == first &+ 1 && first % 2 == 1
+    }
+    #expect((odd.first, odd.second) == (1, 2))
+  }
+
+  @Test func theLowerIsSetToItsSimplestWhereLoweringBothCantReachIt() async throws {
+    let pair = try await related(bytes, "1/255 3/255") { first, second in
+      (first, second) == (1, 3) || (first, second) == (0, 1)
+    }
+    #expect((pair.first, pair.second, pair.runs, pair.steps) == (0, 1, 5, 1))
+  }
+
+  @Test func onlyDrawsDrawnAlikeAreRelated() async throws {
+    let same = try await related(bytes, "3/255 3/255") { _, _ in true }
+    #expect((same.first, same.second, same.runs, same.steps) == (3, 3, 0, 0))
+    let mixed = Source.spanned(try Choices(parsing: "3/255 40/65535").choices)
+    _ = (mixed.draw(bytes, in: .draw), mixed.draw(integers(UInt16.self), in: .draw))
+    let test = ShrinkTest.failing { _ in mixed.typed }
+    let shrunk = await Proptastic.related(mixed.typed, budget: 100, seeing: test)
+    #expect((shrunk.runs, shrunk.steps) == (0, 0))
+    let one = Source.spanned(try Choices(parsing: "3/255").choices)
+    _ = one.draw(bytes, in: .draw)
+    #expect(await Proptastic.related(one.typed, budget: 100, seeing: test).runs == 0)
+  }
+
+  @Test func theFieldsOfOneDrawsRecordAreItsDraws() async throws {
+    let pairs = domain(bytes, bytes) { first, second in (first, second) }
+    let begin = Source.spanned(try Choices(parsing: "3/255 40/255").choices)
+    _ = begin.draw(pairs, in: .draw)
+    let test = ShrinkTest.failing { candidate in
+      let source = Source.spanned(candidate)
+      let pair = source.draw(pairs, in: .draw)
+      return pair.0 == pair.1 || pair == (3, 40) ? source.typed : nil
+    }
+    let shrunk = await Proptastic.related(begin.typed, budget: 100, seeing: test)
+    #expect(shrunk.choices.choices.map(\.value) == [3, 3])
+  }
+
+  @Test func twoDrawsOfRecordsAreRelatedWhole() async throws {
+    let pairs = domain(bytes, bytes) { first, second in [first, second] }
+    let records = try await related(pairs, "3/255 40/255 3/255 41/255") { first, second in
+      first == second || (first, second) == ([3, 40], [3, 41])
+    }
+    #expect((records.first, records.second) == ([3, 40], [3, 40]))
+  }
+
+  /// Draws of several choices are raised and lowered at the last choice where they differ, so
+  /// two that differ in their first choice relate by it, not by their last.
+  @Test func drawsOfSeveralChoicesRelateWhereTheyDiffer() async throws {
+    let pairs = domain(bytes, bytes) { first, second in [first, second] }
+    let records = try await related(pairs, "3/255 40/255 9/255 40/255") { first, second in
+      (second[0] == first[0] &+ 1 && second[1] == first[1])
+        || (first, second) == ([3, 40], [9, 40])
+    }
+    #expect((records.first, records.second) == ([0, 0], [1, 0]))
+  }
+
+  /// Lowered together at the choice where they differ, in each draw's own place: the second
+  /// draw's choices start after the first's, and its first choice can't be lowered.
+  @Test func drawsOfSeveralChoicesAreLoweredTogetherWhereTheyDiffer() async throws {
+    let pairs = domain(bytes, bytes) { first, second in [first, second] }
+    let records = try await related(pairs, "5/255 40/255 5/255 41/255") { first, second in
+      first[0] == 5 && second[0] == 5 && second[1] == first[1] &+ 1
+    }
+    #expect((records.first, records.second) == ([5, 0], [5, 1]))
+  }
+
+  @Test func theLastDifferingChoiceIsWhereDrawsAreRelated() {
+    let choices = { (values: [UInt64]) in values.map { Choice(value: $0, bound: 255) } }
+    #expect(differing(choices([3, 40]), choices([9, 40])) == 0)
+    #expect(differing(choices([3, 40]), choices([3, 41])) == 1)
+    #expect(differing(choices([1, 2, 3]), choices([1, 2, 3])) == 2)
+    #expect(differing([], []) == 0)
+    #expect(raised(choices([3, 40]), by: 1, at: 0)?.map(\.value) == [4, 40])
+    #expect(raised(choices([3, 40]), by: 1, at: 2) == nil)
+  }
+
+  /// The byte can be 0 only once the first number is: shrinking is stuck until the two numbers are
+  /// brought together, then takes the byte down. A byte isn't drawn as a number is, so it's never
+  /// brought together with them.
+  @Test func shrinkingAgainCountsItsStepsAndRuns() async throws {
+    let numbers = integers(Int32.self)
+    let three = { (source: Source) in
+      (
+        source.draw(numbers, in: .draw), source.draw(numbers, in: .draw),
+        source.draw(bytes, in: .draw)
+      )
+    }
+    let begin = Source.spanned(try Choices(parsing: ints(37, 38) + " 9/255").choices)
+    _ = three(begin)
+    let test = ShrinkTest.failing { candidate in
+      let source = Source.spanned(candidate)
+      let (first, second, third) = three(source)
+      let fails = second == first &+ 1 && (third == 9 || first == 0)
+      return fails ? source.typed : nil
+    }
+    let shrunk = await shrunkRelated(begin.typed, seeing: test)
+    #expect(shrunk.choices.choices.map(\.value) == [0, 1, 0])
+    #expect((shrunk.runs, shrunk.steps) == (188, 3))
+  }
+
+  @Test func aLastChoiceAtItsBoundIsNotRaised() {
+    #expect(raised([Choice(value: 255, bound: 255)], by: 0)?.first?.value == 255)
+    #expect(raised([Choice(value: 254, bound: 255)], by: 1)?.first?.value == 255)
+    #expect(raised([Choice(value: 255, bound: 255)], by: 1) == nil)
+    #expect(raised([Choice(value: .max, bound: .max)], by: 1) == nil)
+    #expect(raised([], by: 1) == nil)
+  }
+
+  @Test func relatingStopsWhenItsBudgetIsSpent() async throws {
+    let spent = try await related(bytes, "100/255 101/255", budget: 1) { first, second in
+      second == first &+ 1
+    }
+    #expect(spent.runs == 1)
+    #expect((spent.first, spent.second) != (0, 1))
+  }
+
+  @Test func shrinkingGoesOnFromDrawsBroughtTogether() async throws {
+    let numbers = integers(Int32.self)
+    let begin = Source.spanned(try Choices(parsing: ints(Int32.max, Int32.min)).choices)
+    _ = (begin.draw(numbers, in: .draw), begin.draw(numbers, in: .draw))
+    let test = ShrinkTest.failing { candidate in
+      let source = Source.spanned(candidate)
+      let pair = (source.draw(numbers, in: .draw), source.draw(numbers, in: .draw))
+      return pair.1 == pair.0 &+ 1 ? source.typed : nil
+    }
+    let shrunk = await shrunkRelated(begin.typed, seeing: test)
+    #expect(shrunk.choices.choices.map(\.value) == [0, 1])
+    #expect((shrunk.runs, shrunk.steps) == (275, 2))
+    // Shrinking alone takes 260 runs and no step; bringing the two together takes a step at 263
+    // and one at 268, and shrinking again and bringing together again end at 275. Within a
+    // budget, each phase has what the ones before it left.
+    let start = begin.typed.choices.map(\.value)
+    let phases = [(261, 0, start), (265, 1, [1, 3]), (270, 2, [0, 1]), (274, 2, [0, 1])]
+    for (budget, steps, values) in phases {
+      let spent = await shrunkRelated(begin.typed, budget: budget, seeing: test)
+      let reached = spent.choices.choices.map(\.value)
+      #expect((spent.runs, spent.steps, reached) == (budget, steps, values))
+    }
+    let alone = await shrink(begin.typed, seeing: test)
+    #expect(alone.choices.choices.map(\.value) != [0, 1])
+  }
+}

@@ -5,11 +5,16 @@ struct Input {
   /// Each draw's name, or nil, one for each value.
   var names: [String?]
   var notes: [Note] = []
+  /// Each draw as the explain phase says it, where that isn't its value: `[_, _, 0]`, `a + 1`
+  /// (decisions 192 and 193); nil, or none, for the rest. The pin line keeps every value.
+  var general: [Spelled?] = []
 
-  /// Each draw as the counterexample shows it, after its name where it has one: `amount = 100`.
+  /// Each draw as the counterexample shows it, after its name where it has one: `amount = 100`;
+  /// as the explain phase says it, where it does.
   var shown: [Spelled] {
-    zip(values, names).map { value, name in
-      let form = Proptastic.shown(value)
+    zip(values, names).enumerated().map { place, draw in
+      let (value, name) = draw
+      let form = (place < general.count ? general[place] : nil) ?? Proptastic.shown(value)
       return name.map { name in .field(prefix: name + " = ", value: form) } ?? form
     }
   }
