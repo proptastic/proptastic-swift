@@ -89,11 +89,11 @@ func told<each Value>(
 
   @Test func aRandomPassOverFewValuesSaysHowToCheckThemAll() {
     #expect(
-      exhaustibleHint("fees()", tried: 100, values: 40)
-        == "fees() passed 100 tries · this draws 40 values: .exhaustively() checks them all")
+      exhaustibleHint("fees()", tried: 100, ways: 40)
+        == "fees() passed 100 tries · this draws 40 ways: .exhaustively() checks them all")
     #expect(
-      exhaustibleHint("fees()", tried: 1, values: 1)
-        == "fees() passed 1 try · this draws 1 value: .exhaustively() checks them all")
+      exhaustibleHint("fees()", tried: 1, ways: 1)
+        == "fees() passed 1 try · this draws 1 way: .exhaustively() checks them all")
   }
 
   @Test func everyValueRunsOnceInPlaceOfTheTriesAndThePassSaysSo() async {
@@ -137,13 +137,25 @@ func told<each Value>(
     #expect(
       few.lines == [
         "aRandomPassOverFewValuesHintsThenNoHintOverMany() passed 10 tries · this draws 10 "
-          + "values: .exhaustively() checks them all"
+          + "ways: .exhaustively() checks them all"
       ])
     let many = await told(forAll(Digits()).seed(0x5eed).tries(9)) { _ in }
     #expect(many.lines.isEmpty)
     let one = integers(UInt8.self).atMost(0)
     let none = await told(forAll(one).tries(0)) { _ in }
     #expect(none.lines.isEmpty && none.issues.isEmpty)
+  }
+
+  /// A byte or one of its ends is 256 values drawn 258 ways: the hint counts the ways, each a try
+  /// `.exhaustively()` runs, so it never says there are more values than there are (decision 196).
+  @Test func theHintCountsTheWaysTheDrawsGoNotTheirValues() async {
+    let byteOrAnEnd = oneOf(integers(UInt8.self), elements(UInt8(0), 255))
+    let passed = await told(forAll(byteOrAnEnd).seed(0x5eed).tries(300)) { _ in }
+    #expect(
+      passed.lines == [
+        "theHintCountsTheWaysTheDrawsGoNotTheirValues() passed 300 tries · this draws 258 ways: "
+          + ".exhaustively() checks them all"
+      ])
   }
 
   /// Steps' runs aren't values a stateful test has `.exhaustively()` for: a pass over few says
@@ -164,18 +176,18 @@ func told<each Value>(
     #expect(
       painted.lines == [
         "\u{1b}[1m\(name)\u{1b}[0m \u{1b}[32mpassed\u{1b}[0m 10 tries · \u{1b}[2mthis draws 10 "
-          + "values:\u{1b}[0m \u{1b}[36m.exhaustively()\u{1b}[0m \u{1b}[2mchecks them all\u{1b}[0m"
+          + "ways:\u{1b}[0m \u{1b}[36m.exhaustively()\u{1b}[0m \u{1b}[2mchecks them all\u{1b}[0m"
       ])
   }
 
   @Test func aLineOfAnotherShapeIsntPaintedAsTheHint() {
     for line in [
-      "x passed 1 try · this draws 1 value: .exhaustively() checks them ALL",
-      "x passes 1 try · this draws 1 value: .exhaustively() checks them all",
-      "x passed 1 try, this draws 1 value: .exhaustively() checks them all",
+      "x passed 1 try · this draws 1 way: .exhaustively() checks them ALL",
+      "x passes 1 try · this draws 1 way: .exhaustively() checks them all",
+      "x passed 1 try, this draws 1 way: .exhaustively() checks them all",
       "x passed 1 try · it draws 1 value: .exhaustively() checks them all",
-      "x passed 1 try · this draws 1 value .exhaustively() checks them all",
-      " passed 1 try · this draws 1 value: .exhaustively() checks them all",
+      "x passed 1 try · this draws 1 way .exhaustively() checks them all",
+      " passed 1 try · this draws 1 way: .exhaustively() checks them all",
       "passed",
     ] {
       #expect(Shapes.exhaustible(line) == nil, "\(line)")

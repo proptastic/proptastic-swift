@@ -37,8 +37,8 @@ enum Shapes {
     return Colour.code(Colour.bold, name) + " " + failed(middle) + painted + after
   }
 
-  /// A random pass whose draws have no more values than its tries, `few() passed 100 tries ·
-  /// this draws 40 values: .exhaustively() checks them all`, painted: the name bold, `passed`
+  /// A random pass whose draws have no more ways to go than its tries, `few() passed 100 tries ·
+  /// this draws 40 ways: .exhaustively() checks them all`, painted: the name bold, `passed`
   /// green, the hint dim but for the word that runs them all, cyan. Nil for a line of no such
   /// shape.
   static func exhaustible(_ line: String) -> String? {
