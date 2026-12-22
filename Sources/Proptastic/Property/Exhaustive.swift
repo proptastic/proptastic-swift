@@ -52,11 +52,13 @@ func passedEvery(_ property: String, ran: Int, discarded: Int) -> String {
   return "\(property) passed every value, all \(grouped(ran))\(discards)"
 }
 
-/// `fee() passed 100 tries · this draws 40 values: .exhaustively() checks them all`: the hint a
-/// random pass gives when its draws have no more values than it tried.
-func exhaustibleHint(_ property: String, tried: Int, values: Int) -> String {
+/// `fee() passed 100 tries · this draws 40 ways: .exhaustively() checks them all`: the hint a
+/// random pass gives when its draws have no more ways to go than it tried. A way is a sequence of
+/// choices, one try of `.exhaustively()`, and two can draw one value, so it never says values
+/// (decision 196).
+func exhaustibleHint(_ property: String, tried: Int, ways: Int) -> String {
   "\(property) passed \(counted(tried, "try", "tries")) · this draws "
-    + "\(counted(values, "value", "values")): .exhaustively() checks them all"
+    + "\(counted(ways, "way", "ways")): .exhaustively() checks them all"
 }
 
 extension Property {
@@ -91,6 +93,6 @@ extension Property {
     guard count.tried > 0, unit == .tries, let all = self.every(most: count.tried) else {
       return nil
     }
-    return exhaustibleHint(run.shown, tried: count.tried, values: all.count)
+    return exhaustibleHint(run.shown, tried: count.tried, ways: all.count)
   }
 }
