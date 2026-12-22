@@ -80,11 +80,12 @@ func told<each Value>(
     #expect(everyValue(odd, most: 100) == nil)
   }
 
-  @Test func aPassOfEveryValueSaysSoAndWhatItDiscarded() {
-    #expect(passedEvery("sides()", ran: 1, discarded: 0) == "sides() passed every value, all 1")
+  @Test func aPassOfEveryValueCountsTheWaysAndWhatItDiscarded() {
+    #expect(passedEvery("sides()", ran: 1, discarded: 0) == "sides() passed the 1 way it draws")
+    #expect(passedEvery("sides()", ran: 2, discarded: 0) == "sides() passed all 2 ways it draws")
     #expect(
       passedEvery("sides()", ran: 24_000, discarded: 2_000)
-        == "sides() passed every value, all 24,000 · 2,000 discarded")
+        == "sides() passed all 24,000 ways it draws · 2,000 discarded")
   }
 
   @Test func aRandomPassOverFewValuesSaysHowToCheckThemAll() {
@@ -108,7 +109,7 @@ func told<each Value>(
     #expect(seen.all.prefix(2) == ["false 0", "false 1"])
     #expect(
       lines == [
-        "everyValueRunsOnceInPlaceOfTheTriesAndThePassSaysSo() passed every value, all 18 · 2 "
+        "everyValueRunsOnceInPlaceOfTheTriesAndThePassSaysSo() passed all 18 ways it draws · 2 "
           + "discarded"
       ])
   }
@@ -156,6 +157,16 @@ func told<each Value>(
         "theHintCountsTheWaysTheDrawsGoNotTheirValues() passed 300 tries · this draws 258 ways: "
           + ".exhaustively() checks them all"
       ])
+  }
+
+  /// A byte or one of its ends is 256 values drawn 258 ways: a pass of every value counts the ways
+  /// it ran, as the hint does, so it never says there are more values than there are (decision
+  /// 198).
+  @Test func anExhaustivePassCountsTheWaysNotTheValues() async {
+    let byteOrAnEnd = oneOf(integers(UInt8.self), elements(UInt8(0), 255))
+    let passed = await told(forAll(byteOrAnEnd).exhaustively()) { _ in }
+    #expect(
+      passed.lines == ["anExhaustivePassCountsTheWaysNotTheValues() passed all 258 ways it draws"])
   }
 
   /// Steps' runs aren't values a stateful test has `.exhaustively()` for: a pass over few says

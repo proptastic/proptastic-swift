@@ -1,2 +1,2 @@
 followed model Calendar.isLeap 1.0.0 on 3,000 tries (command) · outcomes leap 727 · common 2,273
-everyYear() passed every value, all 3,000
+everyYear() passed all 3,000 ways it draws
