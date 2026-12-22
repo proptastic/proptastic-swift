@@ -82,13 +82,24 @@ struct Anything: Domain {
   }
 
   @Test func onlyAsManyRedrawsAsAskedAreMade() async throws {
-    // The shrunk input's try is the first call, the first draw's one redraw the second; a third
-    // would pass.
+    // The shrunk input's try is the first call, the first draw's simplest value and its one
+    // redraw the second and third; a fourth would pass.
     let calls = Calls()
     let free = try await forAll(Digits(), Digits()).failingForAny("0/9 0/9", redraws: 1) { _, _ in
-      if calls.next() < 2 { throw Broke() }
+      if calls.next() < 3 { throw Broke() }
     }
     #expect(free == ["value 1 of 2"])
+  }
+
+  @Test func theSimplestValueIsATryMore() async throws {
+    // With one redraw, a draw that fails at its simplest value and passes at its fresh one
+    // mattered: the simplest value's try comes before the fresh ones, not in place of one
+    // (decision 197).
+    let pair = forAll(Digits(), Digits())
+    let free = try await pair.failingForAny("1/9 0/9", redraws: 1) { low, high in
+      if low >= 1 && high == 0 { throw Broke() }
+    }
+    #expect(free.isEmpty)
   }
 
   @Test func rejectedTriesArentCountedAndFewerThanHalfCountedSayNothing() async throws {

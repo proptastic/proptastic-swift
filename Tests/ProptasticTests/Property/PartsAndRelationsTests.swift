@@ -109,6 +109,18 @@ private func bit<T: FixedWidthInteger>(_ type: T.Type) -> Integers<T> {
     #expect(free.contains("fails for any: b, c\n"))
   }
 
+  /// Five waits that must add up to less than 9 ms shrink to `[0, 0, 0, 0, 9]`, and hardly a fresh
+  /// five adds up to less, so fresh draws alone said the waits didn't matter. Their simplest
+  /// value, five 0s, passes, and is tried first (decision 197): they mattered, and their parts
+  /// are checked instead, the last wait the one that does.
+  @Test func aDrawThatFailsFromAThresholdUpMattered() async throws {
+    let waits = lists(integers(Int32.self).atLeast(0).atMost(100)).ofSize(5).named("waits")
+    let property = forAll(waits, integers(Int32.self).atLeast(0).atMost(1_000).named("retries"))
+    let said = try await failure(property) { waits, _ in #expect(waits.reduce(0, +) < 9) }
+    #expect(counterexample(said) == "waits = [_, _, _, _, 9], retries = 0")
+    #expect(fact("fails for any:", said) == "retries")
+  }
+
   /// At most four relations are checked: past them, a draw that follows another is said as it is.
   /// Each check between draws that must be 0 doesn't hold, and draws of other types aren't checked.
   @Test func atMostFourRelationsAreChecked() async throws {

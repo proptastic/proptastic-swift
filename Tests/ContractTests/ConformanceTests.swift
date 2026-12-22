@@ -54,6 +54,10 @@ import Testing
         #expect(numbers.isEmpty)
       }
     },
+    "C10": {
+      let waits = lists(integers(Int32.self).atLeast(0).atMost(100)).ofSize(5)
+      return await reported(forAll(waits).seed(1)) { waits in #expect(waits.reduce(0, +) < 9) }
+    },
   ]
 
   /// The entries of the contract's `conformance.<key>`.
