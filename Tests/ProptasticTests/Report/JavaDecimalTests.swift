@@ -90,6 +90,13 @@ import Testing
     #expect(JavaDecimal(description: "120") == JavaDecimal(12, times10ToThe: 1))
   }
 
+  /// Swift never writes such a description, but a part that isn't a number reads as 0.
+  @Test func aMalformedDescriptionsPartReadsAsZero() {
+    #expect(JavaDecimal(description: "3ex") == JavaDecimal(3, times10ToThe: 0))
+    #expect(JavaDecimal(description: "x.5") == JavaDecimal(0, times10ToThe: -1))
+    #expect(JavaDecimal(description: "x") == JavaDecimal(0, times10ToThe: 0))
+  }
+
   @Test func aDecimalsTrailingZerosMoveIntoItsExponent() {
     let decimal = JavaDecimal(1200, times10ToThe: -5)
     #expect(decimal.significand == 12)
