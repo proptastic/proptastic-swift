@@ -37,6 +37,17 @@ private func drawnValues() -> [Any] {
   return types.flatMap { numbers in numbers } + held
 }
 
+/// The numbers of `type` either side of where its literals change: its zeros, its least subnormal
+/// and normal, one, its greatest, and its specials, both signs of each.
+private func numbers<Real: BinaryFloatingPoint>(_ type: Real.Type) -> [Any] {
+  let edges: [Real] = [
+    0, .leastNonzeroMagnitude, .leastNonzeroMagnitude.nextUp, .leastNormalMagnitude / 2,
+    .leastNormalMagnitude.nextDown, .leastNormalMagnitude, .leastNormalMagnitude.nextUp,
+    Real(1).nextDown, 1, Real(1).nextUp, .greatestFiniteMagnitude, .infinity,
+  ]
+  return edges.flatMap { edge in [edge, -edge] } + [Real.nan]
+}
+
 /// A Swift program printing each of `pins` as ``printed(_:)`` does, a function to each thousand
 /// so none is too long to compile quickly.
 private func program(_ pins: [String]) -> String {
@@ -66,25 +77,36 @@ private func run(_ arguments: [String]) throws -> (status: Int32, said: String) 
   return (process.terminationStatus, String(bytes: said, encoding: .utf8) ?? "")
 }
 
-/// Every pin line a whole number can be written in builds that number again (decision 188):
-/// each is compiled by `swiftc` and run, and must print the value that was drawn, its type and
-/// number both, so a pin naming the wrong bound, cast to the wrong type or missing a cast fails.
+/// Compiles the pin of each of `values` with `swiftc`, warnings as errors, and runs it: each must
+/// print the value that was drawn, its type and number both, so a pin naming the wrong bound, cast
+/// to the wrong type or missing a cast fails, as does one swiftc warns about.
+private func expectPinsBuild(_ values: [Any]) throws {
+  let pins = try values.map { value in try #require(Writer().source(value)?.flat) }
+  let folder = scratch()
+  let source = folder.appendingPathComponent("pins.swift")
+  try Data(program(pins).utf8).write(to: source)
+  let binary = folder.appendingPathComponent("pins").path
+  let compiled = try run([
+    "swiftc", "-swift-version", "6", "-warnings-as-errors", source.path, "-o", binary,
+  ])
+  try #require(compiled.status == 0, "\(compiled.said.prefix(2_000))")
+  let ran = try run([binary])
+  let lines = ran.said.split(separator: "\n").map(String.init)
+  #expect(lines.count == values.count)
+  for (value, (pin, line)) in zip(values, zip(pins, lines)) where printed(value) != line {
+    Issue.record("\(pin) printed \(line), not \(printed(value))")
+  }
+}
+
+/// Every pin line a number can be written in builds that number again, without a warning.
 @Suite struct PinsCompileTests {
   @Test func everyPinOfAWholeNumberCompilesToTheNumberDrawn() throws {
-    let values = drawnValues()
-    let pins = try values.map { value in try #require(Writer().source(value)?.flat) }
-    let folder = scratch()
-    let source = folder.appendingPathComponent("pins.swift")
-    try Data(program(pins).utf8).write(to: source)
-    let binary = folder.appendingPathComponent("pins").path
-    let compiled = try run(["swiftc", "-swift-version", "6", source.path, "-o", binary])
-    try #require(compiled.status == 0, "\(compiled.said.prefix(2_000))")
-    let ran = try run([binary])
-    let lines = ran.said.split(separator: "\n").map(String.init)
-    #expect(lines.count == values.count)
-    for (value, (pin, line)) in zip(values, zip(pins, lines)) where printed(value) != line {
-      Issue.record("\(pin) printed \(line), not \(printed(value))")
-    }
+    try expectPinsBuild(drawnValues())
+  }
+
+  @Test func everyPinOfAFloatingPointNumberCompilesToTheNumberDrawn() throws {
+    let values = numbers(Double.self) + numbers(Float.self)
+    try expectPinsBuild(values)
   }
 
   @Test func theCounterexampleLineShowsThePinLessItsCast() {

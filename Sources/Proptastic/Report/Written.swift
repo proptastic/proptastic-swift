@@ -123,7 +123,8 @@ private func bracketed(_ items: [Spelled], as name: String = "") -> Spelled {
 /// by its name, `Int64.min`, one near a power of two in hex, `0xFFFF_FFFF as UInt64` (decision
 /// 188), any other of a type but `Int` with its type, `50 as Int64`; a floating-point type's
 /// not-a-number and infinities by their names, `Double.nan`, and a value of a type but `Double`
-/// with its type, `1.5 as Float`. Nil for anything else.
+/// with its type, `1.5 as Float`, or read from its text when it's subnormal, `Float("1e-45")!`. Nil
+/// for anything else.
 private func literal(_ value: Any) -> String? {
   if let text = quoted(value) { return text }
   return switch value {
@@ -135,13 +136,16 @@ private func literal(_ value: Any) -> String? {
 }
 
 /// `value` as a literal of its type: `Double.nan`, `-Float.infinity`, `1.5 as Float`, or `1.5`
-/// for a `Double`.
+/// for a `Double`. A subnormal of a type but `Double` is read from its text, `Float("1e-45")!`, as
+/// swiftc warns that the literal `1e-45 as Float` underflows, and a pin must build where warnings
+/// are errors.
 private func floatingPoint<Real: BinaryFloatingPoint>(_ value: Real) -> String {
   let name = String(describing: Real.self)
   if value.isNaN { return name + ".nan" }
   if value.isInfinite { return (value.sign == .minus ? "-" : "") + name + ".infinity" }
   let digits = String(describing: value)
-  return Real.self == Double.self ? digits : "\(digits) as \(name)"
+  if Real.self == Double.self { return digits }
+  return value.isSubnormal ? "\(name)(\"\(digits)\")!" : "\(digits) as \(name)"
 }
 
 /// Foundation's values proptastic draws, built exactly: a `Date` from its interval, a `UUID` and a
