@@ -6,9 +6,15 @@
 # Swift again, where a change can move what it prints, as a page's code and captures must be the
 # same on both. The library built for iOS, tvOS, watchOS, visionOS and Android, as the Swift
 # Package Index builds it. And swift-syntax's range, the package built and the macros tested at
-# its lowest and highest, on both toolchains and on a Mac. Macs are few and slow to come, so a
-# pull request takes one only for a job its change can move (`changes`); a push to main runs them
-# all. Actions and images are pinned to a digest: a tag can be moved.
+# its lowest and highest, on both toolchains and on a Mac. Actions and images are pinned to a
+# digest: a tag can be moved.
+#
+# Macs are few and slow to come, so a pull request takes one only for a job its change can move
+# (`changes`), and a push to main takes none, as its pull request has just run them. Every night,
+# at 04:37 UTC, main runs every job, so two changes that break a Mac only together show by
+# morning, as does a new runner image. By hand too, as a release does before its tag (RELEASING.md):
+#
+#   gh workflow run ci.yml --ref main
 name: CI
 
 on:
@@ -17,6 +23,9 @@ on:
   pull_request:
   merge_group:
     types: [checks_requested]
+  schedule:
+    - cron: "37 4 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -204,8 +213,9 @@ jobs:
   #   library  the library's builds: its sources, its manifest
   #   tests    the tests there: the library, the tests, the recipes, swift-syntax's script
   #   docs     what the docs' Swift prints: the docs, the library, the recipes
-  # This workflow moves them all, and a push to main always runs them all, as does a change whose
-  # paths can't all be listed. The paths come from the API, so nothing is checked out.
+  # This workflow moves them all, and the nightly and a run by hand run them all, as does a change
+  # whose paths can't all be listed. A push to main runs none: its pull request did, and the
+  # nightly will. The paths come from the API, so nothing is checked out.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -244,7 +254,10 @@ jobs:
                 [ "$(wc -l < files.txt)" -lt 300 ] && listed=true
               ;;
           esac
-          if [ "$listed" = true ]; then
+          if [ "$EVENT" = push ]; then
+            library=false tests=false docs=false
+            echo "A push to main leaves the Macs to the nightly."
+          elif [ "$listed" = true ]; then
             grep -qE "$LIBRARY" files.txt || library=false
             grep -qE "$TESTS" files.txt || tests=false
             grep -qE "$DOCS" files.txt || docs=false
