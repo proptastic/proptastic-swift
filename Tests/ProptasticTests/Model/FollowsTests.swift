@@ -148,7 +148,8 @@ private var years: Property<UInt64> { forAll(Digits()) }
         failure.hasPrefix(
           "does not follow model Counter 0.1.0 (command)\nmodel Counter said [1, 2, 3, 4], code "
             + "said [1, 2, 3, 0] (outcome counted)\n"), "seed \(seed): \(failure)")
-      #expect(failure.contains("  shrunk counterexample: [0, 0, 0, 0]\n"), "seed \(seed)")
+      // Any four fail, so each element is left out (decision 192).
+      #expect(failure.contains("  shrunk counterexample: [_, _, _, _]\n"), "seed \(seed)")
     }
   }
 

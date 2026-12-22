@@ -3,7 +3,7 @@
   
   aTradesValueIsItsQuantityTimesItsPrice() failed after 10 tries (seed 0x5eed)
     shrunk counterexample:
-      Trade(symbol: "AAPL", side: buy, quantity: 2148, priceInCents: 999760)
+      Trade(symbol: _, side: _, quantity: 2148, priceInCents: 999760)
     pin it:
       .example(Trade(
           symbol: "AAPL",

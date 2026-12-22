@@ -2,6 +2,6 @@
 ↳ Expectation failed: (Int(pages) * Int(perPage) → 1) >= (Int(items) → 2)
   
   [1meveryItemHasAPlace()[0m [1;31mfailed[0m after 1 try (seed [36m0x5eed[0m)
-    [2mshrunk counterexample:[0m [1mitems = 2, perPage = 1[0m
+    [2mshrunk counterexample:[0m [1mitems = 2, perPage = items - 1[0m
                    [2mpin it:[0m [36m.example(/* items */ 2 as Int32, /* perPage */ 1 as Int32)[0m
                     [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'PagingTests.ConstantTests/everyItemHasAPlace\('[0m

@@ -69,6 +69,14 @@ struct Spans: Equatable, Sendable {
   /// What kind of draw the span is.
   func label(_ span: Int) -> Label { spans[span].label }
 
+  /// The span it's inside, nil for one outside any.
+  func parent(_ span: Int) -> Int? { spans[span].parent }
+
+  /// How many spans it's inside: 0 for one outside any.
+  func depth(_ span: Int) -> Int {
+    sequence(first: span) { inner in spans[inner].parent }.reduce(-1) { depth, _ in depth + 1 }
+  }
+
   /// The spans labelled one of `kinds` drawn straight inside `parent`, one of these spans, or
   /// outside any span where it's nil, in the order drawn.
   func inside(_ parent: Int?, _ kinds: [Label]) -> [Int] {
@@ -131,6 +139,12 @@ struct Recorder {
       if open == span { break }
     }
   }
+
+  /// How many spans `span` is inside.
+  func depth(_ span: Int) -> Int { spans(end: 0).depth(span) }
+
+  /// Whether `span` has ended.
+  func isClosed(_ span: Int) -> Bool { spans[span].to != nil }
 
   /// The spans so far, each still open ending at `end`.
   func spans(end: Int) -> Spans {
