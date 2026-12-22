@@ -3,9 +3,7 @@
   
   [1maLongOrderStaysUnderAMillion()[0m [1;31mfailed[0m after 1 try (seed [36m0x5eed[0m)
     [2mshrunk counterexample:[0m
-      [1m[50000, 50000, 50000, 50000, 50000, 50000, 50000, 50000, 50000, 550000][0m
-    [2mfails for any:[0m
-      [1mthe value[0m
+      [1m[_, _, _, _, _, _, _, _, _, 550000][0m
     [2mpin it:[0m
       [36m.example([50000, 50000, 50000, 50000, 50000, 50000, 50000, 50000, 50000, 550000])[0m
     [2mrerun:[0m
