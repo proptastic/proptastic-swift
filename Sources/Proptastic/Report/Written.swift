@@ -136,16 +136,16 @@ private func literal(_ value: Any) -> String? {
 }
 
 /// `value` as a literal of its type: `Double.nan`, `-Float.infinity`, `1.5 as Float`, or `1.5`
-/// for a `Double`. A subnormal of a type but `Double` is read from its text, `Float("1e-45")!`, as
-/// swiftc warns that the literal `1e-45 as Float` underflows, and a pin must build where warnings
-/// are errors.
+/// for a `Double`. A subnormal is read from its text, `Double("5e-324")!`, as swiftc warns that its
+/// literal underflows, and a pin must build where warnings are errors: a `Float`'s everywhere, and
+/// a `Double`'s on Intel, where literals are read as `Float80` first.
 private func floatingPoint<Real: BinaryFloatingPoint>(_ value: Real) -> String {
   let name = String(describing: Real.self)
   if value.isNaN { return name + ".nan" }
   if value.isInfinite { return (value.sign == .minus ? "-" : "") + name + ".infinity" }
   let digits = String(describing: value)
-  if Real.self == Double.self { return digits }
-  return value.isSubnormal ? "\(name)(\"\(digits)\")!" : "\(digits) as \(name)"
+  if value.isSubnormal { return "\(name)(\"\(digits)\")!" }
+  return Real.self == Double.self ? digits : "\(digits) as \(name)"
 }
 
 /// Foundation's values proptastic draws, built exactly: a `Date` from its interval, a `UUID` and a

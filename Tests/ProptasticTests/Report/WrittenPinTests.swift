@@ -53,12 +53,13 @@ func written(_ value: Any) -> String? {
     #expect(written(-Float.infinity) == "-Float.infinity")
   }
 
-  @Test func aSubnormalFloatIsReadFromItsTextAsItsLiteralWarns() {
+  @Test func aSubnormalIsReadFromItsTextAsItsLiteralWarns() {
     #expect(written(Float.leastNonzeroMagnitude) == #"Float("1e-45")!"#)
     #expect(written(-Float.leastNormalMagnitude.nextDown) == #"Float("-1.1754942e-38")!"#)
     #expect(written(Float.leastNormalMagnitude) == "1.1754944e-38 as Float")
     #expect(written(Float(0)) == "0.0 as Float")
-    #expect(written(Double.leastNonzeroMagnitude) == "5e-324")
+    #expect(written(Double.leastNonzeroMagnitude) == #"Double("5e-324")!"#)
+    #expect(written(Double.leastNormalMagnitude) == "2.2250738585072014e-308")
   }
 
   @Test func textAndTruthAreWrittenAsTheirLiterals() {
