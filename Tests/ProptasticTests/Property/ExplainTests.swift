@@ -95,8 +95,8 @@ struct Anything: Domain {
     // With one redraw, a draw that fails at its simplest value and passes at its fresh one
     // mattered: the simplest value's try comes before the fresh ones, not in place of one
     // (decision 197).
-    let free = try await forAll(Digits(), Digits()).failingForAny("1/9 0/9", redraws: 1) {
-      low, high in
+    let pair = forAll(Digits(), Digits())
+    let free = try await pair.failingForAny("1/9 0/9", redraws: 1) { low, high in
       if low >= 1 && high == 0 { throw Broke() }
     }
     #expect(free.isEmpty)
