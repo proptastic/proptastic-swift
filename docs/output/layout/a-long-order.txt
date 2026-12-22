@@ -3,9 +3,7 @@
   
   aLongOrderStaysUnderAMillion() failed after 1 try (seed 0x5eed)
     shrunk counterexample:
-      [50000, 50000, 50000, 50000, 50000, 50000, 50000, 50000, 50000, 550000]
-    fails for any:
-      the value
+      [_, _, _, _, _, _, _, _, _, 550000]
     pin it:
       .example([50000, 50000, 50000, 50000, 50000, 50000, 50000, 50000, 50000, 550000])
     rerun:

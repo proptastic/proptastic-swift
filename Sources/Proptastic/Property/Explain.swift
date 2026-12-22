@@ -11,8 +11,9 @@ struct Explained {
 
 extension Property {
   /// The places of the draws of `shrunk` that fail whatever their value, in order (decision 60):
-  /// each draw in turn drawn afresh `redraws` times, the others held at the choices shrinking
-  /// left them, each draw's fresh values from a stream of its own keyed on the run's seed.
+  /// each draw in turn drawn as its simplest value (decision 197), then afresh `redraws` times,
+  /// the others held at the choices shrinking left them, each draw's fresh values from a stream
+  /// of its own keyed on the run's seed.
   func failsForAny(
     _ shrunk: Explained, redraws: Int, _ run: Run,
     _ body: @escaping (repeat each Value) throws -> Void
@@ -28,16 +29,18 @@ extension Property {
     return free
   }
 
-  /// Whether the check fails as `fault` does on every counted try of `redrawing`, at least half
-  /// of them counted: a try a filter or an assumption rejects isn't counted.
+  /// Whether the check fails as `fault` does on every counted try of `redrawing`, its simplest
+  /// value's and each fresh one's, at least half of `count` counted: a try a filter or an
+  /// assumption rejects isn't counted.
   private func alwaysFails(
     _ redrawing: Redrawing, as fault: Fault, _ run: Run,
     _ body: @escaping (repeat each Value) throws -> Void
   ) async -> Bool {
     var redrawing = redrawing
     var counted = 0
-    for _ in 0..<redrawing.count {
-      let sources = redrawing.next()
+    // The draw's simplest value first, which shrinking passed by where it could, then fresh ones.
+    for attempt in 0...redrawing.count {
+      let sources = attempt == 0 ? redrawing.simplest() : redrawing.next()
       let input = drawing(Apart(sources))
       guard sources.allSatisfy({ $0.rejected == nil }) else { continue }
       switch await run.attempt(nil, { try body(repeat each input) }) {
@@ -89,7 +92,8 @@ func redrawStream(_ seed: Seed, place: Int) -> SplitMix64 {
   SplitMix64(seed: mixed(seed.value ^ explainKey) &+ UInt64(place))
 }
 
-/// One draw drawn afresh, `count` times, from `stream`, the others held at their choices.
+/// One draw drawn as its simplest value, then afresh, `count` times, from `stream`, the others
+/// held at their choices.
 struct Redrawing {
   /// Each draw's choices, as shrinking left them.
   let held: [Choices]
@@ -97,6 +101,14 @@ struct Redrawing {
   let place: Int
   var stream: SplitMix64
   let count: Int
+
+  /// The sources of the simplest value's try: each draw's held choices, but every choice 0 for
+  /// `place`. It takes nothing from `stream`, so the fresh tries draw as they did before.
+  func simplest() -> [Source] {
+    var sources = held.map(Source.replay)
+    sources[place] = .replay([Choice]())
+    return sources
+  }
 
   /// The sources of the next try: each draw's held choices, but a fresh one for `place`.
   mutating func next() -> [Source] {
