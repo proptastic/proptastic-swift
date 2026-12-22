@@ -187,7 +187,8 @@ struct Heard {
     #expect(said.notes.isEmpty)
     #expect(
       said.lines == [
-        "everyValueRunWithSomeDiscardedIsNoBudgetsDoing() passed every value, all 9 · 1 discarded"
+        "everyValueRunWithSomeDiscardedIsNoBudgetsDoing() passed all 9 ways it draws · 1 "
+          + "discarded"
       ])
   }
 }

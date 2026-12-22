@@ -45,11 +45,13 @@ func tooManyValues(_ property: String) -> String {
     + "\(grouped(mostValues)): bound them, or draw them at random"
 }
 
-/// `sidesAgree() passed every value, all 24 · 2 discarded`: what a pass of every value checked,
-/// the discarded ones those a filter or an assumption rejected.
+/// `sidesAgree() passed all 24 ways it draws · 2 discarded`: what a pass of every value checked,
+/// the discarded ones those a filter or an assumption rejected. It counts ways, as the hint does,
+/// since two can draw one value (decision 198).
 func passedEvery(_ property: String, ran: Int, discarded: Int) -> String {
+  let ways = ran == 1 ? "the 1 way it draws" : "all \(grouped(ran)) ways it draws"
   let discards = discarded == 0 ? "" : " · \(grouped(discarded)) discarded"
-  return "\(property) passed every value, all \(grouped(ran))\(discards)"
+  return "\(property) passed \(ways)\(discards)"
 }
 
 /// `fee() passed 100 tries · this draws 40 ways: .exhaustively() checks them all`: the hint a
@@ -65,7 +67,7 @@ extension Property {
   /// Every value its draws take, once each, in place of random tries, after any corpus entries:
   /// the seed draws nothing (decision 47). Draws with more than 100,000 values are refused,
   /// naming the most; a filter's or an assumption's rejected values count among them. A pass says
-  /// `<test> passed every value, all <n>`.
+  /// `<test> passed all <n> ways it draws`.
   ///
   /// ```swift
   /// await forAll(integers(UInt8.self)).exhaustively().check { byte in
