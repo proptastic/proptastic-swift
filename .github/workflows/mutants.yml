@@ -5,9 +5,10 @@
 # - A pull request, or a merge queue entry, mutates only the lines it changed and fails on a miss
 #   that isn't in the baseline (`--since` with `--fail-on-new`). A change with no mutant on its
 #   lines builds nothing and passes.
-# - Every night, and by hand, main runs every mutant: no new miss, and the score at or above the
-#   floor below, the score the code had when the floor was set. A floor is never lowered; raise it
-#   as tests catch more. Its report is kept as an artifact.
+# - Every night, main runs two of 32 shares of every mutant, side by side, chosen by the day, so the
+#   whole package is run every 16 nights: no new miss, and each share's score at or above the floor
+#   below, the score the code had when the floor was set. A floor is never lowered; raise it as
+#   tests catch more. Each share's report is kept as an artifact. By hand, any night's two shares.
 #
 # A new miss is fixed with a test, or for a case that can't happen, `mutastic ignore` with a
 # reason, which is Brian's to accept. The baseline is never rewritten to take a miss in.
@@ -26,6 +27,10 @@ on:
   schedule:
     - cron: "41 4 * * *"
   workflow_dispatch:
+    inputs:
+      night:
+        description: "The night of 16 whose two shares to run, 1 to 16; empty for tonight's"
+        required: false
 
 permissions:
   contents: read
@@ -34,8 +39,8 @@ env:
   MUTASTIC_NATIVE_VERSION: 1.5.3
 
 # A pull request's new push cancels the run for its last one, which no one will read. A merge
-# queue entry has a group of its own, so it is never cancelled nor kept waiting. The whole runs of
-# a branch share one group: one runs, and only the newest waits behind it.
+# queue entry has a group of its own, so it is never cancelled nor kept waiting. A branch's nightly
+# runs share one group: one runs, and only the newest waits behind it.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'merge_group' && format('queue-{0}', github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -45,7 +50,7 @@ jobs:
   mutants:
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
-    # As long as the whole run's: a mutant that makes a loop run forever is stopped at five times
+    # Longer than most changes need: a mutant that makes a loop run forever is stopped at five times
     # each test that reaches it, and shrinking's code is reached by dozens, so the shrinker's ~600
     # mutants, ~90 of them loops, ran past 30 minutes with nothing missed. Every miss still fails.
     # The filtered-integer pass (decision 183) adds loops of its own: its pull request's run, the
@@ -67,8 +72,8 @@ jobs:
       # its mutants.
       - run: apt-get install -y -qq --no-install-recommends default-jre-headless > /dev/null
       - run: echo "PROPTASTIC_TEST_TLC=$(sh scripts/tlc.sh "$RUNNER_TEMP/tlc")" >> "$GITHUB_ENV"
-      # main's newest build, which the whole runs save; a pull request may read main's cache, and
-      # only the whole runs save one.
+      # main's newest build, which the nightly shares save; a pull request may read main's
+      # cache, and only the shares save one.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .build/mutastic/
@@ -80,11 +85,18 @@ jobs:
         env:
           BASE: ${{ github.event.merge_group.base_sha || format('origin/{0}', github.base_ref) }}
 
-  # Every mutant, every night and by hand.
-  whole:
+  # Two shares of 32, each night: the night's, so 16 nights run them all. In one job, every mutant
+  # was cut at 60 minutes every night: 40 mutants when it was written, they were 9,100 on 22 Dec
+  # 2026. A share is about 285, after the 15 to 20 minutes that building the package and running
+  # each test once for coverage take.
+  share:
     if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        of-the-night: [1, 2]
     container:
       image: swift:6.2-noble@sha256:27e5cc21c07d96c69772d5ac5051c96fbb5c0ea4732ffcc598f173d8a29e4670
     env:
@@ -92,6 +104,13 @@ jobs:
       # Set on 12 Dec 2026 from the first pull request's whole run: 40 mutants, 40 caught.
       FLOOR: 100
     steps:
+      - id: tonight
+        run: |
+          night=${CHOSEN:-$(( $(date -u +%s) / 86400 % 16 + 1 ))}
+          echo "share=$(( (night - 1) * 2 + OF_THE_NIGHT ))" >> "$GITHUB_OUTPUT"
+        env:
+          CHOSEN: ${{ inputs.night }}
+          OF_THE_NIGHT: ${{ matrix.of-the-night }}
       - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl git jq > /dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -110,21 +129,26 @@ jobs:
           restore-keys: |
             mutastic-${{ hashFiles('Package.swift', 'Package.resolved') }}-
             mutastic-
-      # No new miss. --fail-on-new sets the threshold aside, so the run's events, with its score,
-      # go to a file for the floor below.
-      - run: mutastic run . --fail-on-new --format=jsonl > events.jsonl
+      # No new miss. --fail-on-new sets the threshold aside, so the floor is checked below, on the
+      # events the share keeps. At 100, a floor holds for the whole only if it holds for each share.
+      - run: mutastic run . --shard="$SHARE"/32 --fail-on-new
+        env:
+          SHARE: ${{ steps.tonight.outputs.share }}
       - name: Score floor
         if: success() || failure()
-        run: sh scripts/score-floor.sh events.jsonl "$FLOOR"
+        run: sh scripts/score-floor.sh ".build/mutastic/shares/$SHARE-of-32/events.jsonl" "$FLOOR"
+        env:
+          SHARE: ${{ steps.tonight.outputs.share }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: success() || failure()
+        # Kept even when the job is cut: what a share finished says where the time went.
+        if: always()
         with:
-          name: mutation-report-${{ github.run_attempt }}
-          path: |
-            events.jsonl
-            .build/mutastic/mutation.*
+          name: share-${{ steps.tonight.outputs.share }}-${{ github.run_attempt }}
+          path: .build/mutastic/shares/${{ steps.tonight.outputs.share }}-of-32/
+          include-hidden-files: true
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: success() || failure()
+        # One share saves, so a night adds one entry, not two alike.
+        if: matrix.of-the-night == 1 && (success() || failure())
         with:
           path: .build/mutastic/
           key: mutastic-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ github.run_id }}
