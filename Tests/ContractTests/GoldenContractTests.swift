@@ -5,7 +5,8 @@ import Testing
 
 /// The contract's golden entries the stores' and domains' own tests don't already read: the
 /// choices a reader refuses and what the golden ids' choices draw (the `goldenIds` binding, E23),
-/// the calendar's anchor and window, and the whole-number scalars' simplest values and edges.
+/// the calendar's anchor and window, the whole-number scalars' simplest values and edges, and how
+/// a `Double` and a `Float` print.
 @Suite struct GoldenContractTests {
   let contract: [String: Any]
 
@@ -78,6 +79,23 @@ import Testing
       let simplest = try #require(row["simplest"] as? String, "\(type)")
       let edges = try #require(row["edges"] as? [String], "\(type)")
       #expect([simplest] + edges == simplestAndEdges, "\(type)")
+    }
+  }
+
+  /// Each golden of `scalars.printed`, a `Double` or `Float` by its bits, prints as the contract
+  /// says, in the counterexample (decision 195).
+  @Test func everyPrintedScalarIsTheContracts() throws {
+    let golden = try #require(try at("scalars", "printed", "golden") as? [[String: String]])
+    #expect(golden.count >= 43)
+    for entry in golden {
+      let hex = try #require(entry["bits"]?.dropFirst(2), "\(entry)")
+      let bits = try #require(UInt64(hex, radix: 16), "\(entry)")
+      let value: Any =
+        switch entry["scalar"] {
+        case "f64": Double(bitPattern: bits)
+        default: Float(bitPattern: try #require(UInt32(exactly: bits), "\(entry)"))
+        }
+      #expect(shown(value).flat == entry["text"], "\(entry)")
     }
   }
 }
