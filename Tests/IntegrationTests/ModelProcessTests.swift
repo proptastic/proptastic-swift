@@ -85,7 +85,7 @@ private final class Said: @unchecked Sendable {
     #expect(said.count == 2)
     #expect(
       said.last?.hasSuffix(
-        " passed 20 tries · this draws 10 values: .exhaustively() checks them all") == true)
+        " passed 20 tries · this draws 10 ways: .exhaustively() checks them all") == true)
     #expect(claim.hasPrefix("followed model Doubling on 20 tries (command) · outcomes even "))
   }
 

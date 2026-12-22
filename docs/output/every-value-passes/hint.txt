@@ -1,1 +1,1 @@
-aFeeIsNeverMoreThanALot() passed 100 tries · this draws 20 values: .exhaustively() checks them all
+aFeeIsNeverMoreThanALot() passed 100 tries · this draws 20 ways: .exhaustively() checks them all

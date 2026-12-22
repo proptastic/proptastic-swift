@@ -36,7 +36,7 @@ private var years: Property<UInt64> { forAll(Digits()) }
     let claim = try #require(told.first)
     #expect(
       told.last == "aPassSaysWhatItFollowedHowOftenEachOutcomeCameUpAndHowSure() passed 20 tries · "
-        + "this draws 10 values: .exhaustively() checks them all")
+        + "this draws 10 ways: .exhaustively() checks them all")
     let first = claim.split(separator: "\n")[0]
     #expect(
       first.hasPrefix(
