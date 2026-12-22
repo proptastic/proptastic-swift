@@ -38,8 +38,13 @@ It needs node, git with the tags, curl and tar, and writes nothing tracked.
    and deletes them ([changes/README.md](changes/README.md)); and the release notes,
    `release-notes/X.Y.Z.md`, written from that section ([Release notes](#release-notes)). Its
    description says what `just release-check X.Y.Z` printed.
-2. **The tag,** once the pull request is merged and its commit is green, on the squash commit:
+2. **The tag,** once the pull request is merged and its commit is green, on the squash commit. A
+   push to main runs no job on a Mac, so first run them all by hand, and check the run is of the
+   release commit and green:
    ```sh
+   gh workflow run ci.yml --ref main
+   gh run list --workflow ci.yml --event workflow_dispatch --limit 1 \
+     --json headSha,status,conclusion,url
    git tag vX.Y.Z <release commit> && git push origin vX.Y.Z
    ```
 3. **The GitHub release,** titled `vX.Y.Z`, its notes `release-notes/X.Y.Z.md` and a link to
