@@ -6,8 +6,9 @@
 # Swift again, where a change can move what it prints, as a page's code and captures must be the
 # same on both. The library built for iOS, tvOS, watchOS, visionOS and Android, as the Swift
 # Package Index builds it. And swift-syntax's range, the package built and the macros tested at
-# its lowest and highest, on both toolchains and on a Mac. Actions and images are pinned to a
-# digest: a tag can be moved.
+# its lowest and highest, on both toolchains and on a Mac. Macs are few and slow to come, so a
+# pull request takes one only for a job its change can move (`changes`); a push to main runs them
+# all. Actions and images are pinned to a digest: a tag can be moved.
 name: CI
 
 on:
@@ -67,6 +68,8 @@ jobs:
   # XCTest tests, under SwiftPM, on the newest macOS image. A runner image can't be pinned.
   macos:
     name: macos (xctest)
+    needs: changes
+    if: needs.changes.outputs.tests == 'true'
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -78,9 +81,14 @@ jobs:
   # every device of the system (`generic/platform=…`), strict. None lets a program start another,
   # so there TLC, Lake, models and crash replays say so when asked, and the rest is the library
   # macOS and Linux have; this holds it to building there, as nothing else here does.
+  #
+  # Its checks are required, by the names its matrix gives. A matrix job skipped by an `if:` of its
+  # own is never expanded, so those names would never report and the pull request would wait for
+  # good. So where the change can't move it, each still runs, on Linux, and does nothing.
   apple:
     name: apple (${{ matrix.system }})
-    runs-on: macos-26
+    needs: changes
+    runs-on: ${{ needs.changes.outputs.library == 'true' && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -97,9 +105,14 @@ jobs:
     env:
       PROPTASTIC_STRICT: "1"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: xcodebuild -version
-      - run: >-
+      - if: needs.changes.outputs.library != 'true'
+        run: echo "Nothing here changes what the library builds from, so it isn't built."
+      - if: needs.changes.outputs.library == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.library == 'true'
+        run: xcodebuild -version
+      - if: needs.changes.outputs.library == 'true'
+        run: >-
           xcodebuild -skipMacroValidation -skipPackagePluginValidation
           -derivedDataPath "$RUNNER_TEMP/derived" build -scheme proptastic-Package
           -destination "$DESTINATION"
@@ -160,28 +173,39 @@ jobs:
           END: ${{ matrix.end }}
 
   # The same ends on a Mac, with Xcode's toolchain, where SwiftPM may take a prebuilt swift-syntax
-  # in place of building it, and the macros' plugin runs as macOS runs it.
+  # in place of building it, and the macros' plugin runs as macOS runs it. Required, so where the
+  # change can't move it, it runs on Linux and does nothing, as `apple` does.
   syntax-macos:
     name: syntax (macOS, ${{ matrix.end }})
-    runs-on: macos-26
+    needs: changes
+    runs-on: ${{ needs.changes.outputs.tests == 'true' && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         end: [lowest, highest]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: swift --version
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - if: needs.changes.outputs.tests != 'true'
+        run: echo "Nothing here changes the package or its tests, so they aren't run."
+      - if: needs.changes.outputs.tests == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.tests == 'true'
+        run: swift --version
+      - if: needs.changes.outputs.tests == 'true'
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: just@1.59.0
-      - run: just syntax "$END"
+      - if: needs.changes.outputs.tests == 'true'
+        run: just syntax "$END"
         env:
           END: ${{ matrix.end }}
 
-  # Whether the change can move what the docs' Swift prints on a Mac: the docs, the library, its
-  # manifest, the recipes, or this workflow. A push to main always runs it. The paths come from
-  # the API, so nothing is checked out.
+  # Which of the jobs on a Mac the change can move:
+  #   library  the library's builds: its sources, its manifest
+  #   tests    the tests there: the library, the tests, the recipes, swift-syntax's script
+  #   docs     what the docs' Swift prints: the docs, the library, the recipes
+  # This workflow moves them all, and a push to main always runs them all, as does a change whose
+  # paths can't all be listed. The paths come from the API, so nothing is checked out.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -189,6 +213,8 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      library: ${{ steps.paths.outputs.library }}
+      tests: ${{ steps.paths.outputs.tests }}
       docs: ${{ steps.paths.outputs.docs }}
     steps:
       - id: paths
@@ -199,8 +225,12 @@ jobs:
           COUNT: ${{ github.event.pull_request.changed_files }}
           BASE: ${{ github.event.merge_group.base_sha }}
           HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          LIBRARY: '^(Sources/.*|Package\.(swift|resolved)|\.github/workflows/ci\.yml)$'
+          TESTS: '^(Sources/.*|Tests/.*|Package\.(swift|resolved)|justfile|scripts/syntax-check\.sh|\.github/workflows/ci\.yml)$'
           DOCS: '^(docs/.*|Sources/.*|contract/v1\.json|Package\.(swift|resolved)|justfile|scripts/lean-models\.sh|\.github/workflows/ci\.yml)$'
         run: |
+          library=true
+          tests=true
           docs=true
           listed=false
           case $EVENT in
@@ -215,14 +245,15 @@ jobs:
               ;;
           esac
           if [ "$listed" = true ]; then
+            grep -qE "$LIBRARY" files.txt || library=false
+            grep -qE "$TESTS" files.txt || tests=false
             grep -qE "$DOCS" files.txt || docs=false
             echo "The change touches:"
             sed 's/^/  /' files.txt
           else
-            echo "Every path counts here, so the docs run on a Mac."
+            echo "Every path counts here, so every job on a Mac runs."
           fi
-          echo "docs on a Mac: $docs"
-          echo "docs=$docs" >> "$GITHUB_OUTPUT"
+          printf 'library=%s\ntests=%s\ndocs=%s\n' "$library" "$tests" "$docs" | tee -a "$GITHUB_OUTPUT"
 
   # The docs' Swift on a Mac, with Xcode's toolchain: every snippet built and run, and every
   # capture the same as Linux's, as they're held to one file (`just docs`).
