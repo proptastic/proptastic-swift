@@ -209,6 +209,25 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     #expect((shrunk.runs, shrunk.steps) == (188, 3))
   }
 
+  /// 1 and 0, brought together at the end, are what changing two places at once has two moves for:
+  /// tried once shrinking is stuck there, not straight after the step that reached them.
+  @Test func twoPlacesChangeOnlyOnceBringingTogetherIsStuck() async throws {
+    let numbers = integers(Int32.self)
+    let begin = Source.spanned(try Choices(parsing: ints(Int32.max, Int32.max - 1)).choices)
+    let fails = { (source: Source) in
+      let (first, second) = (source.draw(numbers, in: .draw), source.draw(numbers, in: .draw))
+      return first > 0 && second == first - 1
+    }
+    #expect(fails(begin))
+    let test = ShrinkTest.failing { candidate in
+      let source = Source.spanned(candidate)
+      return fails(source) ? source.typed : nil
+    }
+    let shrunk = await shrunkRelated(begin.typed, seeing: test)
+    #expect(shrunk.choices.choices.map(\.value) == [1, 0])
+    #expect((shrunk.runs, shrunk.steps) == (279, 2))
+  }
+
   @Test func aLastChoiceAtItsBoundIsNotRaised() {
     #expect(raised([Choice(value: 255, bound: 255)], by: 0)?.first?.value == 255)
     #expect(raised([Choice(value: 254, bound: 255)], by: 1)?.first?.value == 255)

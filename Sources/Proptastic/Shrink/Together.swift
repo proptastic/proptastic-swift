@@ -62,7 +62,7 @@ extension Shrinker {
     // `kept` of the most steps kept back: 0 moves every step, `most` none.
     let moved = { (kept: UInt64) async -> Bool in
       let by = (most - kept) * step
-      let raised = by > bound - two ? bound : two + by
+      let raised = two + min(by, bound - two)
       return await self.attempt(values: [(first, one - by), (next, raised)])
     }
     if await moved(0) { return true }
