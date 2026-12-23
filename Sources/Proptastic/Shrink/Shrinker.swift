@@ -15,6 +15,17 @@ let itemLabels: [Label] = [.element, .entry, .step]
 /// failed the same way.
 struct ShrinkTest {
   let run: ([Choice]) async -> Ran
+  /// Runs a tree of branches, each read from its own choices: one that can't replay a tree says
+  /// it passed.
+  var runBranches: (Branches) async -> Ran = { _ in .passed(nil) }
+
+  /// A test that runs what each candidate replays as, a tree of branches too, handed a source
+  /// that reads it afresh each time.
+  static func replaying(_ test: @escaping (() -> Source) async -> Ran) -> ShrinkTest {
+    ShrinkTest(
+      run: { candidate in await test { .spanned(candidate) } },
+      runBranches: { candidate in await test { .branched(candidate) } })
+  }
 
   /// A test that says what a candidate drew only where it failed the same way, nil where it
   /// passed or failed otherwise: one whose passing candidates draw nothing the shrinker can see.

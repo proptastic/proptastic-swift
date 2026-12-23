@@ -99,10 +99,10 @@ extension Property {
   ) -> ShrinkTest {
     let candidates = RunTwice()
     let checks = checksAgain(run)
-    return ShrinkTest { candidate in
-      let (drew, tried) = await tried(candidate, run, body)
+    return .replaying { source in
+      let (drew, tried) = await tried(source(), run, body)
       if checks, candidates.due() {
-        let again = await trial(candidate, run, body)
+        let again = await self.tried(source(), run, body).trial
         if let what = differs(tried?.fault, again?.fault), candidates.differed() {
           run.ranDifferently(
             "a candidate while shrinking \(what) when run again from the same choices")

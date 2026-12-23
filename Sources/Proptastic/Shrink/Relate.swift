@@ -8,11 +8,13 @@ let raisings: [UInt64] = [1, 2]
 let relatedEvery = 500
 
 /// The smallest failing choices from `start` within `budget` runs: shrunk, then, while bringing
-/// the property's draws together (decision 193), or changing two places at once (decision 202),
-/// makes them smaller still, shrunk again from there.
+/// the property's draws together (decision 193), changing two places at once (decision 202), or
+/// changing a recursive value's shape (decision 207) makes them smaller still, shrunk again from
+/// there. A recursive value takes up to twice the budget, as its shape has many changes to try.
 func shrunkRelated(
-  _ start: Typed, budget: Int = shrinkBudget, seeing test: ShrinkTest
+  _ start: Typed, budget most: Int = shrinkBudget, seeing test: ShrinkTest
 ) async -> Shrunk {
+  let budget = Branches(start) == nil ? most : most * 2
   var shrunk = Shrunk(choices: start, steps: 0, runs: 0)
   var steps: Int
   repeat {
@@ -23,7 +25,10 @@ func shrunkRelated(
     if shrunk.steps == steps {
       shrunk = shrunk.then(await together(shrunk.choices, budget: left(), seeing: test))
     }
-    // Once the budget is spent, neither tries anything, so neither takes a step.
+    if shrunk.steps == steps {
+      shrunk = shrunk.then(await reshaped(shrunk.choices, budget: left(), seeing: test))
+    }
+    // Once the budget is spent, none tries anything, so none takes a step.
   } while shrunk.steps != steps
   return shrunk
 }

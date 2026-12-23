@@ -79,15 +79,14 @@ extension Property {
   func trial(
     _ choices: [Choice], _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
   ) async -> Trial? {
-    await tried(choices, run, body).trial
+    await tried(.spanned(choices), run, body).trial
   }
 
-  /// One try of the check on what `choices` draw, keeping each draw's span: what it drew, failing
-  /// or not, up to any filter that rejected it, and the trial, if it failed.
+  /// One try of the check on what `source` draws, a replay that keeps each draw's span: what it
+  /// drew, failing or not, up to any filter that rejected it, and the trial, if it failed.
   func tried(
-    _ choices: [Choice], _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
+    _ source: Source, _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
   ) async -> (drew: Typed, trial: Trial?) {
-    let source = Source.spanned(choices)
     let input = draw(source)
     guard source.refusal == nil, source.rejected == nil,
       case .failed(let fault) = await run.attempt(

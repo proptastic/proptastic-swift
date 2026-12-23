@@ -19,6 +19,15 @@ func addsAndClears() -> Steps<Int32> {
 /// What a check holds of a value: that it's even.
 func isEven(_ number: Int32) -> Bool { number % 2 == 0 }
 
+/// The contract's value told how many branches are left.
+private func toldWhatIsLeft() -> Recursive<Int32> {
+  recursive(1) { left, inner in
+    domain { source in
+      left == 0 ? source.draw(integers(Int32.self)) : source.draw(inner(left - 1))
+    }
+  }
+}
+
 @Suite struct SpanTests {
   /// The contract's examples a Swift test can't draw yet: none, every one is held.
   static let awaiting: [String] = []
@@ -33,6 +42,12 @@ func isEven(_ number: Int32) -> Bool { number % 2 == 0 }
     "sets(integers())": { try spans(sets(integers(Int32.self)), $0) },
     "optionals(integers())": { try spans(optionals(integers(Int32.self)), $0) },
     "integers().filter(even)": { try spans(integers(Int32.self).filter(isEven), $0) },
+    "recursive(integers(), inner -> domain(inner, inner, sum))": {
+      try spans(recursive(integers(Int32.self)) { inner in domain(inner, inner, into: &+) }, $0)
+    },
+    "recursive(1, (left, inner) -> left == 0 ? integers() : inner(left - 1))": {
+      try spans(toldWhatIsLeft(), $0)
+    },
     "steps(start).step(\"add\", integers(), add).step(\"clear\", clear)": {
       try spans(StepsDomain(steps: addsAndClears()), $0)
     },
@@ -58,7 +73,7 @@ func isEven(_ number: Int32) -> Bool { number % 2 == 0 }
       #expect(try draw(choices) == example["spans"] as? String, "\(domain) from \(choices)")
       checked += 1
     }
-    #expect(checked == 13)
+    #expect(checked == 15)
   }
 
   @Test func theLabelsAreTheContracts() throws {
