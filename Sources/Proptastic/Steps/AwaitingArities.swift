@@ -5,13 +5,13 @@
 
 extension Steps {
   /// A step named `name` with nothing to draw, which awaits: `.step("refresh") { cache in await
-  /// cache.refresh() }`. Taken one at a time, it runs on a thread of proptastic's own while the
-  /// run waits for it. On threads, each thread's steps run in a task of their own, and every
-  /// suspension of a step, of its `async let`s and task groups' children, and of the default
-  /// actors it calls is a point (S13); a `Task { … }`, a detached task, the main actor and an actor
-  /// with an executor of its own run outside the schedule, and a sleep comes back by a timer,
-  /// which a schedule may not replay. Every thread's task runs on one thread of proptastic's, so
-  /// `Thread.current` is the same in each, and a lock isn't a point there: wait with `await`.
+  /// cache.refresh() }`. Taken one at a time, it runs on a thread of proptastic's own while the run
+  /// waits for it. On threads, each thread's steps run in a task of their own, and every suspension
+  /// of a step, of its `async let`s and task groups' children, and of the default actors it calls
+  /// is a point; a `Task { … }`, a detached task, the main actor and an actor with an executor of
+  /// its own run outside the schedule, and a sleep comes back by a timer, which a schedule may not
+  /// replay. Every thread's task runs on one thread of proptastic's, so `Thread.current` is the
+  /// same in each, and a lock isn't a point there: wait with `await`.
   public func step(_ name: String, take: @escaping (inout S) async throws -> Void) -> Self {
     adding(name, awaiting: take)
   }

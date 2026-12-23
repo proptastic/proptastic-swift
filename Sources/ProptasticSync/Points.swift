@@ -1,10 +1,9 @@
 import Synchronization
 
 /// What `ProptasticSync`'s types call so that steps on threads can switch inside the code under
-/// test (decisions 39 and 65, E22): Swift has no agent to rewrite code, so the code imports
-/// `ProptasticSync` in place of `Synchronization` under `#if PROPTASTIC`, and each of its types
-/// calls the schedule here before what it does. proptastic's steps on threads give it; nothing
-/// else does.
+/// test: Swift has no agent to rewrite code, so the code imports `ProptasticSync` in place of
+/// `Synchronization` under `#if PROPTASTIC`, and each of its types calls the schedule here before
+/// what it does. proptastic's steps on threads give it; nothing else does.
 ///
 /// Off a schedule there are none, and each type does the plain thing at its plain cost: one look
 /// at a task-local. On one, a call is a point where another thread may go on, and a lock another

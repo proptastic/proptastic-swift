@@ -14,14 +14,14 @@ let zoneNames = [
 /// Those the machine's tz database has, which is every one but on a system cut down to a few.
 private let listedZones = zoneNames.compactMap(TimeZone.init(identifier:))
 
-/// Region zones, each a `TimeZone`, from the contract's list, UTC first, so a counterexample
+/// Region zones, each a `TimeZone`, from a fixed list, UTC first, so a counterexample
 /// shrinks toward UTC: zones with summer time an hour, half an hour, or, as Dublin's rules say, the
 /// winter's way round; zones that aren't a whole hour from UTC; and zones whose rules changed
 /// lately. In `dateTimes().inZones(zones())` a zone's changes of offset are edges.
 ///
 /// Their rules are Foundation's copy of the tz database, which a system update changes, so the same
 /// seed can draw another moment on another machine: a failure that drew one names the copy's
-/// version, `tzdb: 2026e` (decision 91). ``offsets()`` never changes.
+/// version, `tzdb: 2026e`. ``offsets()`` never changes.
 ///
 /// ```swift
 /// await forAll(dateTimes().inZones(zones())).check { zoned in

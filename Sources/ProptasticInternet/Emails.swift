@@ -6,11 +6,11 @@ let localPart = #"[a-z0-9!#$%&'*+/=?^_`{|}~-]{1,16}(\.[a-z0-9!#$%&'*+/=?^_`{|}~-
 /// The most characters an email has, as a forward or reverse path allows.
 let mostEmail = 254
 
-/// Email addresses that RFC 5322's dot-atom and HTML's valid email address both accept (decision
-/// 94): a local part of letters, digits, `!#$%&'*+/=?^_{|}~-` and the backtick, in up to three
-/// atoms between dots, then `@` and a host name as `domains()` draws it. No quoted local part,
-/// comment or address literal, which many validators refuse. At most 254 characters. A
-/// counterexample shrinks toward `a@a.com`. Provisional (decision 83).
+/// Email addresses that RFC 5322's dot-atom and HTML's valid email address both accept: a local
+/// part of letters, digits, `!#$%&'*+/=?^_{|}~-` and the backtick, in up to three atoms between
+/// dots, then `@` and a host name as `domains()` draws it. No quoted local part, comment or address
+/// literal, which many validators refuse. At most 254 characters. A counterexample shrinks toward
+/// `a@a.com`. Provisional: a minor release may change what's drawn.
 ///
 /// ```swift
 /// await forAll(emails()).check { email in

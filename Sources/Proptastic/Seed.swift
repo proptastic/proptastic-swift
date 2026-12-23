@@ -1,5 +1,5 @@
 /// The number every random try of a property is drawn from, printed and read as `0x` and hex
-/// digits, as a failure prints it: `0x5eed` (decision 11).
+/// digits, as a failure prints it: `0x5eed`.
 public struct Seed: Hashable, Sendable, CustomStringConvertible {
   /// The seed's 64 bits.
   public let value: UInt64

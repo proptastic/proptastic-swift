@@ -1,9 +1,8 @@
 extension Domain {
   /// This domain, its values written on a failure's pin line as `form` says, for a type proptastic
-  /// can't write itself (decision 95): `moneys.writtenAs { money in "Money(cents: \(money.cents))"
-  /// }`, so the pin is `.example(Money(cents: 1))` rather than the seed, and a list, set,
-  /// dictionary, optional, tuple or struct holding it pins too. The counterexample line shows the
-  /// value as before.
+  /// can't write itself: `moneys.writtenAs { money in "Money(cents: \(money.cents))" }`, so the pin
+  /// is `.example(Money(cents: 1))` rather than the seed, and a list, set, dictionary, optional,
+  /// tuple or struct holding it pins too. The counterexample line shows the value as before.
   ///
   /// It draws exactly as this domain does, so no seed, id, corpus entry or shrink changes. The
   /// form is asked only when a pin line is written, never on a passing try, and one that throws

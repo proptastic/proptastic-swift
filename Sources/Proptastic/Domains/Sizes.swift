@@ -118,17 +118,17 @@ extension SizedDomain {
     resized(sizing.of(lower: count, upper: count, written: "ofSize(\(count))"))
   }
 
-  /// `count` or more elements (S3): at most 100 or twice `count`, whichever is more.
+  /// `count` or more elements: at most 100 or twice `count`, whichever is more.
   public func ofSize(atLeast count: Int) -> Self {
     resized(sizing.of(lower: count, upper: nil, written: "ofSize(atLeast: \(count))"))
   }
 
-  /// `count` or fewer elements (S3).
+  /// `count` or fewer elements.
   public func ofSize(atMost count: Int) -> Self {
     resized(sizing.of(lower: nil, upper: count, written: "ofSize(atMost: \(count))"))
   }
 
-  /// From `least` to `most` elements (S3): `.ofSize(atLeast: 1, atMost: 50)`.
+  /// From `least` to `most` elements: `.ofSize(atLeast: 1, atMost: 50)`.
   public func ofSize(atLeast least: Int, atMost most: Int) -> Self {
     let written = "ofSize(atLeast: \(least), atMost: \(most))"
     return resized(sizing.of(lower: least, upper: most, written: written))

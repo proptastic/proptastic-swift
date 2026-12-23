@@ -21,18 +21,18 @@ extension Property {
     return property
   }
 
-  /// Runs the property against `model`, in place of `check` (decision 33): each try's values go
-  /// to the model, as an array of its draws in a model's JSON (the `modelJson` binding, E15), and
-  /// to `answer`, the code's answer, which must be the one the model gives. A try where they
-  /// differ fails, shrinking as any failure does, `model <name> said <X>, code said <Y> (outcome
+  /// Runs the property against `model`, in place of `check`: each try's values go to the model, as
+  /// an array of its draws in a model's JSON, and to `answer`, the code's answer, which must be the
+  /// one the model gives. A try where they differ fails, shrinking as any failure does, `model
+  /// <name> said <X>, code said <Y> (outcome
   /// <o>)`. A pass fails too when an outcome the model names never came up and `.unreachable`
-  /// doesn't say why, or one it names came up; otherwise it prints what it followed, how often
-  /// each outcome came up, and how sure it is. The model runs once for the property's every try.
-  /// A `lean(…)` model whose program can't start, as Lean isn't installed or `lake build` hasn't
-  /// run, skips the test, with a line naming the model and how to build it: it's cancelled under
-  /// Swift Testing from Swift 6.3, and a known issue on 6.2 (decision 179, E35). Under `CI`, or
-  /// where `PROPTASTIC_MODEL_UNAVAILABLE_SKIP=off`, it fails the property, as any other model that
-  /// can't start does.
+  /// doesn't say why, or one it names came up; otherwise it prints what it followed, how often each
+  /// outcome came up, and how sure it is. The model runs once for the property's every try. A
+  /// `lean(…)` model whose program can't start, as Lean isn't installed or `lake build` hasn't run,
+  /// skips the test, with a line naming the model and how to build it: it's cancelled under Swift
+  /// Testing from Swift 6.3, and a known issue on 6.2. Under `CI`, or where
+  /// `PROPTASTIC_MODEL_UNAVAILABLE_SKIP=off`, it fails the property, as any other model that can't
+  /// start does.
   ///
   /// ```swift
   /// // The leap-year rule, a program of the package's own that speaks the model protocol, and a

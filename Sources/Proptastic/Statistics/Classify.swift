@@ -2,8 +2,8 @@ import Foundation
 import Testing
 
 /// Counts this try under `label` if `condition` holds: a failure prints the shares under its
-/// report, and a passing run prints them with `PROPTASTIC_STATISTICS=on` (decision 23). Outside a
-/// property's try it does nothing.
+/// report, and a passing run prints them with `PROPTASTIC_STATISTICS=on`. Outside a property's try
+/// it does nothing.
 ///
 /// ```swift
 /// await forAll(lists(integers(Int.self))).check { list in
@@ -19,8 +19,7 @@ public func classify(_ condition: Bool, _ label: String) {
 /// Counts this try under `label` if `condition` holds, as `classify` does, and asks that at least
 /// `percent` of the tries hold it: `require(10, basket.count >= 20, "a full basket")`. The run
 /// draws more tries while it can't tell, up to 64 times as many; fails, with no counterexample,
-/// once the label is surely rarer; and says the coverage is incomplete when it still can't tell
-/// (decisions 45 and 107).
+/// once the label is surely rarer; and says the coverage is incomplete when it still can't tell.
 ///
 /// `percent` is above 0 and at most 100, and one label asks for one share: anything else fails
 /// the try, saying so.

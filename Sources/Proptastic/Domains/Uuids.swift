@@ -9,11 +9,11 @@ private let lowBits: UInt64 = (1 << 62) - 1
 /// The variant's bits, `10`, at the top of the low half: RFC 9562's.
 private let variant: UInt64 = 1 << 63
 
-/// UUIDs of version 4 and 7, version 4 first, Foundation's `UUID`: their version and variant set
-/// by construction, so no draw is invalid; about one try in five, the nil UUID or the max. A
+/// UUIDs of version 4 and 7, version 4 first, Foundation's `UUID`: their version and variant set by
+/// construction, so no draw is invalid; about one try in five, the nil UUID or the max. A
 /// counterexample shrinks toward the UUID whose drawn bits are all zero,
-/// `00000000-0000-4000-8000-000000000000`, still a version 4 (decision 82). Version 7's first 48
-/// bits are a time in milliseconds; both versions draw them as bits.
+/// `00000000-0000-4000-8000-000000000000`, still a version 4. Version 7's first 48 bits are a time
+/// in milliseconds; both versions draw them as bits.
 ///
 /// ```swift
 /// await forAll(uuids()).check { id in

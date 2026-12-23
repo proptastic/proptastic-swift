@@ -7,7 +7,7 @@ IP addresses, host names, email addresses and URLs, as their text.
 Each domain draws text the relevant standard accepts, with the edges that break parsers, and
 shrinks toward its simplest: `0.0.0.0`, `a.com`, `a@a.com` and `https://a.com/`. Import this
 module beside `Proptastic` in a test target that depends on the `ProptasticInternet` product.
-Provisional.
+Provisional: a minor release may change what's drawn.
 
 ## Topics
 

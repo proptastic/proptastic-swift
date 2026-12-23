@@ -168,7 +168,7 @@ public func thread(_ steps: [Step]) -> Part {
 }
 
 /// The steps taken on one thread before the threads start, for `.example(…)` on steps run on
-/// threads, before the `thread(…)`s: `first([step("deposit", 100 as Int64)])` (decision 109).
+/// threads, before the `thread(…)`s: `first([step("deposit", 100 as Int64)])`.
 ///
 /// ```swift
 /// final class Account: @unchecked Sendable {

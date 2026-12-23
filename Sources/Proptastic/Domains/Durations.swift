@@ -20,7 +20,7 @@ private let durationEdges = [
 /// 73,414 days, unless bounded with `.atLeast`, `.atMost`, `.greaterThan` and `.lessThan`: whole
 /// seconds most tries, a fraction of a second one try in 8, and about one try in five an edge,
 /// zero, a nanosecond, a second, 23 hours, a day or 25 hours, each either way. A counterexample
-/// shrinks toward zero, or the bound nearest it (decision 81).
+/// shrinks toward zero, or the bound nearest it.
 ///
 /// ```swift
 /// await forAll(durations()).check { length in

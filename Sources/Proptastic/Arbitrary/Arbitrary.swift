@@ -1,6 +1,6 @@
 /// A type `any(T.self)` can draw: each value from the choices a ``Source`` hands out, laid out as
-/// proptastic's own domains lay theirs, so a smaller choice draws a simpler value (R5). Every
-/// integer and floating-point type, `Bool`, `Character`, `String`, `Optional`, `Array`, `Set` and
+/// proptastic's own domains lay theirs, so a smaller choice draws a simpler value. Every integer
+/// and floating-point type, `Bool`, `Character`, `String`, `Optional`, `Array`, `Set` and
 /// `Dictionary` is one, and a struct or an enum of yours with `@Arbitrary`, from
 /// `ProptasticMacros`.
 ///
@@ -60,9 +60,9 @@ public struct Arbitraries<T: Arbitrary>: Domain, Refusing {
 
   /// This domain with `field` drawn from `domain`, wherever its type is drawn, however deep:
   /// `any(Order.self).with(\Line.quantity, integers(UInt32.self).atLeast(1).atMost(9))` reaches
-  /// every `Line` of every `Order` (E25). The key path is typed by the struct and the field, so a
-  /// field renamed or retyped breaks at compile time. A key path `T` never draws, a field of a type
-  /// it doesn't hold or one that isn't a field drawn by type, is refused when its property runs.
+  /// every `Line` of every `Order`. The key path is typed by the struct and the field, so a field
+  /// renamed or retyped breaks at compile time. A key path `T` never draws, a field of a type it
+  /// doesn't hold or one that isn't a field drawn by type, is refused when its property runs.
   ///
   /// ```swift
   /// struct Line: Arbitrary {

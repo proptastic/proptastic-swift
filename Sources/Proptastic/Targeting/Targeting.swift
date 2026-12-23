@@ -6,11 +6,11 @@ import Testing
 let targetingKey: UInt64 = 0x7A26_E7ED_5EED
 
 /// Scores this try, for the run to climb toward higher scores: `target(total)`, or
-/// `target(basket.count, "items")` for one of several, each by its label (decision 62). From a
-/// quarter of the way in, each try starts from the best-scoring ones so far, so a failure at the
-/// far end of something you can measure, the costliest basket or the longest queue, can be found.
-/// A try's score for a label is the most it said; a pass's event records each label's best.
-/// Outside a property's try it does nothing. A score is a number: NaN fails the try.
+/// `target(basket.count, "items")` for one of several, each by its label. From a quarter of the way
+/// in, each try starts from the best-scoring ones so far, so a failure at the far end of something
+/// you can measure, the costliest basket or the longest queue, can be found. A try's score for a
+/// label is the most it said; a pass's event records each label's best. Outside a property's try it
+/// does nothing. A score is a number: NaN fails the try.
 ///
 /// ```swift
 /// await forAll(lists(doubles().atLeast(0).atMost(100))).check { prices in

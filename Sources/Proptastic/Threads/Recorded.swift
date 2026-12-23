@@ -1,7 +1,7 @@
 /// Says what the step running on a thread saw, `record(account.withdraw(60))`: on threads, some
 /// order of the steps, taken one at a time, must give every step what it recorded, or the run
-/// fails, `no order of the threads' steps, one at a time, gives what they saw` (decision 39). The
-/// last a step records is what it saw. Anywhere else it does nothing.
+/// fails, `no order of the threads' steps, one at a time, gives what they saw`. The last a step
+/// records is what it saw. Anywhere else it does nothing.
 ///
 /// ```swift
 /// final class Account: @unchecked Sendable {

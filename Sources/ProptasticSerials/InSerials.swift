@@ -4,9 +4,9 @@ extension Dates {
   /// These dates as serial numbers in `system`, a `Double` each: `.inSerials(.excel1900)`. Each
   /// drawn date, edges and all, is converted, so `.excluding`, the calendar's edges and the anchor
   /// carry over, and a counterexample shrinks with its date, to 36,892.0 in Excel 1900 and OLE
-  /// Automation, 35,430.0 in Excel 1904. The serials no real date gives, Excel 1900's fictitious
-  /// 60 among them, are edges where the range reaches them (decision 85). An unsaid low end
-  /// starts at the system's first day; a range past what the system holds is refused.
+  /// Automation, 35,430.0 in Excel 1904. The serials no real date gives, Excel 1900's fictitious 60
+  /// among them, are edges where the range reaches them. An unsaid low end starts at the system's
+  /// first day; a range past what the system holds is refused.
   ///
   /// ```swift
   /// await forAll(dates().inSerials(.excel1900)).check { serial in

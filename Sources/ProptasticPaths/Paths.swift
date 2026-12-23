@@ -1,7 +1,8 @@
 import Proptastic
 
-/// Whose rules a path is drawn under (decision 120): the separator it's joined with, and which
-/// hostile names it draws. Provisional, as which system's rules count is contested.
+/// Whose rules a path is drawn under: the separator it's joined with, and which hostile names it
+/// draws. Provisional: which system's rules count is contested, so a minor release may change what's
+/// drawn.
 public enum PathProfile: Sendable, CaseIterable {
   /// POSIX's: joined with `/`, a backslash an ordinary character; `..`, `.git` in other cases and
   /// with code points macOS's HFS+ ignores, NFC and NFD, a backslash inside a name, and names past
@@ -17,7 +18,7 @@ public enum PathProfile: Sendable, CaseIterable {
 }
 
 /// Path text that must be safe on every system, `PathProfile.portable`'s: see `paths(_:)`. A
-/// counterexample shrinks toward `a`. Provisional.
+/// counterexample shrinks toward `a`. Provisional: a minor release may change what's drawn.
 ///
 /// ```swift
 /// // A path under a root, or nil for one that would leave it.
@@ -35,15 +36,15 @@ public func paths() -> Paths {
   paths(.portable)
 }
 
-/// Path text under `profile`'s rules, `paths(.windows)`: one to five names joined by its
-/// separator, each an ordinary name or, one in four, a hostile one, such as `..`, `.Git`, `git~1`,
-/// `CON.txt`, `a.` or a name past 255 characters; one try in 8, a path that broke a real tool, such
-/// as `.Git/config`. CVE-2014-9390 let `.Git/config`, `git~1/config` or a `.git` with a code point
+/// Path text under `profile`'s rules, `paths(.windows)`: one to five names joined by its separator,
+/// each an ordinary name or, one in four, a hostile one, such as `..`, `.Git`, `git~1`, `CON.txt`,
+/// `a.` or a name past 255 characters; one try in 8, a path that broke a real tool, such as
+/// `.Git/config`. CVE-2014-9390 let `.Git/config`, `git~1/config` or a `.git` with a code point
 /// HFS+ ignores overwrite `.git/config`; Windows reads `CON.txt` as a device and `a.` as `a`. A
 /// `String`, never a `URL` or `FilePath`: the bugs are in code that takes text, and some of these
 /// names are no path on the system the test runs on. A counterexample shrinks toward `a`.
 /// Provisional: which system's rules count is contested, so a minor release may change what it
-/// draws (decision 83).
+/// draws.
 public func paths(_ profile: PathProfile) -> Paths {
   Paths(rules: Rules.of(profile))
 }

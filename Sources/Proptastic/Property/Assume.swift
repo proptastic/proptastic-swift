@@ -1,5 +1,5 @@
 /// Skips this try unless `condition` holds: the try is discarded, and doesn't count toward the
-/// tries. Swift can leave a closure only by throwing, so it's `try assume(…)` (S2).
+/// tries. Swift can leave a closure only by throwing, so it's `try assume(…)`.
 ///
 /// ```swift
 /// await forAll(integers(Int.self), integers(Int.self)).check { dividend, divisor in

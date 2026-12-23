@@ -79,10 +79,10 @@ extension DateTimes {
   /// These date-times placed in a zone drawn from `zones`, after the date-time:
   /// `.inZones(offsets())` gives the same values on every machine, and `.inZones(zones())` finds
   /// where the clocks change, one try in five a second, an hour or a day from a change of the
-  /// zone's offset, but not on the grid of `.every(…)`. A wall time the zone skips
-  /// moves later by the gap; one it repeats takes the earlier offset, or, as a choice drawn at
-  /// random, the later, so a counterexample shrinks toward the first zone, then the anchor, at
-  /// the earlier offset (decisions 81 and 91). Provisional (decision 83).
+  /// zone's offset, but not on the grid of `.every(…)`. A wall time the zone skips moves later by
+  /// the gap; one it repeats takes the earlier offset, or, as a choice drawn at random, the later,
+  /// so a counterexample shrinks toward the first zone, then the anchor, at the earlier offset.
+  /// Provisional: a minor release may change what's drawn.
   ///
   /// ```swift
   /// await forAll(dateTimes().inZones(offsets())).check { zoned in

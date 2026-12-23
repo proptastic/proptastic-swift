@@ -64,10 +64,10 @@ func exhaustibleHint(_ property: String, tried: Int, ways: Int) -> String {
 }
 
 extension Property {
-  /// Every value its draws take, once each, in place of random tries, after any corpus entries:
-  /// the seed draws nothing (decision 47). Draws with more than 100,000 values are refused,
-  /// naming the most; a filter's or an assumption's rejected values count among them. A pass says
-  /// `<test> passed all <n> ways it draws`.
+  /// Every value its draws take, once each, in place of random tries, after any corpus entries: the
+  /// seed draws nothing. Draws with more than 100,000 values are refused, naming the most; a
+  /// filter's or an assumption's rejected values count among them. A pass says `<test> passed all
+  /// <n> ways it draws`.
   ///
   /// ```swift
   /// await forAll(integers(UInt8.self)).exhaustively().check { byte in

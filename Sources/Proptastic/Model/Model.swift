@@ -1,7 +1,7 @@
-/// A model a property follows, `.follows(model) { … }` (decision 33): from `lean(…)`, the program
-/// Lean's Lake built, or `command(…)`, any executable that speaks the model protocol. It runs once
-/// for the property's every try, as a process of its own, saying for each try's values what the
-/// code should answer and which of its outcomes that is.
+/// A model a property follows, `.follows(model) { … }`: from `lean(…)`, the program Lean's Lake
+/// built, or `command(…)`, any executable that speaks the model protocol. It runs once for the
+/// property's every try, as a process of its own, saying for each try's values what the code should
+/// answer and which of its outcomes that is.
 public struct Model: Equatable, Sendable {
   /// What it runs.
   enum Program: Equatable, Sendable {
@@ -32,12 +32,11 @@ public func command(_ executable: String, _ arguments: String...) -> Model {
   Model(program: .command(executable: executable, arguments: arguments))
 }
 
-/// A Lean model, which Lean's Lake built (decision 36), by its name: the program Lake built in
-/// `models/lean`, `lean("TradingDesk")`, the program being the name in lower case with a hyphen
-/// where a lower-case letter or a digit meets a capital, as `lake new` names one (`TradingDesk` is
-/// `trading-desk`); `PROPTASTIC_MODELS` moves the directory. A model that isn't built skips the
-/// property, naming how to build it, or fails it under `CI` or where
-/// `PROPTASTIC_MODEL_UNAVAILABLE_SKIP=off` (decision 179).
+/// A Lean model, which Lean's Lake built, by its name: the program Lake built in `models/lean`,
+/// `lean("TradingDesk")`, the program being the name in lower case with a hyphen where a lower-case
+/// letter or a digit meets a capital, as `lake new` names one (`TradingDesk` is `trading-desk`);
+/// `PROPTASTIC_MODELS` moves the directory. A model that isn't built skips the property, naming how
+/// to build it, or fails it under `CI` or where `PROPTASTIC_MODEL_UNAVAILABLE_SKIP=off`.
 ///
 /// ```swift
 /// // What a test does to a counter, as the Lean model's `Op` reads it.

@@ -14,8 +14,8 @@ private let fixedZones = (-mostMinutes...mostMinutes).compactMap { minutes in
 
 /// Fixed offsets from UTC, each a `TimeZone` of whole minutes from -18:00 to +18:00, the ones the
 /// editions all hold; about one try in five an edge, UTC, +05:30, +05:45, -03:30, -09:30, +12:45,
-/// +14:00, -12:00, +18:00 or -18:00, nearest UTC first. A counterexample shrinks toward UTC
-/// (decision 81). Foundation has no offset of its own, so one is the zone that keeps it (S5).
+/// +14:00, -12:00, +18:00 or -18:00, nearest UTC first. A counterexample shrinks toward UTC.
+/// Foundation has no offset of its own, so one is the zone that keeps it.
 ///
 /// ```swift
 /// await forAll(offsets()).check { zone in

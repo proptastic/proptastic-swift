@@ -10,17 +10,17 @@ extension Strings {
     lengths(lower: count, upper: count, written: "ofLength(\(count))")
   }
 
-  /// `count` or more characters (S3): at most 100 or twice `count`, whichever is more.
+  /// `count` or more characters: at most 100 or twice `count`, whichever is more.
   public func ofLength(atLeast count: Int) -> Strings {
     lengths(lower: count, upper: nil, written: "ofLength(atLeast: \(count))")
   }
 
-  /// `count` or fewer characters (S3).
+  /// `count` or fewer characters.
   public func ofLength(atMost count: Int) -> Strings {
     lengths(lower: nil, upper: count, written: "ofLength(atMost: \(count))")
   }
 
-  /// From `least` to `most` characters (S3): `.ofLength(atLeast: 1, atMost: 8)`.
+  /// From `least` to `most` characters: `.ofLength(atLeast: 1, atMost: 8)`.
   public func ofLength(atLeast least: Int, atMost most: Int) -> Strings {
     let written = "ofLength(atLeast: \(least), atMost: \(most))"
     return lengths(lower: least, upper: most, written: written)

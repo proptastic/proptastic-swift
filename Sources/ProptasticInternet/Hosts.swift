@@ -9,11 +9,11 @@ let labelPattern = "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
 /// The most characters a host name has, without its trailing dot.
 let mostHost = 253
 
-/// Host names, RFC 1123's (decision 94): one to three labels of letters, digits and hyphens, then
-/// a top-level domain, `com`, `org`, `net`, `io`, `dev` or the reserved `example`, at most 253
-/// characters, lower case. Edges include a 63-character label, a label of digits only and an
-/// internationalized name's `xn--` form. A counterexample shrinks toward `a.com`. Provisional
-/// (decision 83).
+/// Host names, RFC 1123's: one to three labels of letters, digits and hyphens, then a top-level
+/// domain, `com`, `org`, `net`, `io`, `dev` or the reserved `example`, at most 253 characters,
+/// lower case. Edges include a 63-character label, a label of digits only and an internationalized
+/// name's `xn--` form. A counterexample shrinks toward `a.com`. Provisional: a minor release
+/// may change what's drawn.
 ///
 /// ```swift
 /// await forAll(domains()).check { host in #expect(host.count <= 253) }

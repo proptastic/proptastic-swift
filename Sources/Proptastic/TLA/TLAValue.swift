@@ -1,9 +1,9 @@
-/// A type of your own that says its TLA+ value itself, for a spec a stateful test follows (the
-/// `tlaValues` binding, E30): `var tla: String { "[id |-> \(id), held |-> {}]" }`, written as TLC
-/// prints a value, a number, a `"string"`, `TRUE` or `FALSE`, a model value's name, a sequence
-/// `<<…>>`, a set `{…}`, a function `(a :> 1 @@ b :> 2)` or a record `[a |-> 1]`. A state's value
-/// that isn't one is compared as a model's JSON writes it through `Codable`; one that is is
-/// compared as it says, wherever it's held, and a step's argument as well.
+/// A type of your own that says its TLA+ value itself, for a spec a stateful test follows: `var
+/// tla: String { "[id |-> \(id), held |-> {}]" }`, written as TLC prints a value, a number, a
+/// `"string"`, `TRUE` or `FALSE`, a model value's name, a sequence `<<…>>`, a set `{…}`, a function
+/// `(a :> 1 @@ b :> 2)` or a record `[a |-> 1]`. A state's value that isn't one is compared as a
+/// model's JSON writes it through `Codable`; one that is is compared as it says, wherever it's
+/// held, and a step's argument as well.
 public protocol TLAValue {
   /// The value, as TLC prints one.
   var tla: String { get }

@@ -1,10 +1,10 @@
-/// Every `Int`; bound it with `.atLeast(n)`, `.atMost(n)`, `.greaterThan(n)` and `.lessThan(n)`
-/// (decision 8). `integers(Int64.self)` names another type.
+/// Every `Int`; bound it with `.atLeast(n)`, `.atMost(n)`, `.greaterThan(n)` and `.lessThan(n)`.
+/// `integers(Int64.self)` names another type.
 ///
 /// A choice of 0 draws the number nearest 0, then they go outwards, the positive before the
 /// negative: so a counterexample shrinks toward 0, or the bound nearest it. Both ends are drawn
-/// often, and so are the widths where narrowing and overflow break, 127 and 128, 255 and 256 and
-/// on up, where they're in range (decision 149).
+/// often, and so are the widths where narrowing and overflow break, 127 and 128, 255 and 256 and on
+/// up, where they're in range.
 public func integers() -> Integers<Int> {
   Integers(written: Written(base: "integers()"))
 }
@@ -118,9 +118,9 @@ public struct Integers<T: FixedWidthInteger>: Domain, Refusing {
   }
 
   /// This domain without `values`, each stepped over by its index, so the rest are drawn in the
-  /// same order and a shrink never lands on one (decision 92): `.excluding(0)`. An end left out
-  /// passes its edge to the next number in on its side, and a value out of range is no matter.
-  /// Refused if none is left.
+  /// same order and a shrink never lands on one: `.excluding(0)`. An end left out passes its edge
+  /// to the next number in on its side, and a value out of range is no matter. Refused if none is
+  /// left.
   public func excluding(_ values: T...) -> Self {
     let written = written.then(
       "excluding(\(values.map { value in "\(value)" }.joined(separator: ", ")))")

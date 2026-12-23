@@ -1,13 +1,13 @@
 extension StatefulProperty where S: AnyObject & Sendable {
-  /// Runs the steps on `count` threads at once, 1 to 8, sharing one state (decision 39): each try
-  /// draws some steps to take first, on one thread, then each thread's, and runs them on every
-  /// schedule with at most 2 preemptions, fewest first, up to 1,000 a try. Only one thread runs at
-  /// a time, and proptastic switches threads only at points it sees: before each step but a
-  /// thread's first. A schedule fails on a thread that doesn't come back to a point in 10 seconds,
-  /// on a step's own failure on its thread, and on an invariant broken on the state the threads
-  /// left. The state is a class the code under test guards itself, shared by every thread, as is
-  /// what the steps capture. Where a step awaits, each thread's steps run in a task of their own,
-  /// one job of any task at a time, every suspension a point (S13).
+  /// Runs the steps on `count` threads at once, 1 to 8, sharing one state: each try draws some
+  /// steps to take first, on one thread, then each thread's, and runs them on every schedule with
+  /// at most 2 preemptions, fewest first, up to 1,000 a try. Only one thread runs at a time, and
+  /// proptastic switches threads only at points it sees: before each step but a thread's first. A
+  /// schedule fails on a thread that doesn't come back to a point in 10 seconds, on a step's own
+  /// failure on its thread, and on an invariant broken on the state the threads left. The state is
+  /// a class the code under test guards itself, shared by every thread, as is what the steps
+  /// capture. Where a step awaits, each thread's steps run in a task of their own, one job of any
+  /// task at a time, every suspension a point.
   ///
   /// ```swift
   /// final class Account: @unchecked Sendable {
@@ -74,7 +74,7 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
   }
 
   /// The seed the random tries are drawn from: a new one each run unless said. It wins over
-  /// `PROPTASTIC_SEED` (decision 11).
+  /// `PROPTASTIC_SEED`.
   public func seed(_ seed: UInt64) -> Self {
     var threaded = self
     threaded.property = property.seed(seed)
@@ -121,8 +121,8 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
 
   /// Runs it now: the examples, then the random tries, each on every schedule. A failure is
   /// recorded at the line of `forAll(…)` with the steps shrunk and their interleaving; a pass
-  /// prints what it searched and checked, and how sure it is (decision 40). `check` is `async`
-  /// (S6): run it with `await` in an `async` test.
+  /// prints what it searched and checked, and how sure it is. `check` is `async`: run it with
+  /// `await` in an `async` test.
   public func check() async {
     await check(reporting: .issues(at: property.origin), keeping: property.origin, launch: .current)
   }

@@ -1,7 +1,7 @@
 /// What goes where a domain goes: any ``Domain``, or a range of numbers, `1...100` or `0..<n`, with
-/// its Swift meaning (decision 10). A range is this, not a `Domain`, so it stays a plain sequence:
-/// `(1...6).map { $0 * 2 }` keeps its meaning in a test file that uses proptastic. It's what a
-/// step's argument most often is, too.
+/// its Swift meaning. A range is this, not a `Domain`, so it stays a plain sequence: `(1...6).map {
+/// $0 * 2 }` keeps its meaning in a test file that uses proptastic. It's what a step's argument
+/// most often is, too.
 public protocol IntoDomain<Value>: Argument {
   /// What it draws.
   associatedtype Value

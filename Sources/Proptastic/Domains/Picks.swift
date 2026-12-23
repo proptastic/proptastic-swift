@@ -30,9 +30,9 @@ public struct Elements<T>: Domain, Refusing {
 }
 
 extension Elements where T: Equatable {
-  /// These values without `values`, every copy of each, so none is drawn and a shrink never
-  /// lands on one (decision 92): `elements("buy", "sell", "hold").excluding("hold")`. With none
-  /// left, its property fails saying so.
+  /// These values without `values`, every copy of each, so none is drawn and a shrink never lands
+  /// on one: `elements("buy", "sell", "hold").excluding("hold")`. With none left, its property
+  /// fails saying so.
   public func excluding(_ left: T...) -> Self {
     let rest = values.filter { value in !left.contains(value) }
     let none = rest.isEmpty ? "proptastic: elements(…).excluding(…) leaves no value to draw" : nil

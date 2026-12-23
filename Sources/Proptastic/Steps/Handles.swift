@@ -8,8 +8,8 @@ import Foundation
 /// skipped, as one whose precondition doesn't hold, so shrinking that deletes the step that kept
 /// one makes the steps that used it use another, or skips them.
 ///
-/// A failure names each by its name and its number, `let account1 = open()` then
-/// `deposit(account1, 1)`, and pins it `handle("account", 1)` (decision 105).
+/// A failure names each by its name and its number, `let account1 = open()` then `deposit(account1,
+/// 1)`, and pins it `handle("account", 1)`.
 ///
 /// ```swift
 /// let accounts = handles("account", of: Int.self)

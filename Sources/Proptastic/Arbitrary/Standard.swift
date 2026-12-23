@@ -47,7 +47,7 @@ extension Bool: Arbitrary {
 
 extension Character: Arbitrary {
   /// One character as `strings()` draws each, one choice in strings' order, `a` the simplest; at
-  /// random, an edge character one time in four (E26).
+  /// random, an edge character one time in four.
   public static func arbitrary(from source: Source, byType: ByType) -> Character {
     source.draw(CodePoints.all)
   }
