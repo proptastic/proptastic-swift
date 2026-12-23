@@ -136,7 +136,8 @@ private func deletedAnd(
 /// Whether the first choice `left` changes of `choices` was `0/0`, which nothing but an edge
 /// changes: a draw that found none. An edge takes fewer choices, but reads no simpler.
 private func findsAnEdge(_ left: [Choice], _ choices: [Choice]) -> Bool {
-  zip(left, choices).first { new, old in new.value != old.value }?.1.bound == 0
+  // `left` is the shorter, so they differ within `choices`.
+  choices[zip(left, choices).prefix { new, old in new.value == old.value }.count].bound == 0
 }
 
 /// How far a number is lowered, to 0 or by one, and a later choice raised, in one step.
