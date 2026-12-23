@@ -57,10 +57,11 @@ coverage:
     sh scripts/coverage.sh 100
 
 # Builds the API reference, each library product's, with DocC, as the Swift Package Index does,
-# every warning an error: CI's `reference` job
+# every warning an error, and checks its pages cite no decision by number: CI's `reference` job
 [group('check')]
 reference:
     swift package generate-documentation --warnings-as-errors --target Proptastic --target ProptasticMacros --target ProptasticSync --target ProptasticModels --target ProptasticIdentifiers --target ProptasticSerials --target ProptasticPaths --target ProptasticInternet
+    sh scripts/reference-check.sh
 
 # Runs the probes' tests in a build with sanitizer coverage, which a plain build can't check
 [group('check')]
