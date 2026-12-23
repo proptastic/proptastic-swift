@@ -114,11 +114,14 @@ final class Shrinker {
     while await round() {}
   }
 
-  /// `run`, the property's draws brought together (decision 193) after the round in which each
+  /// `run`, the numbers ranked before the first round and after each (decision 203), and the
+  /// property's draws brought together (decision 193) after the round in which each
   /// `relatedEvery` runs have gone by.
   func runRelating() async {
     var next = relatedEvery
+    await renumber()
     while await round() {
+      await renumber()
       if runs >= next {
         while await relateDraws() {}
         next = runs + relatedEvery

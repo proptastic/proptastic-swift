@@ -54,14 +54,14 @@ func onceEach() -> (UInt64) throws -> Void {
     #expect(said.notes.first?.contains("before its budget of 5s ran out") == true)
   }
 
-  /// What every fifth call throws.
-  struct Fifth: Error {}
+  /// What every fourth call throws.
+  struct Fourth: Error {}
 
   @Test func aShrinkCandidateThatDoesSomethingElseWhenRunAgainIsWarnedOf() async throws {
     let calls = Seen()
     let said = await heard(forAll(Wide()).seed(0x5eed)) { number in
       calls.add("")
-      if calls.all.count % 5 == 0 { throw Fifth() }
+      if calls.all.count % 4 == 0 { throw Fourth() }
       #expect(number < 1_000)
     }
     #expect(said.issues.count == 1)
@@ -124,7 +124,7 @@ func onceEach() -> (UInt64) throws -> Void {
     let calls = Seen()
     let said = await heard(forAll(Wide()).seed(0x5eed)) { _ in
       calls.add("")
-      if calls.all.count > 100 { throw Fifth() }
+      if calls.all.count > 100 { throw Fourth() }
     }
     #expect(said.issues.isEmpty)
     #expect(said.notes.only?.contains("nondeterministic: try 6 passed, then failed") == true)
@@ -135,7 +135,7 @@ func onceEach() -> (UInt64) throws -> Void {
     let allowed = forAll(Wide()).seed(0x5eed).allow("nondeterministic", "it counts its calls")
     let said = await heard(allowed) { number in
       calls.add("")
-      if calls.all.count % 5 == 0 { throw Fifth() }
+      if calls.all.count % 4 == 0 { throw Fourth() }
       #expect(number < 1_000)
     }
     #expect(said.issues.count == 1)

@@ -2,9 +2,6 @@
 /// of its moves looks at, as a long input has very many pairs.
 private let mostTogether = 400
 
-/// The longest run of choices swapped, as long as the longest a pass deletes.
-private let longestSwapped = 8
-
 /// The first simpler failure from `start`, which fails, that changing two places at once gives, or
 /// `start`, within `budget` runs of `test`: what shrinking tries once bringing the draws together
 /// is stuck too (decision 202).
@@ -12,7 +9,9 @@ func together(_ start: Typed, budget: Int, seeing test: ShrinkTest) async -> Shr
   let shrinker = Shrinker(start, budget: min(budget, mostTogether), seeing: test)
   var progress = await shrinker.deleteAndLower()
   if !progress { progress = await shrinker.moveToNext() }
-  if !progress { await shrinker.swapNeighbours() }
+  if !progress { progress = await shrinker.swapNeighbours() }
+  if !progress { progress = await shrinker.lowerAndRaise() }
+  if !progress { await shrinker.deleteAndMove() }
   return Shrunk(choices: shrinker.current, steps: shrinker.steps, runs: shrinker.runs)
 }
 
@@ -20,7 +19,10 @@ func together(_ start: Typed, budget: Int, seeing test: ShrinkTest) async -> Shr
 /// into a list is one less once an element before it goes; an amount moved from a number to the
 /// next, as where only their sum matters; and two neighbouring runs of choices swapped, as a
 /// tree's branches are. Changing either place alone passes, so every other pass stops short of
-/// these. Each says whether a step was kept, and stops at the first, or once the budget is spent.
+/// these. Last, a number lowered while a later choice, under any bound, is raised (decision 203), as
+/// where a tree's key can go to its simplest only if another takes its place; and a run of choices
+/// deleted while one after it moves by one (decision 204), as a term's variable counts one binder
+/// fewer once the binder goes. Each stops at the first step kept, or once the budget is spent.
 extension Shrinker {
   /// The first of `candidates` that fails and is simpler: whether one was.
   private func first(of candidates: some Sequence<[Choice]>) async -> Bool {
@@ -71,12 +73,12 @@ extension Shrinker {
 
   /// Each two neighbouring runs of choices swapped, where they start under one bound, as two draws
   /// of one kind do, and that puts the smaller first. A date's day and its zone don't mean alike.
-  fileprivate func swapNeighbours() async {
+  fileprivate func swapNeighbours() async -> Bool {
     let now = current.choices
     let alike = neighbours(now.count).lazy.filter { first, second in
       now[first.lowerBound].bound == now[second.lowerBound].bound
     }
-    _ = await first(
+    return await first(
       of: alike.compactMap { first, second in
         let whole = first.lowerBound..<second.upperBound
         let swapped = now[second] + now[first]
@@ -85,7 +87,82 @@ extension Shrinker {
         return Array(now[..<whole.lowerBound] + swapped + now[whole.upperBound...])
       })
   }
+
+  /// Each number that isn't 0 lowered, with each choice after it raised, within its bound.
+  fileprivate func lowerAndRaise() async -> Bool {
+    let now = current.choices
+    return await first(
+      of: trades.lazy.flatMap { trade in
+        numbers(in: now).lazy.flatMap { at in trade.each(now, at) }
+      })
+  }
+
+  /// Each run of choices deleted, the longest first, with one choice after it one lower; then each
+  /// with one after it one higher.
+  fileprivate func deleteAndMove() async {
+    let now = current.choices
+    let lower = deletedAnd(now) { choice in
+      choice.value == 0 ? nil : Choice(value: choice.value - 1, bound: choice.bound)
+    }
+    if await first(of: lower) { return }
+    // Past its bound too, which what was deleted may have held down: a draw holds it to its own.
+    _ = await first(
+      of: deletedAnd(now) { choice in
+        let value = choice.value &+ 1
+        return value == 0 ? nil : Choice(value: value, bound: max(choice.bound, value))
+      })
+  }
 }
+
+/// `choices` less each run of up to `longestRun`, the longest first, with each choice after it in
+/// turn as `moved` makes it, where it does.
+private func deletedAnd(
+  _ choices: [Choice], moved: @escaping (Choice) -> Choice?
+) -> some Sequence<[Choice]> {
+  let count = choices.count
+  let lengths = (0..<min(count, longestRun)).reversed().lazy.map { length in length + 1 }
+  return lengths.flatMap { length in
+    (0...count - length).lazy.flatMap { from in
+      (from + length..<count).lazy.compactMap { at in
+        guard let choice = moved(choices[at]) else { return nil }
+        var left = without(choices, at: from, count: length)
+        left[at - length] = choice
+        return findsAnEdge(left, choices) ? nil : left
+      }
+    }
+  }
+}
+
+/// Whether the first choice `left` changes of `choices` was `0/0`, which nothing but an edge
+/// changes: a draw that found none. An edge takes fewer choices, but reads no simpler.
+private func findsAnEdge(_ left: [Choice], _ choices: [Choice]) -> Bool {
+  // `left` is the shorter, so they differ within `choices`.
+  choices[zip(left, choices).prefix { new, old in new.value == old.value }.count].bound == 0
+}
+
+/// How far a number is lowered, to 0 or by one, and a later choice raised, in one step.
+private struct Trade {
+  let toZero: Bool
+  let raise: UInt64
+
+  /// `now` with the number at `at` lowered, and one choice after it raised within its bound: none
+  /// for 0, or for 1 by one, which is to 0.
+  func each(_ now: [Choice], _ at: Int) -> some Sequence<[Choice]> {
+    let value = now[at].value
+    let changes = toZero ? value > 0 : value > 1
+    let later = changes ? at + 1..<now.count : 0..<0
+    return later.lazy.filter { to in now[to].bound - now[to].value >= raise }.map { to in
+      var traded = now
+      traded[at].value = toZero ? 0 : value - 1
+      traded[to].value += raise
+      return traded
+    }
+  }
+}
+
+private let trades = [
+  Trade(toZero: true, raise: 1), Trade(toZero: false, raise: 1), Trade(toZero: false, raise: 2),
+]
 
 /// Every number in `left` lowered by one, then one of them; nothing where there's none, as a pass
 /// has tried a deletion alone.
@@ -106,9 +183,9 @@ private func numbers(in choices: [Choice]) -> [Int] {
   choices.indices.filter { at in choices[at].bound > 1 }
 }
 
-/// Where each two neighbouring runs of up to `longestSwapped` of `count` choices are.
+/// Where each two neighbouring runs of up to `longestRun` of `count` choices are.
 private func neighbours(_ count: Int) -> some Sequence<(Range<Int>, Range<Int>)> {
-  let ends = { (from: Int) in (from..<min(count, from + longestSwapped)).lazy.map { end in end + 1 }
+  let ends = { (from: Int) in (from..<min(count, from + longestRun)).lazy.map { end in end + 1 }
   }
   return (0..<count).lazy.flatMap { from in
     ends(from).lazy.flatMap { middle in

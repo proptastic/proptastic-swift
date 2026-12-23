@@ -97,15 +97,20 @@ extension Shrinker {
     await zeroedAndRaised(low, high, at: at)
   }
 
-  /// The lower of two draws at `low`, its choices all 0, and the higher at `high` equal to it,
-  /// then one or two choices above it: where lowering both together can't reach the least pair,
-  /// as a number's choices step between its signs, `a = 1, b = 2` to `a = 0, b = 1`.
-  /// The choice raised is `at`, where the two differed before the lower was zeroed.
+  /// The lower of two draws at `low`, its choices all 0, else only the one at `at`, where the two
+  /// differed, as a list all 0 is empty; and the higher at `high` equal to it, then one or two
+  /// choices above it there: where lowering both together can't reach the least pair, as a
+  /// number's choices step between its signs, `a = 1, b = 2` to `a = 0, b = 1`.
   private func zeroedAndRaised(_ low: Range<Int>, _ high: Range<Int>, at: Int) async {
-    let zeroed = segment(low).map { choice in Choice(value: 0, bound: choice.bound) }
-    for raise in [0] + raisings {
-      guard let raised = raised(zeroed, by: raise, at: at) else { continue }
-      if await attempt(replacing: [(low, zeroed), (high, raised)]) { return }
+    let lower = segment(low)
+    let simplest = lower.map { choice in Choice(value: 0, bound: choice.bound) }
+    var there = lower
+    there[at] = simplest[at]
+    for zeroed in [simplest, there] {
+      for raise in [0] + raisings {
+        guard let raised = raised(zeroed, by: raise, at: at) else { continue }
+        if await attempt(replacing: [(low, zeroed), (high, raised)]) { return }
+      }
     }
   }
 

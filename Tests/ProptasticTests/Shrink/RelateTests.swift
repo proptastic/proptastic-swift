@@ -75,6 +75,26 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     #expect((earlier.first, earlier.second, earlier.runs, earlier.steps) == (3, 3, 1, 1))
   }
 
+  /// From [1] and [2], lists all 0 are empty, so the element alone is zeroed: [0] and [1].
+  @Test func aListsElementIsSetToItsSimplest() async throws {
+    let start = "1/1 1/4294967295 0/1 1/1 3/4294967295 0/1"
+    let end = try await related(lists(integers(Int32.self)), start) { xs, ys in
+      xs.count == 1 && ys.count == 1 && ys[0] == xs[0] &+ 1
+    }
+    #expect((end.first, end.second) == ([0], [1]))
+    #expect((end.runs, end.steps) == (8, 1))
+  }
+
+  /// From [4, 4] and [4, 5], all four numbers must drop at once: a draw's are, to [0, 0].
+  @Test func aDrawsChoicesAreAllSetToTheirSimplest() async throws {
+    let two = lists(bytes).ofSize(2)
+    let end = try await related(two, "4/255 4/255 4/255 5/255") { first, second in
+      first[0] == first[1] && second[0] == first[1] && second[1] == first[1] &+ 1
+    }
+    #expect((end.first, end.second) == ([0, 0], [0, 1]))
+    #expect((end.runs, end.steps) == (7, 1))
+  }
+
   @Test func theHigherIsSetOneOrTwoAboveTheLower() async throws {
     let one = try await related(bytes, "3/255 40/255") { first, second in
       second == first &+ 1 || (first, second) == (3, 40)
@@ -206,7 +226,7 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     }
     let shrunk = await shrunkRelated(begin.typed, seeing: test)
     #expect(shrunk.choices.choices.map(\.value) == [0, 1, 0])
-    #expect((shrunk.runs, shrunk.steps) == (188, 3))
+    #expect((shrunk.runs, shrunk.steps) == (197, 4))
   }
 
   /// 1 and 0, brought together at the end, are what changing two places at once has two moves for:
@@ -225,7 +245,7 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     }
     let shrunk = await shrunkRelated(begin.typed, seeing: test)
     #expect(shrunk.choices.choices.map(\.value) == [1, 0])
-    #expect((shrunk.runs, shrunk.steps) == (279, 2))
+    #expect((shrunk.runs, shrunk.steps) == (11, 2))
   }
 
   @Test func aLastChoiceAtItsBoundIsNotRaised() {
@@ -255,12 +275,14 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     }
     let shrunk = await shrunkRelated(begin.typed, seeing: test)
     #expect(shrunk.choices.choices.map(\.value) == [0, 1])
-    #expect((shrunk.runs, shrunk.steps) == (275, 2))
-    // Shrinking alone takes 260 runs and no step; bringing the two together takes a step at 263
-    // and one at 268, and shrinking again and bringing together again end at 275. Within a
-    // budget, each phase has what the ones before it left.
+    #expect((shrunk.runs, shrunk.steps) == (24, 2))
+    // Ranking the two takes a step at once; bringing them together, once shrinking is stuck, takes
+    // one at 15, and shrinking again, bringing together again and changing both at once end at 24.
+    // Within a budget, each phase has what the ones before it left.
     let start = begin.typed.choices.map(\.value)
-    let phases = [(261, 0, start), (265, 1, [1, 3]), (270, 2, [0, 1]), (274, 2, [0, 1])]
+    let phases = [
+      (0, 0, start), (1, 1, [1, 3]), (14, 1, [1, 3]), (15, 2, [0, 1]), (21, 2, [0, 1]),
+    ]
     for (budget, steps, values) in phases {
       let spent = await shrunkRelated(begin.typed, budget: budget, seeing: test)
       let reached = spent.choices.choices.map(\.value)

@@ -3,13 +3,13 @@
   
   [1mtheBuiltBankKeepsItsBooks()[0m [1;31mfailed[0m after 9 tries (seed [36m0x1[0m)
     shrunk steps:
-      1. deposit("alice", 1)
-      2. transfer("alice", "bob", 1)
-      3. withdraw("alice", 1)    ← alice = -1, bob = 1
+      1. deposit("bob", 1)
+      2. transfer("bob", "alice", 1)
+      3. withdraw("alice", 1)    ← alice = 1, bob = 0
     [2mpin it:[0m
       [36m.example([0m
-          [36mBankingStep.deposit(to: "alice", amount: 1),[0m
-          [36mBankingStep.transfer(from: "alice", to: "bob", amount: 1),[0m
+          [36mBankingStep.deposit(to: "bob", amount: 1),[0m
+          [36mBankingStep.transfer(from: "bob", to: "alice", amount: 1),[0m
           [36mBankingStep.withdraw(from: "alice", amount: 1),[0m
       [36m)[0m
     [2mrerun:[0m

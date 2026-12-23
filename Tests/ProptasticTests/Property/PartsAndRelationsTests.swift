@@ -102,7 +102,7 @@ private func bit<T: FixedWidthInteger>(_ type: T.Type) -> Integers<T> {
       integers(Int32.self).named("a"), integers(Int32.self).named("b"),
       integers(Int32.self).named("c"))
     let said = try await failure(three) { first, _, third in #expect(third != first &+ 1) }
-    #expect(counterexample(said) == "a = -1, b = 0, c = a + 1")
+    #expect(counterexample(said) == "a = 0, b = 0, c = a + 1")
     #expect(said.contains("fails for any: b\n"))
     let free = try await failure(three) { first, _, _ in #expect(first != 0) }
     #expect(counterexample(free) == "a = 0, b = 0, c = 0")
