@@ -54,6 +54,11 @@ struct Shrunk {
   let choices: Typed
   let steps: Int
   let runs: Int
+
+  /// What `next` found from here, and what both cost.
+  func then(_ next: Shrunk) -> Shrunk {
+    Shrunk(choices: next.choices, steps: steps + next.steps, runs: runs + next.runs)
+  }
 }
 
 /// The smallest failing choices found from `start`, which fail the property, within `budget` runs
@@ -104,20 +109,35 @@ final class Shrinker {
     self.init(start, budget: budget, seeing: .failing(test))
   }
 
-  /// Every pass, round after round, until a round makes no progress or the budget is spent.
+  /// Round after round, until one makes no progress or the budget is spent.
   func run() async {
-    var progress = true
-    while progress {
-      progress = await round()
-      if !progress { progress = await lowerTogether() }
-      if !progress { progress = await rarely() }
-      if !progress { progress = await plainer() }
-      if !progress { progress = await amongEdges() }
+    while await round() {}
+  }
+
+  /// `run`, the property's draws brought together (decision 193) after the round in which each
+  /// `relatedEvery` runs have gone by.
+  func runRelating() async {
+    var next = relatedEvery
+    while await round() {
+      if runs >= next {
+        while await relateDraws() {}
+        next = runs + relatedEvery
+      }
     }
   }
 
-  /// One round of the passes every round runs, whether or not one before it made progress.
+  /// A round of every pass, then, where none made progress, the dearer ones: whether any did.
   private func round() async -> Bool {
+    var progress = await shared()
+    if !progress { progress = await lowerTogether() }
+    if !progress { progress = await rarely() }
+    if !progress { progress = await plainer() }
+    if !progress { progress = await amongEdges() }
+    return progress
+  }
+
+  /// One round of the passes every round runs, whether or not one before it made progress.
+  private func shared() async -> Bool {
     var progress = await deleteRuns()
     progress = await deleteLongSpans() || progress
     // Before the passes that cost runs for each item, so there are fewest of them.

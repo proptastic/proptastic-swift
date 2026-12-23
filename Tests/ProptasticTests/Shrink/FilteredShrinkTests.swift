@@ -190,9 +190,9 @@ private func started<D: IntoDomain>(_ domain: D, _ text: String) throws -> Typed
     }
     #expect(issues.count == 1)
     #expect(issues.first?.contains("shrunk counterexample: [110]\n") == true)
-    // 233 to shrink it and say what mattered, and one more to find its one element did, tried at
-    // its simplest (decision 192).
-    #expect(checked.all.count == 234)
+    // 234 to shrink it, the last with two places changed at once (decision 202), and say what
+    // mattered, and one more to find its one element did, tried at its simplest (decision 192).
+    #expect(checked.all.count == 235)
   }
 }
 
