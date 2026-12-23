@@ -10,6 +10,7 @@ public enum Setting: String, CaseIterable, Sendable {
   case corpus = "CORPUS"
   case corpusRecord = "CORPUS_RECORD"
   case color = "COLOR"
+  case numbers = "NUMBERS"
   case commands = "COMMANDS"
   case agent = "AGENT"
   case explain = "EXPLAIN"
@@ -59,6 +60,9 @@ public struct Settings: Equatable, Sendable {
   var profile = Profile.local
   /// `PROPTASTIC_COLOR`: whether what proptastic prints is in colour, `auto` unless said.
   var color = ColorChoice.auto
+  /// `PROPTASTIC_NUMBERS`: whether a whole number at its type's bound or near a power of two is
+  /// written by name or in hex, `named`, the default, or in `decimal` as any other (decision 206).
+  var namesNumbers = true
   /// `PROPTASTIC_COMMANDS`: which commands a failure's `rerun:` line is written in, when it's set.
   var commands: String?
   /// `PROPTASTIC_AGENT`: whether a coding agent reads what proptastic prints; off unless it says
@@ -129,6 +133,7 @@ public struct Settings: Equatable, Sendable {
     profile = try Self.profile(given(.profile))
     corpusRecord = given(.corpusRecord).map { $0.lowercased() == "true" } ?? (profile == .nightly)
     color = try Self.color(given(.color))
+    namesNumbers = try Self.namesNumbers(given(.numbers))
     commands = given(.commands)
     agent = Self.on(given(.agent))
     explain = Self.on(given(.explain))
@@ -306,6 +311,18 @@ public struct Settings: Equatable, Sendable {
           + "whether what proptastic prints is in colour")
     }
     return choice
+  }
+
+  /// Whether `PROPTASTIC_NUMBERS` says `named`, as when it's not said, or `decimal`; any other word
+  /// is refused.
+  private static func namesNumbers(_ said: String?) throws(SettingError) -> Bool {
+    guard let said, said != "named" else { return true }
+    guard said == "decimal" else {
+      throw SettingError(
+        "proptastic: \(Setting.numbers.variable) is \(said), and takes named or decimal: how a "
+          + "failure writes a whole number at its type's bound or near a power of two")
+    }
+    return false
   }
 
   /// What `environment` says of `setting`, its spaces trimmed; nil when it's unset or blank.
