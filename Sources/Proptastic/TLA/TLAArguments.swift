@@ -61,6 +61,8 @@ extension TLA {
         && zip(entries, given).allSatisfy { one, it in
           one.key == it.key && isArgument(one.value, it.value)
         }
+    // TLC prints a function with nothing in it as it does an empty sequence, `<<>>`.
+    case (.seq(let none), .map(let empty)): none.isEmpty && empty.isEmpty
     case (.number, .number), (.text, .text), (.bool, .bool): spec == argument
     default: false
     }

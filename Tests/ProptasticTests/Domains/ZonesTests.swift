@@ -109,7 +109,7 @@ private var zoned: InZones<Zones> { dateTimes().inZones(zones()) }
     #expect(try london.changesOffset(after: summer) == moment("1971-10-31T02:00:00Z"))
   }
 
-  /// Finding a zone's changes reads some 160 years of rules, so it's done once.
+  /// Finding a zone's changes reads two centuries of its rules, so it's done once.
   @Test func aZonesChangesAreFoundOnce() throws {
     let london = try #require(TimeZone(identifier: "Europe/London"))
     let transitions = zoned.transitions
