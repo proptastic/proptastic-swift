@@ -2,9 +2,6 @@
 ↳ transitive: compare(a, b) is .orderedAscending and compare(b, c) is .orderedAscending, but compare(a, c) is .orderedDescending
   
   byPriorityIsAnOrder() failed after 4 tries (seed 0x5eed)
-    shrunk counterexample:
-      a = 1650296, b = -2145833353, c = 0
-    pin it:
-      .example(/* a */ 1650296 as Int32, /* b */ -2145833353 as Int32, /* c */ 0 as Int32)
-    rerun:
-      PROPTASTIC_SEED=0x5eed swift test --filter 'PatternsTests.PatternsTests/byPriorityIsAnOrder\('
+    shrunk counterexample: a = 2, b = Int32.min + 1, c = 0
+                   pin it: .example(/* a */ 2 as Int32, /* b */ Int32.min + 1, /* c */ 0 as Int32)
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'PatternsTests.PatternsTests/byPriorityIsAnOrder\('

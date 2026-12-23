@@ -4,6 +4,8 @@
   [1midentifiersAreEqualAsTheyHash()[0m [1;31mfailed[0m after 3 tries (seed [36m0x5eed[0m)
     [2mshrunk counterexample:[0m
       [1ma = Identifier(text: ""), b = Identifier(text: "a"), c = Identifier(text: "A")[0m
+    [2mfails for any:[0m
+      [1ma[0m
     [2mpin it:[0m
       [36m.example([0m
           [36m/* a */ Identifier(text: ""),[0m

@@ -4,6 +4,8 @@
   identifiersAreEqualAsTheyHash() failed after 3 tries (seed 0x5eed)
     shrunk counterexample:
       a = Identifier(text: ""), b = Identifier(text: "a"), c = Identifier(text: "A")
+    fails for any:
+      a
     pin it:
       .example(
           /* a */ Identifier(text: ""),
