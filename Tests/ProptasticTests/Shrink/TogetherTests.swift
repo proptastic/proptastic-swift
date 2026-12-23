@@ -11,6 +11,8 @@ private func ended(
   let begin = Source.spanned(start.map { value in Choice(value: value, bound: .max) })
   #expect(fails(draw(begin)))
   let test = ShrinkTest.failing { candidate in
+    // Replaying one past its bound would clamp it, and hide it.
+    #expect(candidate.allSatisfy { choice in choice.value <= choice.bound })
     let source = Source.spanned(candidate)
     return fails(draw(source)) ? source.typed : nil
   }
