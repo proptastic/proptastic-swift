@@ -161,6 +161,21 @@ func trappingFrom5() -> Children {
     #expect(event["seed"] as? String == "0x1282c5cd2debcee8")
   }
 
+  /// A search's crash is new once, and known when the corpus held its input (decision 199).
+  @Test func aSearchedCrashSaysWhenItsInputWasInTheCorpus() async throws {
+    let package = try Package()
+    let recording = ["PROPTASTIC_SHRINK": "false", "PROPTASTIC_CORPUS_RECORD": "true"]
+    let crashed = Trying.searched(seed: Seed(0x1), number: 3, choices: Choices(under(9, [7])))
+    for known in [false, true] {
+      _ = await reported { reporting in
+        guard let run = try? keptRun(reporting, in: package, recording) else { return }
+        _ = await forAll(Digits()).reportedCrash(crashed, run, trappingFrom5())
+      }
+      #expect(try package.event()["fromCorpus"] as? Bool == known)
+      #expect(package.entries.count == 1)
+    }
+  }
+
   @Test(arguments: [
     Trying.example(1), .random(seed: Seed(0x5eed), index: 0), .choices(Choices(under(9, [3]))),
     .searched(seed: Seed(0x1), number: 3, choices: Choices(under(9, [3]))),

@@ -35,9 +35,10 @@ extension Property {
   ) async {
     let area = FuzzArea(root: kept.place.fuzz, id: kept.line.id)
     var search = Search(armed.plan)
-    let seeds = area.inputs() + kept.entries().map(\.choices)
+    let (before, entries) = (area.inputs(), kept.entries())
     let seed = Seed(armed.plan.seed)
-    let ended = await search.run(from: seeds) { source, comparing, number in
+    let ended = await search.run(from: before + entries.map(\.choices)) {
+      source, comparing, number in
       let one = Searching(source: source, number: number, seed: seed)
       return await searchedOnce(one, comparing, run, body)
     }
@@ -49,14 +50,15 @@ extension Property {
     // A search that finds inside its first second has said no `PROGRESS`, and `FOUND` carries no
     // branches, so it says how far it got before it shrinks.
     armed.plan.progress(ended.progress)
+    let tries = ended.progress.tries
+    let known = entries.held(failed.choices, on: tries, after: before.count)
     var found = Found(
-      choices: failed.choices, seed: seed, tries: ended.progress.tries,
-      discarded: 0, fromCorpus: false)
+      choices: failed.choices, seed: seed, tries: tries, discarded: 0, fromCorpus: known)
     found.searched = true
     let input = draw(.replay(failed.choices))
     await self.failed(
       Caught(found: found, fault: failed.fault, values: drawn(repeat each input)), run, body)
-    armed.found(kept.saved()?.id, tries: ended.progress.tries)
+    armed.found(kept.saved()?.id, tries: tries)
   }
 
   /// One input of a search, `one`: drawn, then checked with the comparisons armed, written to the
@@ -72,6 +74,15 @@ extension Property {
     return await triedOnce(run, source, one.trying) {
       try comparing.during { try body(repeat each input) }
     }
+  }
+}
+
+extension [Entry] {
+  /// Whether the input a search failed on, `choices` on its try `number`, is one of these, so
+  /// `fuzz` says a failure it recorded before isn't new (decision 199): they run right after the
+  /// `before` inputs the last search kept, which may hold the same one.
+  func held(_ choices: Choices, on number: Int, after before: Int) -> Bool {
+    (before + 1..<before + 1 + count).contains(number) || contains { $0.choices == choices }
   }
 }
 
