@@ -14,17 +14,18 @@ func shrunkRelated(
   _ start: Typed, budget: Int = shrinkBudget, seeing test: ShrinkTest
 ) async -> Shrunk {
   var shrunk = Shrunk(choices: start, steps: 0, runs: 0)
-  while true {
+  var steps: Int
+  repeat {
     let left = { budget - shrunk.runs }
     shrunk = shrunk.then(await shrinkRelating(shrunk.choices, budget: left(), seeing: test))
-    let steps = shrunk.steps
+    steps = shrunk.steps
     shrunk = shrunk.then(await related(shrunk.choices, budget: left(), seeing: test))
     if shrunk.steps == steps {
       shrunk = shrunk.then(await together(shrunk.choices, budget: left(), seeing: test))
     }
     // Once the budget is spent, neither tries anything, so neither takes a step.
-    if shrunk.steps == steps { return shrunk }
-  }
+  } while shrunk.steps != steps
+  return shrunk
 }
 
 /// `shrink`, the property's draws brought together along the way too.
