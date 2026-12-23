@@ -27,6 +27,13 @@ let package = Package(
       dependencies: ["Sort", "SortFixed", .product(name: "Proptastic", package: library)],
       swiftSettings: [.treatAllWarnings(as: .error)]
     ),
+    // proptastic.io's first example, a bill split that loses a cent.
+    .target(name: "Bill", swiftSettings: [.treatAllWarnings(as: .error)]),
+    .testTarget(
+      name: "BillTests",
+      dependencies: ["Bill", .product(name: "Proptastic", package: library)],
+      swiftSettings: [.treatAllWarnings(as: .error)]
+    ),
     // The pattern pages' code, each with its page's bug, and the properties that find them.
     .target(name: "Patterns", swiftSettings: [.treatAllWarnings(as: .error)]),
     .testTarget(
