@@ -98,10 +98,10 @@ final class Runs: @unchecked Sendable {
     #expect(made.manifest == 3)
   }
 
-  @Test func thePrProfileMakesItsTenOverTheStatefulDefault() async throws {
+  @Test func thePrProfileMakesTheStatefulDefault() async throws {
     let made = try await tries(
       { started in forAll(counting(4, started)) }, ["PROPTASTIC_PROFILE": "pr"])
-    #expect(made.started == 10)
+    #expect(made.started == 2_000)
   }
 
   @Test func theNightlyProfileMakesTenTimesTheStatefulDefault() async throws {

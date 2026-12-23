@@ -25,23 +25,23 @@ import Testing
     for text in ["1/9", "2/9", "3/9"] { try corpus.add(try choices(text), input: text) }
   }
 
-  @Test func prRunsEveryCorpusEntryThenItsOwnTenTries() async throws {
+  @Test func prRunsEveryCorpusEntryThenThePropertysTries() async throws {
     let package = try Package()
-    try threeEntries(in: package, for: "prRunsEveryCorpusEntryThenItsOwnTenTries()")
+    try threeEntries(in: package, for: "prRunsEveryCorpusEntryThenThePropertysTries()")
     let tried = Seen()
     let pr = ["PROPTASTIC_PROFILE": "pr"]
     _ = await checked(
       forAll(Digits()).tries(2).allow("nondeterministic", "it counts its tries"), in: package, pr
     ) { digit in tried.add("\(digit)") }
-    #expect(tried.all.count == 13)
+    #expect(tried.all.count == 5)
     #expect(Array(tried.all.prefix(3)) == ["1", "2", "3"])
     let event = try package.event()
     #expect(event["profile"] as? String == "pr")
-    #expect(event["tries"] as? Int == 13)
+    #expect(event["tries"] as? Int == 5)
     #expect(event["corpus"] as? Int == 3)
     let line = try #require(package.manifest?.only)
     #expect(line.profile == "pr")
-    #expect(line.tries == 10)
+    #expect(line.tries == 2)
   }
 
   @Test func prTakesTheTriesSettingAfterTheCorpus() async throws {
