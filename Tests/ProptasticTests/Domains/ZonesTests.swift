@@ -99,6 +99,23 @@ private var zoned: InZones<Zones> { dateTimes().inZones(zones()) }
     #expect(Transitions(in: first...last - 1).of(london).edges.isEmpty)
   }
 
+  /// In October 1968 Britain's summer time became its standard time: Foundation gives that moment,
+  /// though no clock moved. The next to change the offset was in 1971.
+  @Test func aChangeOfNameAloneIsNoChangeOfOffset() throws {
+    let london = try #require(TimeZone(identifier: "Europe/London"))
+    let summer = try moment("1968-07-01T00:00:00Z")
+    #expect(
+      try london.nextDaylightSavingTimeTransition(after: summer) == moment("1968-10-26T23:00:00Z"))
+    #expect(try london.changesOffset(after: summer) == moment("1971-10-31T02:00:00Z"))
+  }
+
+  /// Finding a zone's changes reads some 160 years of rules, so it's done once.
+  @Test func aZonesChangesAreFoundOnce() throws {
+    let london = try #require(TimeZone(identifier: "Europe/London"))
+    let transitions = zoned.transitions
+    #expect(transitions.of(london) === transitions.of(london))
+  }
+
   @Test func aboutOneInFiveInARegionIsAnEdge() {
     let zoned = zoned  // One domain, so each zone's changes are found once.
     var (regions, edges) = (0, 0)

@@ -69,9 +69,14 @@ final class Transitions: @unchecked Sendable {
   /// A zone's: whether its offset ever changes, which makes it a region's zone, not a fixed offset;
   /// and the changes whose every edge falls in the range, nearest the anchor first, the earlier of
   /// two as near.
-  struct Found {
+  final class Found: Sendable {
     let isRegion: Bool
     let edges: [Date]
+
+    init(isRegion: Bool, edges: [Date]) {
+      self.isRegion = isRegion
+      self.edges = edges
+    }
   }
 
   private let lock = NSLock()
@@ -85,7 +90,7 @@ final class Transitions: @unchecked Sendable {
     self.range = range
   }
 
-  /// `zone`'s.
+  /// `zone`'s, the same each time.
   func of(_ zone: TimeZone) -> Found {
     lock.withLock {
       if let known = found[zone] { return known }
@@ -98,21 +103,20 @@ final class Transitions: @unchecked Sendable {
   }
 
   private func edges(_ zone: TimeZone, _ range: ClosedRange<Date>) -> [Date] {
-    var edges: [Date] = []
-    // No offset is as much as a day, so a change three days outside the range has no edge in it.
-    var next = zone.changesOffset(after: range.lowerBound - 3 * 86_400)
-    while let at = next, at < range.upperBound + 3 * 86_400 {
-      let walls = zoneEdgeSeconds.map { width in wall(of: at + width, in: zone) }
-      if walls.allSatisfy(range.contains) { edges.append(at) }
+    var edges: [(magnitude: TimeInterval, seconds: TimeInterval)] = []
+    // No offset is as much as a day, so a change whose edges a day either way are both wall times
+    // in the range is a moment in it too.
+    var next = zone.changesOffset(after: range.lowerBound)
+    while let at = next, range.contains(at) {
+      let walls = zoneEdgeSeconds.map { width in wall(of: at.addingTimeInterval(width), in: zone) }
+      if walls.allSatisfy(range.contains) {
+        // Seconds from the reference date are seconds from the anchor.
+        let seconds = at.timeIntervalSinceReferenceDate
+        edges.append((seconds.magnitude, seconds))
+      }
       next = zone.changesOffset(after: at)
     }
-    // Seconds from the reference date are seconds from the anchor.
-    return edges.sorted { one, other in
-      let (first, second) = (
-        one.timeIntervalSinceReferenceDate, other.timeIntervalSinceReferenceDate
-      )
-      return (first.magnitude, first) < (second.magnitude, second)
-    }
+    return edges.sorted(by: <).map { Date(timeIntervalSinceReferenceDate: $0.seconds) }
   }
 }
 
