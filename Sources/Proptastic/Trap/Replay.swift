@@ -112,7 +112,7 @@ extension Property {
       let header = "crashed on try \(grouped(index + 1)) (seed \(seed))"
       return await reportedCrash(found, header, run, children)
     case .searched(let seed, let number, let choices):
-      let known = run.kept?.entries().contains { $0.choices == choices } ?? false
+      let known = run.kept?.entries().contains { $0.choices == choices } == true
       var found = Found(
         choices: choices, seed: seed, tries: number, discarded: 0, fromCorpus: known)
       found.searched = true
