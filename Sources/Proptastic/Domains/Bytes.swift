@@ -21,6 +21,9 @@ let invalidUTF8: [[UInt8]] = [
 /// one choice more, `0/0`, that says it's no edge: `[0x00, 0xff]` is
 /// `0/0 1/1 0/255 1/1 255/255 0/1`.
 ///
+/// ``Bytes/inBase64()`` and ``Bytes/inHex()`` draw the bytes as text, encoded from the bytes drawn,
+/// so a shrink stays canonical.
+///
 /// ```swift
 /// await forAll(bytes()).check { data in
 ///   if let text = String(validating: data, as: UTF8.self) { #expect(Array(text.utf8) == data) }
