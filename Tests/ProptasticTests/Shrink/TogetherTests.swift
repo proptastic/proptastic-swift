@@ -41,6 +41,17 @@ private func bytes(_ count: Int) -> (Source) -> [UInt8] {
   { source in (0..<count).map { _ in source.draw(byte, in: .draw) } }
 }
 
+/// A byte and a byte up to 99, as `ended` takes them from `start`, failing there and where `fails`
+/// says.
+private func unlike(
+  _ start: [UInt64], failing fails: @escaping ([UInt8]) -> Bool
+) async -> Ended {
+  let draw = { (source: Source) in
+    [source.draw(byte, in: .draw), source.draw(byte.atMost(99), in: .draw)]
+  }
+  return await ended(start, draw) { pair in pair.map(UInt64.init) == start || fails(pair) }
+}
+
 @Suite struct TogetherTests {
   @Test func anElementGoesWithTheNumbersPastItLowered() async {
     let ends = { (start: [UInt8], other: [UInt8]) in
@@ -77,16 +88,34 @@ private func bytes(_ count: Int) -> (Source) -> [UInt8] {
     // One number past the two before it, and the last two alone.
     #expect(await ends([5, 9, 2]) == Ended(value: [2, 5, 9], runs: 13, steps: 1))
     #expect(await ends([2, 9, 5]) == Ended(value: [2, 5, 9], runs: 5, steps: 1))
-    #expect(await ends([2, 5, 9]) == Ended(value: [2, 5, 9], runs: 7, steps: 0))
+    // Nothing to swap: its last seven runs lower one and raise another.
+    #expect(await ends([2, 5, 9]) == Ended(value: [2, 5, 9], runs: 14, steps: 0))
   }
 
-  @Test func numbersUnderUnlikeBoundsStayApart() async {
-    // As a date's day and its zone do: neither an amount nor a place is traded.
-    let unlike = { (source: Source) in
-      [source.draw(byte, in: .draw), source.draw(byte.atMost(99), in: .draw)]
-    }
-    let apart = await ended([60, 40], unlike, failing: { $0[0] + $0[1] == 100 })
-    #expect(apart == Ended(value: [60, 40], runs: 0, steps: 0))
+  @Test func numbersUnderUnlikeBoundsTradeOneNotAnAmount() async {
+    // As a date's day and its zone do: no more than one or two moves, and no place is swapped.
+    let end = await unlike([60, 40]) { pair in pair[0] + pair[1] == 100 }
+    #expect(end == Ended(value: [59, 41], runs: 2, steps: 1))
+  }
+
+  /// A number goes to 0 as a later one goes up by one; else down by one, that up by one or two.
+  @Test func aNumberIsLoweredAsALaterOneIsRaised() async {
+    let to = { (start: [UInt64], other: [UInt8]) in await unlike(start) { $0 == other } }
+    #expect(await to([7, 3], [0, 4]) == Ended(value: [0, 4], runs: 1, steps: 1))
+    #expect(await to([7, 3], [6, 4]) == Ended(value: [6, 4], runs: 2, steps: 1))
+    #expect(await to([7, 3], [6, 5]) == Ended(value: [6, 5], runs: 3, steps: 1))
+    #expect(await to([2, 3], [1, 5]) == Ended(value: [1, 5], runs: 3, steps: 1))
+    // One lower than 1 is 0, which goes with one more alone, and nothing is lower than 0.
+    #expect(await to([1, 3], [0, 5]) == Ended(value: [1, 3], runs: 1, steps: 0))
+    #expect(await to([0, 3], [0, 4]) == Ended(value: [0, 3], runs: 0, steps: 0))
+  }
+
+  @Test func aChoiceIsRaisedNoFurtherThanItsBound() async {
+    // One from its bound, 99: by one, never by two.
+    let to = { (start: [UInt64], other: [UInt8]) in await unlike(start) { $0 == other } }
+    #expect(await to([7, 98], [9, 9]) == Ended(value: [7, 98], runs: 2, steps: 0))
+    #expect(await to([7, 99], [9, 9]) == Ended(value: [7, 99], runs: 0, steps: 0))
+    #expect(await to([7, 97], [6, 99]) == Ended(value: [6, 99], runs: 3, steps: 1))
   }
 
   @Test func theFirstStepEndsTheMoves() async {

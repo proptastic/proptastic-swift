@@ -226,7 +226,7 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     }
     let shrunk = await shrunkRelated(begin.typed, seeing: test)
     #expect(shrunk.choices.choices.map(\.value) == [0, 1, 0])
-    #expect((shrunk.runs, shrunk.steps) == (188, 3))
+    #expect((shrunk.runs, shrunk.steps) == (192, 4))
   }
 
   /// 1 and 0, brought together at the end, are what changing two places at once has two moves for:
@@ -245,7 +245,7 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     }
     let shrunk = await shrunkRelated(begin.typed, seeing: test)
     #expect(shrunk.choices.choices.map(\.value) == [1, 0])
-    #expect((shrunk.runs, shrunk.steps) == (279, 2))
+    #expect((shrunk.runs, shrunk.steps) == (10, 2))
   }
 
   @Test func aLastChoiceAtItsBoundIsNotRaised() {
@@ -275,12 +275,14 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     }
     let shrunk = await shrunkRelated(begin.typed, seeing: test)
     #expect(shrunk.choices.choices.map(\.value) == [0, 1])
-    #expect((shrunk.runs, shrunk.steps) == (275, 2))
-    // Shrinking alone takes 260 runs and no step; bringing the two together takes a step at 263
-    // and one at 268, and shrinking again and bringing together again end at 275. Within a
-    // budget, each phase has what the ones before it left.
+    #expect((shrunk.runs, shrunk.steps) == (22, 2))
+    // Ranking the two takes a step at once; bringing them together, once shrinking is stuck, takes
+    // one at 15, and shrinking again, bringing together again and changing both at once end at 22.
+    // Within a budget, each phase has what the ones before it left.
     let start = begin.typed.choices.map(\.value)
-    let phases = [(261, 0, start), (265, 1, [1, 3]), (270, 2, [0, 1]), (274, 2, [0, 1])]
+    let phases = [
+      (0, 0, start), (1, 1, [1, 3]), (14, 1, [1, 3]), (15, 2, [0, 1]), (21, 2, [0, 1]),
+    ]
     for (budget, steps, values) in phases {
       let spent = await shrunkRelated(begin.typed, budget: budget, seeing: test)
       let reached = spent.choices.choices.map(\.value)

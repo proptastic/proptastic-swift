@@ -12,7 +12,8 @@ func together(_ start: Typed, budget: Int, seeing test: ShrinkTest) async -> Shr
   let shrinker = Shrinker(start, budget: min(budget, mostTogether), seeing: test)
   var progress = await shrinker.deleteAndLower()
   if !progress { progress = await shrinker.moveToNext() }
-  if !progress { await shrinker.swapNeighbours() }
+  if !progress { progress = await shrinker.swapNeighbours() }
+  if !progress { await shrinker.lowerAndRaise() }
   return Shrunk(choices: shrinker.current, steps: shrinker.steps, runs: shrinker.runs)
 }
 
@@ -20,7 +21,9 @@ func together(_ start: Typed, budget: Int, seeing test: ShrinkTest) async -> Shr
 /// into a list is one less once an element before it goes; an amount moved from a number to the
 /// next, as where only their sum matters; and two neighbouring runs of choices swapped, as a
 /// tree's branches are. Changing either place alone passes, so every other pass stops short of
-/// these. Each says whether a step was kept, and stops at the first, or once the budget is spent.
+/// these. Last, a number lowered while a later choice, under any bound, is raised (decision 203), as
+/// where a tree's key can go to its simplest only if another takes its place. Each stops at the
+/// first step kept, or once the budget is spent.
 extension Shrinker {
   /// The first of `candidates` that fails and is simpler: whether one was.
   private func first(of candidates: some Sequence<[Choice]>) async -> Bool {
@@ -71,12 +74,12 @@ extension Shrinker {
 
   /// Each two neighbouring runs of choices swapped, where they start under one bound, as two draws
   /// of one kind do, and that puts the smaller first. A date's day and its zone don't mean alike.
-  fileprivate func swapNeighbours() async {
+  fileprivate func swapNeighbours() async -> Bool {
     let now = current.choices
     let alike = neighbours(now.count).lazy.filter { first, second in
       now[first.lowerBound].bound == now[second.lowerBound].bound
     }
-    _ = await first(
+    return await first(
       of: alike.compactMap { first, second in
         let whole = first.lowerBound..<second.upperBound
         let swapped = now[second] + now[first]
@@ -85,7 +88,40 @@ extension Shrinker {
         return Array(now[..<whole.lowerBound] + swapped + now[whole.upperBound...])
       })
   }
+
+  /// Each number that isn't 0 lowered, with each choice after it raised, within its bound.
+  fileprivate func lowerAndRaise() async {
+    let now = current.choices
+    _ = await first(
+      of: trades.lazy.flatMap { trade in
+        numbers(in: now).lazy.flatMap { at in trade.each(now, at) }
+      })
+  }
 }
+
+/// How far a number is lowered, to 0 or by one, and a later choice raised, in one step.
+private struct Trade {
+  let toZero: Bool
+  let raise: UInt64
+
+  /// `now` with the number at `at` lowered, and one choice after it raised within its bound: none
+  /// for 0, or for 1 by one, which is to 0.
+  func each(_ now: [Choice], _ at: Int) -> some Sequence<[Choice]> {
+    let value = now[at].value
+    let changes = toZero ? value > 0 : value > 1
+    let later = changes ? at + 1..<now.count : 0..<0
+    return later.lazy.filter { to in now[to].bound - now[to].value >= raise }.map { to in
+      var traded = now
+      traded[at].value = toZero ? 0 : value - 1
+      traded[to].value += raise
+      return traded
+    }
+  }
+}
+
+private let trades = [
+  Trade(toZero: true, raise: 1), Trade(toZero: false, raise: 1), Trade(toZero: false, raise: 2),
+]
 
 /// Every number in `left` lowered by one, then one of them; nothing where there's none, as a pass
 /// has tried a deletion alone.

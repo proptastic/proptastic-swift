@@ -89,15 +89,16 @@ private func wrappingBy() -> Steps<Int> {
     .step("reset") { count in count = 0 }
 }
 
-/// What following `traced`'s spec with `stateful`, seeded 1, under `launch`, reported, and what its
+/// What following `traced`'s spec with `stateful`, seeded `seed`, under `launch`, reported, and what its
 /// pass told, kept in `traced`'s package where `keeping`.
 private func followed(
-  _ stateful: StatefulProperty<Int>, _ traced: Traced, _ launch: Launch, keeping: Bool = false
+  _ stateful: StatefulProperty<Int>, _ traced: Traced, _ launch: Launch, keeping: Bool = false,
+  seed: UInt64 = 1
 ) async -> (said: [String], told: [String]) {
   let said = Heard()
   let told = Heard()
   let reporting = Reporting(say: { text in said.add(text) }, tell: { line in told.add(line) })
-  await stateful.seed(1).follows(
+  await stateful.seed(seed).follows(
     traced.spec, reporting: reporting, keeping: keeping ? traced.origin : nil, launch: launch)
   return (said.all, told.all)
 }
@@ -215,12 +216,13 @@ private final class Heard: @unchecked Sendable {
 
   @Test func aStepAShrinkReachesThatTLCCantJudgeFailsSayingWhy() async throws {
     let traced = try Traced()
-    // TLC judges the runs' steps, then can't judge those a shrink reaches.
+    // TLC judges the runs' steps, then can't judge those a shrink reaches. From this seed it ends
+    // on one of those; from others it goes on to a simpler run, of steps judged already.
     let runs = traced.root.appendingPathComponent("runs").path
     let launch = try traced.tlc(
       "if [ \"$(grep -c Traced '\(runs)')\" -gt 1 ]; then echo 'Error: once'; else awk -f "
         + "'\(counterTLC.path)' \"$last.cfg\" \"$last.tla\"; fi")
-    let (said, _) = await followed(forAll(wrappingBy()), traced, launch)
+    let (said, _) = await followed(forAll(wrappingBy()), traced, launch, seed: 2)
     #expect(
       try #require(said.only).hasPrefix(
         "proptastic: TLC couldn't judge spec Counter's steps: Error: once\n"))

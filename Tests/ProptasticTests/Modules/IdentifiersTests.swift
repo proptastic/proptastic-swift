@@ -65,8 +65,9 @@ func isbnPasses(_ isbn: String) -> Bool {
     let lengths = Set(drawn.map { iban in "\(iban.prefix(2)) \(iban.count)" })
     #expect(
       lengths == ["AT 20", "CH 21", "DE 22", "DK 18", "GB 22", "IE 22", "LU 20", "NL 18"])
-    // Shrinking never raises a choice: from some seeds it reaches the Dutch one, which has the
-    // fewest characters to draw, and from others the German one, lowered first.
+    // Shrinking raises a choice only as one before it drops, and the country comes first: from most
+    // seeds it reaches the Dutch one, which has the fewest characters to draw, and from others the
+    // German one, lowered first.
     let found = await smallest(ibans())
     #expect(
       found.contains("counterexample: \"NL54AAAA0000000000\"\n")
