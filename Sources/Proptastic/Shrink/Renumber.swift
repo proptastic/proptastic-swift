@@ -20,18 +20,20 @@ private struct RankedAlike: Hashable {
 
 /// `choices` with each made its rank among those of its kind: 0 stays 0, and a flag as it is.
 func ranked(_ choices: [Choice], parities: UInt64) -> [Choice] {
-  let kind: (Choice) -> RankedAlike = { choice in
-    RankedAlike(bound: choice.bound, parity: choice.value % parities)
+  let alike = Dictionary(grouping: choices.indices) { at in
+    RankedAlike(bound: choices[at].bound, parity: choices[at].value % parities)
   }
-  let ranks = Dictionary(grouping: choices, by: kind).map { kind, those in
+  var ranked = choices
+  for (kind, places) in alike {
+    let rising = places.sorted { one, other in choices[one].value < choices[other].value }
     // 0 is the lowest even number, whether or not it's there.
-    let lowest: Set<UInt64> = kind.parity == 0 ? [0] : []
-    let each = lowest.union(those.map(\.value)).sorted().enumerated()
-    let ranked = each.map { below, value in (value, UInt64(below) * parities + kind.parity) }
-    return (kind, Dictionary(uniqueKeysWithValues: ranked))
+    var last = kind.parity == 0 ? 0 : choices[rising[0]].value
+    var rank = kind.parity
+    for at in rising {
+      if choices[at].value != last { rank += parities }
+      last = choices[at].value
+      ranked[at] = Choice(value: rank, bound: kind.bound)
+    }
   }
-  let all = Dictionary(uniqueKeysWithValues: ranks)
-  return choices.map { choice in
-    Choice(value: all[kind(choice)]?[choice.value] ?? choice.value, bound: choice.bound)
-  }
+  return ranked
 }

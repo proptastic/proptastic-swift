@@ -33,4 +33,19 @@ import Testing
     #expect(try both(least) == [least, least])
     #expect(try both("0/255 1/1") == ["0/255 1/1", "0/255 1/1"])
   }
+  /// Only the first round's deletion lets the ranks in.
+  @Test func numbersAreRankedAfterARoundToo() async {
+    let fails: [[UInt8]] = [[60, 100, 150, 200], [60, 100, 150], [2, 4, 6]]
+    let choices: [UInt64] = fails[0].flatMap { value in [1, UInt64(value)] } + [0]
+    let draw = { (source: Source) in source.draw(lists(integers(UInt8.self)), in: .draw) }
+    let begin = Source.spanned(choices.map { value in Choice(value: value, bound: .max) })
+    #expect(draw(begin) == fails[0])
+    let test = ShrinkTest.failing { candidate in
+      let source = Source.spanned(candidate)
+      return fails.contains(draw(source)) ? source.typed : nil
+    }
+    let shrinker = Shrinker(begin.typed, budget: 2_000, seeing: test)
+    await shrinker.runRelating()
+    #expect(draw(.replay(shrinker.current.choices)) == fails[2])
+  }
 }
