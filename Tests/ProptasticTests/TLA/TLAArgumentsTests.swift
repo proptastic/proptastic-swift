@@ -72,6 +72,10 @@ private struct SpecTicket: TLAValue {
     #expect(try matches("BUY", SpecSide.buy))
     #expect(try matches("<<1, A>>", SpecTicket()))
     #expect(try matches("(A :> <<1>> @@ B :> <<>>)", ["B": [Int](), "A": [1]]))
+    // TLC prints an empty function as it prints an empty sequence.
+    #expect(try matches("<<>>", [String: Int]()))
+    #expect(try !matches("<<1>>", [String: Int]()))
+    #expect(try !matches("<<>>", ["A": 1]))
     #expect(try !matches("(A :> 1)", ["A": 2]))
     #expect(try !matches("(A :> 1)", ["B": 1]))
     #expect(try !matches("(A :> 1)", ["A": 1, "B": 1]))

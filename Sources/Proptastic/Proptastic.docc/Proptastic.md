@@ -155,6 +155,9 @@ names a crash by its signal and runs steps on threads.
 - ``Matching``
 - ``Numerals``
 - ``Bytes``
+- ``InBase64``
+- ``InHex``
+- ``NonCanonical``
 - ``Uuids``
 
 ### Collections and choices
@@ -184,11 +187,13 @@ names a crash by its signal and runs steps on threads.
 - ``instants()``
 - ``durations()``
 - ``offsets()``
+- ``zones()``
 - ``Dates``
 - ``Times``
 - ``DateTimes``
 - ``Durations``
 - ``Offsets``
+- ``Zones``
 - ``InZones``
 - ``ZonedDateTime``
 

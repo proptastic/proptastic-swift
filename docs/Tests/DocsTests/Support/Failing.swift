@@ -27,10 +27,18 @@ struct Failing {
   /// framework's own and differs between them, as XCTest's does: none where it's the same on both.
   /// On the other, its capture is kept as that system wrote it.
   var only: Platform?
+  /// The version of the tz database it's captured under, where it draws a region's zone, whose
+  /// changes a system update can move: under another, its capture is kept as it was.
+  var tzdb: String?
   /// Whether its try traps, ending the test process: its first run only says so, and the next
   /// replays the crashing try in child processes and shrinks it, so it runs twice, its files in a
   /// folder of its own, and the second run is held.
   var crashes = false
+}
+
+extension Failing {
+  /// The version of the tz database here.
+  static var tzdb: String { TimeZone.timeZoneDataVersion }
 }
 
 /// A test framework a page's property runs in.
@@ -58,7 +66,7 @@ enum Platform: Equatable {
 func failures(_ page: String, _ failing: [Failing]) throws {
   var kept: Set<String> = []
   for property in failing {
-    if let only = property.only, only != Platform.current {
+    if property.only ?? .current != .current || property.tzdb ?? Failing.tzdb != Failing.tzdb {
       // Another system's capture, held when its run is: neither stale here nor made.
       kept.formUnion(["\(property.name).txt", "\(property.name).ansi"])
       continue

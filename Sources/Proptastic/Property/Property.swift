@@ -403,12 +403,15 @@ public struct Property<each Value> {
   }
 
   /// `values`, a failing input `choices` draw, as its failure writes it: drawn again noting what
-  /// `.writtenAs(…)` says of each value, so a form is asked only for a pin line (decision 95).
+  /// `.writtenAs(…)` says of each value, so a form is asked only for a pin line (decision 95), and
+  /// whether one is in a region's zone.
   func input(_ values: [Any], noting choices: Choices) -> Input {
     let source = Source.replay(choices)
     source.noting = true
     _ = draw(source)
-    return Input(values: values, names: names, notes: source.notes)
+    return Input(
+      values: values, names: names, notes: source.notes,
+      tzdb: source.drewRegionZone ? tzdb : nil)
   }
 }
 

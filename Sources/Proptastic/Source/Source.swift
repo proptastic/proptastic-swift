@@ -43,6 +43,8 @@ public final class Source {
   var noting = false
   /// The sized values drawn so far, for the statistics' `sizes` table (decision 100).
   var measured = Measured()
+  /// Whether it drew a value in a region's zone, whose rules a tz database gives (decision 91).
+  var drewRegionZone = false
   /// The values filters drew so far, and those they rejected, for the `filter` health check.
   var filtered = (drew: 0, rejected: 0)
   /// What `.writtenAs(…)` said of each value drawn, while noting.

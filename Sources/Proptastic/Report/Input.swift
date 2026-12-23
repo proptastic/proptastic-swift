@@ -5,6 +5,9 @@ struct Input {
   /// Each draw's name, or nil, one for each value.
   var names: [String?]
   var notes: [Note] = []
+  /// The version of the tz database its region zones' rules came from; nil when it drew none
+  /// (decision 91).
+  var tzdb: String?
   /// Each draw as the explain phase says it, where that isn't its value: `[_, _, 0]`, `a + 1`
   /// (decisions 192 and 193); nil, or none, for the rest. The pin line keeps every value.
   var general: [Spelled?] = []
