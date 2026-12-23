@@ -165,14 +165,15 @@ func trappingFrom5() -> Children {
   @Test func aSearchedCrashSaysWhenItsInputWasInTheCorpus() async throws {
     let package = try Package()
     let recording = ["PROPTASTIC_SHRINK": "false", "PROPTASTIC_CORPUS_RECORD": "true"]
-    let crashed = Trying.searched(seed: Seed(0x1), number: 3, choices: Choices(under(9, [7])))
-    for known in [false, true] {
+    for (digit, known, kept) in [(UInt64(7), false, 1), (7, true, 1), (8, false, 2)] {
+      let crashed = Trying.searched(
+        seed: Seed(0x1), number: 3, choices: Choices(under(9, [digit])))
       _ = await reported { reporting in
         guard let run = try? keptRun(reporting, in: package, recording) else { return }
         _ = await forAll(Digits()).reportedCrash(crashed, run, trappingFrom5())
       }
       #expect(try package.event()["fromCorpus"] as? Bool == known)
-      #expect(package.entries.count == 1)
+      #expect(package.entries.count == kept)
     }
   }
 
