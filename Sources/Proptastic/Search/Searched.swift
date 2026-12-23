@@ -36,9 +36,9 @@ extension Property {
     let area = FuzzArea(root: kept.place.fuzz, id: kept.line.id)
     var search = Search(armed.plan)
     let (before, entries) = (area.inputs(), kept.entries())
+    let seeds = before + entries.map(\.choices)
     let seed = Seed(armed.plan.seed)
-    let ended = await search.run(from: before + entries.map(\.choices)) {
-      source, comparing, number in
+    let ended = await search.run(from: seeds) { source, comparing, number in
       let one = Searching(source: source, number: number, seed: seed)
       return await searchedOnce(one, comparing, run, body)
     }
