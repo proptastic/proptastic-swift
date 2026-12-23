@@ -75,6 +75,26 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     #expect((earlier.first, earlier.second, earlier.runs, earlier.steps) == (3, 3, 1, 1))
   }
 
+  /// From [1] and [2], lists all 0 are empty, so the element alone is zeroed: [0] and [1].
+  @Test func aListsElementIsSetToItsSimplest() async throws {
+    let start = "1/1 1/4294967295 0/1 1/1 3/4294967295 0/1"
+    let end = try await related(lists(integers(Int32.self)), start) { xs, ys in
+      xs.count == 1 && ys.count == 1 && ys[0] == xs[0] &+ 1
+    }
+    #expect((end.first, end.second) == ([0], [1]))
+    #expect((end.runs, end.steps) == (8, 1))
+  }
+
+  /// From [4, 4] and [4, 5], all four numbers must drop at once: a draw's are, to [0, 0].
+  @Test func aDrawsChoicesAreAllSetToTheirSimplest() async throws {
+    let two = lists(bytes).ofSize(2)
+    let end = try await related(two, "4/255 4/255 4/255 5/255") { first, second in
+      first[0] == first[1] && second[0] == first[1] && second[1] == first[1] &+ 1
+    }
+    #expect((end.first, end.second) == ([0, 0], [0, 1]))
+    #expect((end.runs, end.steps) == (7, 1))
+  }
+
   @Test func theHigherIsSetOneOrTwoAboveTheLower() async throws {
     let one = try await related(bytes, "3/255 40/255") { first, second in
       second == first &+ 1 || (first, second) == (3, 40)
