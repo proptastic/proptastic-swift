@@ -41,6 +41,29 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
 
 /// Two draws drawn alike brought together once shrinking is stuck (decision 193).
 @Suite struct RelateTests {
+  /// The first two draws, under unlike bounds, go down a step a round whatever the turns do, and
+  /// the third gives each turn something to try, so the runs count the turns. A round ends on 500
+  /// runs exactly here, and has its turn; the next comes 500 runs after that one ends.
+  @Test func eachTurnComes500RunsAfterTheLast() async throws {
+    let lower = integers(Int32.self).atLeast(0).atMost(1000)
+    let higher = integers(Int32.self).atLeast(0).atMost(1001)
+    let draw = { (source: Source) in
+      [lower, higher, lower].map { domain in source.draw(domain, in: .draw) }
+    }
+    let fails = { (three: [Int32]) in abs(three[0] - three[1]) == 1 && three[2] >= 16 }
+    let begin = Source.spanned(try Choices(parsing: "130/1000 131/1001 64/1000").choices)
+    #expect(fails(draw(begin)))
+    let test = ShrinkTest.failing { candidate in
+      let source = Source.spanned(candidate)
+      return fails(draw(source)) ? source.typed : nil
+    }
+    for (budget, end, steps) in [(511, [120, 119, 16], 23), (2000, [86, 87, 16], 90)] {
+      let shrunk = await shrunkRelated(begin.typed, budget: budget, seeing: test)
+      #expect(draw(.replay(shrunk.choices.choices)) == end.map(Int32.init))
+      #expect((shrunk.runs, shrunk.steps) == (budget, steps))
+    }
+  }
+
   @Test func theHigherDrawIsSetEqualToTheLower() async throws {
     let later = try await related(bytes, "3/255 40/255") { first, second in
       first == second || (first, second) == (3, 40)

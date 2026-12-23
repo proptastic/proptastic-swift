@@ -2,23 +2,36 @@
 /// is a choice or two above, as a number's choices step between its signs.
 let raisings: [UInt64] = [1, 2]
 
+/// How many runs go by between rounds of passes before the property's draws are brought together,
+/// though the passes aren't stuck: two draws that must stay one apart go down a step at a time, a
+/// round each, and spent the whole budget on the way, where bringing them together takes some 20.
+let relatedEvery = 500
+
 /// The smallest failing choices from `start` within `budget` runs: shrunk, then, while bringing
-/// the property's draws together makes them smaller still (decision 193), shrunk again from there.
+/// the property's draws together (decision 193), or changing two places at once (decision 202),
+/// makes them smaller still, shrunk again from there.
 func shrunkRelated(
   _ start: Typed, budget: Int = shrinkBudget, seeing test: ShrinkTest
 ) async -> Shrunk {
-  var shrunk = await shrink(start, budget: budget, seeing: test)
-  // Once the budget is spent, `related` tries nothing, so takes no steps, and this ends.
-  var together = await related(shrunk.choices, budget: budget - shrunk.runs, seeing: test)
-  while together.steps > 0 {
-    let runs = shrunk.runs + together.runs
-    let steps = shrunk.steps + together.steps
-    let again = await shrink(together.choices, budget: budget - runs, seeing: test)
-    shrunk = Shrunk(choices: again.choices, steps: steps + again.steps, runs: runs + again.runs)
-    together = await related(shrunk.choices, budget: budget - shrunk.runs, seeing: test)
+  var shrunk = Shrunk(choices: start, steps: 0, runs: 0)
+  while true {
+    let left = { budget - shrunk.runs }
+    shrunk = shrunk.then(await shrinkRelating(shrunk.choices, budget: left(), seeing: test))
+    let steps = shrunk.steps
+    shrunk = shrunk.then(await related(shrunk.choices, budget: left(), seeing: test))
+    if shrunk.steps == steps {
+      shrunk = shrunk.then(await together(shrunk.choices, budget: left(), seeing: test))
+    }
+    // Once the budget is spent, neither tries anything, so neither takes a step.
+    if shrunk.steps == steps { return shrunk }
   }
-  // Bringing the draws together took no step, so left the choices as they were.
-  return Shrunk(choices: shrunk.choices, steps: shrunk.steps, runs: shrunk.runs + together.runs)
+}
+
+/// `shrink`, the property's draws brought together along the way too.
+private func shrinkRelating(_ start: Typed, budget: Int, seeing test: ShrinkTest) async -> Shrunk {
+  let shrinker = Shrinker(start, budget: budget, seeing: test)
+  await shrinker.runRelating()
+  return Shrunk(choices: shrinker.current, steps: shrinker.steps, runs: shrinker.runs)
 }
 
 /// The best from `start`, which fails, with the property's draws brought together, within
