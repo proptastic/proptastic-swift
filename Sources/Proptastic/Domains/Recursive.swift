@@ -69,13 +69,25 @@ private func told<Told, Branch: IntoDomain>(
   _ now: Told, depth: Int,
   _ branch: @escaping (Told, @escaping (Told) -> Recursive<Branch.Value>) -> Branch
 ) -> Recursive<Branch.Value> {
-  precondition(
-    depth < deepestBranch,
-    "proptastic: recursive() went \(deepestBranch) branches deep, and was told \(now) there: "
-      + "draw a value with no branches once what it's told runs out")
+  // Traps: a draw has to give a value, and there's none to give.
+  // swift-format-ignore: NeverUseForceTry
+  try! refuse(tooDeep: depth, told: now)  // swiftlint:disable:this force_try
   return Recursive { source in
     source.draw(branch(now) { next in told(next, depth: depth + 1, branch) })
   }
+}
+
+/// Throws where a branch told `now` is too deep, `depth` branches inside the top, saying so.
+func refuse<Told>(tooDeep depth: Int, told now: Told) throws(TooDeep) {
+  if depth < deepestBranch { return }
+  throw TooDeep(
+    debugDescription: "proptastic: recursive() went \(deepestBranch) branches deep, and was told "
+      + "\(now) there: draw a value with no branches once what it's told runs out")
+}
+
+/// A rule for `recursive` that never ends, with what the trap says.
+struct TooDeep: Error, Equatable, CustomDebugStringConvertible {
+  let debugDescription: String
 }
 
 /// A value that may hold others like it, or a branch of one: made by `recursive(…)`, which hands

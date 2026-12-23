@@ -25,6 +25,13 @@ private var exprs: Recursive<Expr> {
   recursive(integers(Int32.self).map(Expr.num)) { inner in domain(inner, inner, into: Expr.add) }
 }
 
+/// `depth` branches, each in the last, and how deep the last is.
+private func nested(_ depth: Int) -> Recursive<Int> {
+  recursive(0) { (told: Int, inner) in
+    domain { source in told == depth ? told : source.draw(inner(told + 1)) }
+  }
+}
+
 /// A node of a red-black tree.
 private struct Node {
   let red: Bool
@@ -140,6 +147,12 @@ private func fromSeeds<D: Domain>(
     #expect(Set(sampled(exprs, seed: 7, count: 2_000).map(\.depth)) == [0, 1, 2, 3, 4])
   }
 
+  /// Three in four hold others at the top, so of the 4,000 one in four is a leaf.
+  @Test func aValueGoesOnLessOftenTheDeeperItIs() {
+    let leaves = sampled(exprs, seed: 7, count: 4_000).filter { sum in sum.depth == 0 }
+    #expect((900..<1_100).contains(leaves.count))
+  }
+
   @Test func aListOfBranchesStaysSmall() {
     // How many leaves an array of arrays, and so on, has.
     let leaves = recursive(integers(Int32.self).map { _ in 1 }) { inner in
@@ -167,11 +180,33 @@ private func fromSeeds<D: Domain>(
 
   /// As deep as a branch may go, on a test's own thread.
   @Test func aRuleMayGo99BranchesDeep() throws {
-    let deep = recursive(0) { (told: Int, inner) in
-      domain { source in told == 99 ? told : source.draw(inner(told + 1)) }
-    }
-    #expect(try replayed(deep, "").value == 99)
+    #expect(try replayed(nested(99), "").value == 99)
   }
+
+  @Test func aRuleThatGoes100BranchesDeepIsRefused() throws {
+    try refuse(tooDeep: 99, told: 1)
+    let refused = #expect(throws: TooDeep.self) { try refuse(tooDeep: 100, told: 1) }
+    #expect(
+      refused?.debugDescription == """
+        proptastic: recursive() went 100 branches deep, and was told 1 there: draw a value with \
+        no branches once what it's told runs out
+        """)
+  }
+
+  #if os(macOS) || os(Linux)
+    @Test func theRefusalEndsTheProcess() async throws {
+      #expect(try replayed(nested(99), "").value == 99)
+      let ended = await #expect(
+        processExitsWith: .failure, observing: [\.standardErrorContent]
+      ) {
+        _ = try replayed(nested(100), "")
+      }
+      let said = String(bytes: try #require(ended).standardErrorContent, encoding: .utf8)
+      #expect(
+        try #require(said).contains(
+          "proptastic: recursive() went 100 branches deep, and was told 100"))
+    }
+  #endif
 
   @Test func aSumShrinksToTheBranchThatFails() async throws {
     let ends = try await fromSeeds(exprs) { sum in sum.holds(7) }

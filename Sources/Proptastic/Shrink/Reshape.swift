@@ -68,7 +68,7 @@ private func lowered(_ shape: Branches, _ branch: Int) -> Branches? {
 
 /// `shape` with the first flag of `branch` turned: raised, it's tried again with the first number
 /// of the branch around it one higher, which makes room for what the flag adds.
-private func turned(_ shape: Branches, _ branch: Int) -> [Branches] {
+func turned(_ shape: Branches, _ branch: Int) -> [Branches] {
   let own = shape.parts[branch].own
   guard let at = own.firstIndex(where: { choice in choice.bound == 1 }) else { return [] }
   let raised = own[at].value == 0
