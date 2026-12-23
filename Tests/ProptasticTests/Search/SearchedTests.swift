@@ -112,6 +112,35 @@ func runningID() throws -> String {
     #expect(try package.event()["reason"] as? String == "property-failed")
   }
 
+  /// The nightly loop on a fresh machine, which has the corpus and no saved counterexample
+  /// (decision 199): a find is new once, then known until it's fixed, when it's searched past.
+  @Test func aSearchSaysWhenItsFailureWasInTheCorpus() async throws {
+    let environment = [
+      "PROPTASTIC_TRIES": "20000", "PROPTASTIC_CORPUS_RECORD": "true", "PROPTASTIC_REPLAY": "false",
+    ]
+    _ = try await checked(environment) { bytes in try readHeader(bytes, probes) }
+    #expect(try package.event()["fromCorpus"] as? Bool == false)
+    #expect(package.entries.count == 1)
+    _ = try await checked(environment) { bytes in try readHeader(bytes, probes) }
+    #expect(try package.event()["fromCorpus"] as? Bool == true)
+    #expect(package.entries.count == 1)
+    let few = environment.merging(["PROPTASTIC_TRIES": "30"]) { $1 }
+    let fixed = try await checked(few) { bytes in probes.hit(min(bytes.count, 63)) }
+    #expect(fixed.isEmpty && said.words.last == "SEARCHED")
+    #expect(package.entries.count == 1)
+  }
+
+  @Test func anEntryIsKnownByItsPlaceInTheSearchOrByItsChoices() {
+    let entries = [7, 8].map { digit in
+      Entry(name: "\(digit)", choices: Choices(under(9, [digit])), domain: "", input: "\(digit)")
+    }
+    let other = Choices(under(9, [5]))
+    let known = (1...6).map { entries.held(other, on: $0, after: 2) }
+    #expect(known == [false, false, true, true, false, false])
+    #expect(entries.held(Choices(under(9, [8])), on: 1, after: 2))
+    #expect(!([Entry]()).held(other, on: 3, after: 2))
+  }
+
   @Test func aFoundCounterexampleNotSavedIsSaidAsADash() async throws {
     let environment = ["PROPTASTIC_TRIES": "20000", "PROPTASTIC_REPLAY": "false"]
     _ = try await checked(environment) { bytes in try readHeader(bytes, probes) }
