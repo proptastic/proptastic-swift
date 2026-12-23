@@ -145,10 +145,8 @@ public struct InZones<Zones: Domain<TimeZone>>: Domain, Refusing {
   /// edge, then the later offset where the zone repeats the wall time and it's at that one.
   private func plainChoices(of edge: ZonedDateTime, zone: [UInt64]) -> [UInt64]? {
     let wall = wall(of: edge.date, in: edge.zone)
-    guard let choices = DateTime(nearest: wall).flatMap(dateTimes.stamps.plainChoices(of:)) else {
-      return nil
-    }
     let isLater = moments(reading: wall, in: edge.zone)[0] != edge.date
-    return choices + zone + [0] + (isLater ? [1] : [])
+    return DateTime(nearest: wall).flatMap(dateTimes.stamps.plainChoices(of:))
+      .map { choices in choices + zone + [0] + (isLater ? [1] : []) }
   }
 }
