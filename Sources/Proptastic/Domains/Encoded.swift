@@ -170,7 +170,7 @@ struct Base64: Sendable {
     let last = Int(bytes[bytes.count - 1])
     let index = left == 1 ? (last & 0b11) << 4 | 0b1000 : (last & 0b1111) << 2 | 0b10
     let padding = isPadded ? String(repeating: "=", count: 3 - left) : ""
-    return digits(bytes).dropLast() + String(alphabet[index]) + padding
+    return String(digits(bytes).dropLast()) + String(alphabet[index]) + padding
   }
 
   /// `bytes`' text with its padding wrong: one `=` short, or, where it has none, one `=` where none
