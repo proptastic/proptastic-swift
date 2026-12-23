@@ -21,7 +21,7 @@ public struct ZonedDateTime: Hashable, Sendable, CustomStringConvertible {
   /// a moment past the years `java.time` holds is written as `Date` writes it.
   public var description: String {
     let offset = zone.secondsFromGMT(for: date)
-    let wall = DateTime(nearest: date.addingTimeInterval(Double(offset)))
+    let wall = DateTime(nearest: wall(of: date, in: zone))
     let placed = (wall.map(String.init(describing:)) ?? date.description) + offsetText(offset)
     return isFixed ? placed : placed + "[\(zone.identifier)]"
   }
@@ -77,7 +77,9 @@ private let secondsPerDay: TimeInterval = 86_400
 
 extension DateTimes {
   /// These date-times placed in a zone drawn from `zones`, after the date-time:
-  /// `.inZones(offsets())` gives the same values on every machine. A wall time the zone skips
+  /// `.inZones(offsets())` gives the same values on every machine, and `.inZones(zones())` finds
+  /// where the clocks change, one try in five a second, an hour or a day from a change of the
+  /// zone's offset, but not on the grid of `.every(…)`. A wall time the zone skips
   /// moves later by the gap; one it repeats takes the earlier offset, or, as a choice drawn at
   /// random, the later, so a counterexample shrinks toward the first zone, then the anchor, at
   /// the earlier offset (decisions 81 and 91). Provisional (decision 83).
@@ -88,7 +90,10 @@ extension DateTimes {
   /// }
   /// ```
   public func inZones<Zones: IntoDomain<TimeZone>>(_ zones: Zones) -> InZones<Zones.AsDomain> {
-    InZones(dateTimes: self, zones: zones.asDomain)
+    let low = kept.low ?? DateTime(day: stamps.days.bounds.lowerBound, nanos: 0)
+    let high = kept.high ?? DateTime(day: stamps.days.bounds.upperBound.plus(1), nanos: -1)
+    let range = kept.step == nil && refusal == nil ? low.date...high.date : nil
+    return InZones(dateTimes: self, zones: zones.asDomain, transitions: Transitions(in: range))
   }
 }
 
@@ -98,18 +103,52 @@ public struct InZones<Zones: Domain<TimeZone>>: Domain, Refusing {
   let dateTimes: DateTimes
   /// The zones each is placed in.
   let zones: Zones
+  /// Where each zone's offset changes, in the range.
+  let transitions: Transitions
 
   var refusal: String? {
     dateTimes.refusal ?? Proptastic.refusal(of: zones)
   }
 
-  /// A wall time, then a zone, then, where the zone repeats the wall time, whether it takes the
-  /// later offset.
+  /// A wall time, then a zone; in a region's zone, about one try in five an edge, a second, an hour
+  /// or a day from a change of its offset, nearest the anchor first; else, where the zone repeats
+  /// the wall time, whether it takes the later offset.
   public func draw(_ source: Source) -> ZonedDateTime {
+    let mark = source.mark
     let wall = dateTimes.draw(source)
+    let zoneMark = source.mark
     let zone = source.draw(zones)
+    let transitions = transitions.of(zone)
+    if transitions.isRegion {
+      source.drewRegionZone = true
+      let zoneChoices = source.drawn(since: zoneMark).map(\.value)
+      if !transitions.edges.isEmpty && source.edge(calendarEdgeShare) {
+        let edge = edge(source, zone, transitions.edges)
+        let plain = plainChoices(of: edge, zone: zoneChoices)
+        source.plainly(from: mark, source.checked(self, draws: edge, from: plain, same: ==))
+        return edge
+      }
+    }
     let moments = moments(reading: wall, in: zone)
     let later = moments.count == 2 && source.flag(0.5)
     return ZonedDateTime(date: later ? moments[1] : moments[0], zone: zone)
+  }
+
+  /// One of `changes`, `zone`'s changes of offset, then how far from it.
+  private func edge(_ source: Source, _ zone: TimeZone, _ changes: [Date]) -> ZonedDateTime {
+    let change = changes[Int(source.even(UInt64(changes.count - 1)))]
+    let width = zoneEdgeSeconds[Int(source.even(UInt64(zoneEdgeSeconds.count - 1)))]
+    return ZonedDateTime(date: change + width, zone: zone)
+  }
+
+  /// The choices that draw `edge` with no edge: its wall time's, the zone's as `zone` drew it, no
+  /// edge, then the later offset where the zone repeats the wall time and it's at that one.
+  private func plainChoices(of edge: ZonedDateTime, zone: [UInt64]) -> [UInt64]? {
+    let wall = wall(of: edge.date, in: edge.zone)
+    guard let choices = DateTime(nearest: wall).flatMap(dateTimes.stamps.plainChoices(of:)) else {
+      return nil
+    }
+    let isLater = moments(reading: wall, in: edge.zone)[0] != edge.date
+    return choices + zone + [0] + (isLater ? [1] : [])
   }
 }

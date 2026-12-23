@@ -7,6 +7,10 @@ import Testing
       "formats",
       [
         Failing(
+          name: "base64-non-canonical",
+          test: "FormatsTests.FormatsFailingTests/onlyOneTextDecodesToTheseBytes()",
+          seed: "0x5eed"),
+        Failing(
           name: "paths-checkout",
           test: "FormatsTests.FormatsFailingTests/aCheckoutNeverWritesIntoDotGit()",
           seed: "0x5eed"),

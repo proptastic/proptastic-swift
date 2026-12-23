@@ -187,11 +187,13 @@ names a crash by its signal and runs steps on threads.
 - ``instants()``
 - ``durations()``
 - ``offsets()``
+- ``zones()``
 - ``Dates``
 - ``Times``
 - ``DateTimes``
 - ``Durations``
 - ``Offsets``
+- ``Zones``
 - ``InZones``
 - ``ZonedDateTime``
 

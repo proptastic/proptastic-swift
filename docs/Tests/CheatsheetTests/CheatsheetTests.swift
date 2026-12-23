@@ -96,7 +96,7 @@ struct Trade {
     let slots = times().every(.seconds(15 * 60))
     let moments = instants()
     let waits = durations().atLeast(.zero)
-    let zoned = dateTimes().inZones(offsets())
+    let zoned = dateTimes().inZones(zones())
     let cells = dates().inSerials(.excel1900)
     // end snippet
     await forAll(days, weekdays, slots, moments).tries(50).check { day, weekday, slot, _ in
@@ -120,12 +120,13 @@ struct Trade {
     let typos = isbns().mistyped()
     let skus = strings().matching("[A-Z]{3}-[0-9]{4}")
     let payloads = bytes().ofSize(atMost: 64)
+    let encoded = bytes().inBase64()
     // end snippet
     await forAll(prices, ids, cards, accounts, typos).tries(50).check { price, _, card, _, _ in
       #expect(price >= 0 && !card.isEmpty)
     }
-    await forAll(skus, payloads).tries(50).check { sku, payload in
-      #expect(sku.count == 8 && payload.count <= 64)
+    await forAll(skus, payloads, encoded).tries(50).check { sku, payload, text in
+      #expect(sku.count == 8 && payload.count <= 64 && text.count.isMultiple(of: 4))
     }
   }
 

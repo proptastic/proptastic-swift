@@ -1,4 +1,4 @@
-✘ Test aQuantityReadsAsItWasTyped() recorded an issue at FormatsTests.swift:71:1: Issue recorded
+✘ Test aQuantityReadsAsItWasTyped() recorded an issue at FormatsTests.swift:90:1: Issue recorded
 ↳ Expectation failed: (String(quantity) → "0") == (text → "-0")
   
   aQuantityReadsAsItWasTyped() failed after 68 tries (seed 0x5eed)

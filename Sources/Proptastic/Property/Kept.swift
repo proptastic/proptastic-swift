@@ -79,10 +79,11 @@ struct Kept {
     settings.replay ? (try? counterexamples.saved()) ?? nil : nil
   }
 
-  /// Saves `choices`, found from `seed`, when replay is on; either way their counterexample's id:
-  /// the saved file's, kept when its choices are these, else a new one.
-  func save(_ choices: Choices, seed: Seed) -> String {
-    let found = Counterexample(seed: seed.value, choices: choices)
+  /// Saves `choices`, found from `seed`, with `tzdb`, the tz database's version, where they draw a
+  /// value in a region's zone, when replay is on; either way their counterexample's id: the saved
+  /// file's, kept when its choices are these, else a new one.
+  func save(_ choices: Choices, seed: Seed, tzdb: String?) -> String {
+    let found = Counterexample(seed: seed.value, choices: choices, tzdb: tzdb)
     let saved = settings.replay ? try? counterexamples.save(found) : nil
     return saved ?? counterexamples.id(of: choices)
   }

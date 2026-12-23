@@ -1,0 +1,15 @@
+✘ Test aReminderComesAnHourAfterTheStart() recorded an issue at DatesTests.swift:196:1: Issue recorded
+↳ Expectation failed: (waited → 7200.0) == (60 * 60 → 3600)
+  
+  [1maReminderComesAnHourAfterTheStart()[0m [1;31mfailed[0m after 20 tries (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m
+      [1m2000-10-29T01:00+01:00[Europe/London][0m
+    tzdb:
+      2026f
+    [2mpin it:[0m
+      [36m.example(ZonedDateTime([0m
+          [36mdate: Date(timeIntervalSinceReferenceDate: -5529600.0),[0m
+          [36mzone: TimeZone(identifier: "Europe/London")!,[0m
+      [36m))[0m
+    [2mrerun:[0m
+      [36mPROPTASTIC_SEED=0x5eed swift test --filter 'DatesTests.DatesFailingTests/aReminderComesAnHourAfterTheStart\('[0m

@@ -49,6 +49,20 @@ func elapsed(_ ticks: [Duration]) -> Duration {
 }
 // end snippet
 
+// snippet: an-hour-later
+/// The reminder for a meeting: an hour after it starts, on the wall clock.
+func anHourLater(_ start: ZonedDateTime) -> Date? {
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.timeZone = start.zone
+  let fields: Set<Calendar.Component> = [
+    .year, .month, .day, .hour, .minute, .second, .nanosecond,
+  ]
+  var wall = calendar.dateComponents(fields, from: start.date)
+  wall.hour = wall.hour.map { hour in hour + 1 }
+  return calendar.date(from: wall)
+}
+// end snippet
+
 // snippet: serial-round-trip
 func toTheMillisecond() -> some Domain<Date> {
   dateTimes().atLeast(day(1904, 1, 1)).every(.milliseconds(1))
@@ -173,6 +187,17 @@ struct DatesFailingTests {
     await forAll(lists(ticks).ofSize(atMost: 10)).check { readings in
       let took = elapsed(readings)
       #expect(took >= .zero, "took \(took)")
+    }
+  }
+  // end snippet
+
+  // snippet: an-hour-later-test
+  @Test func aReminderComesAnHourAfterTheStart() async {
+    await forAll(dateTimes().inZones(zones())).check { start in
+      let reminder = try #require(anHourLater(start))
+      // A Date is a Double of seconds, so to the second.
+      let waited = reminder.timeIntervalSince(start.date).rounded()
+      #expect(waited == 60 * 60)
     }
   }
   // end snippet

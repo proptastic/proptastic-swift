@@ -1,0 +1,7 @@
+✘ Test onlyOneTextDecodesToTheseBytes() recorded an issue at FormatsTests.swift:68:1: Issue recorded
+↳ Expectation failed: (bytes.base64EncodedString() → "AA==") == (text → "AI==")
+  
+  onlyOneTextDecodesToTheseBytes() failed after 3 tries (seed 0x5eed)
+    shrunk counterexample: "AI=="
+                   pin it: .example("AI==")
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'FormatsTests.FormatsFailingTests/onlyOneTextDecodesToTheseBytes\('

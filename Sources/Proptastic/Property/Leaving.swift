@@ -15,6 +15,9 @@ struct Failure {
   /// The seed the pin line falls back on where the input has no source form; nil for a pinned
   /// example, which has no pin line.
   var seed: Seed?
+  /// The tz database its saved counterexample was saved under; nil where no saved one failed, or
+  /// it drew no region zone.
+  var savedUnder: String?
   /// The rerun line, where the host's command is known and the chain doesn't fix the seed.
   var rerun: String?
   /// A stateful test's steps, which it shows and pins in place of the input.
@@ -41,8 +44,9 @@ struct Failure {
 
   /// The facts under the header, in order (decision 14): the counterexample, under `shrunk
   /// counterexample` where it was shrunk, or a stateful test's `steps`; the draws that fail
-  /// whatever their value; the pin line; then the rerun line. Each value is broken to fit four
-  /// spaces in from `width`, as it is when the facts stack.
+  /// whatever their value; the tz database a region zone's rules came from (decision 91); the pin
+  /// line; then the rerun line. Each value is broken to fit four spaces in from `width`, as it is
+  /// when the facts stack.
   func facts(width: Int) -> [Fact] {
     let what = trace == nil ? "counterexample" : "steps"
     let value = trace?.text ?? counterexampleText(input.shown, width: width - 4)
@@ -50,6 +54,7 @@ struct Failure {
     if !free.isEmpty {
       facts.append(Fact(key: "fails for any", value: failsForAny.joined(separator: ", ")))
     }
+    if let tzdb = input.tzdb { facts.append(Fact(key: "tzdb", value: tzdb)) }
     if let seed { facts.append(pinned(seed, width: width - 4)) }
     if let rerun { facts.append(Fact(key: "rerun", value: rerun)) }
     return facts
@@ -74,12 +79,14 @@ struct Failure {
   /// The draws that fail whatever their value, as `fails for any:` names them (decision 60).
   var failsForAny: [String] { free.map { place in drawName(place, of: input.names) } }
 
-  /// The `!` lines under the facts: a flaky one's warning; then, for an input a run found, not a
-  /// pinned example, how to name a draw it has no name for (decision 187). A stateful test's steps
-  /// are its one draw, so need no such line.
+  /// The `!` lines under the facts: a flaky one's warning; that a saved one's zones may have other
+  /// rules now; then, for an input a run found, not a pinned example, how to name a draw it has no
+  /// name for (decision 187). A stateful test's steps are its one draw, so need no such line.
   var warnings: [String] {
     let unnamed = seed == nil ? nil : unnamedWarning(input.names, free: free)
-    return (flaky ? [flakyWarning] : []) + (unnamed.map { line in [line] } ?? [])
+    let moved = savedUnder.flatMap { saved in otherTzdb(saved, now: tzdb) }
+    return (flaky ? [flakyWarning] : []) + (moved.map { line in [line] } ?? [])
+      + (unnamed.map { line in [line] } ?? [])
   }
 
   /// What every failure's event says: whether it shrank or was flaky, the input, the check's
@@ -97,6 +104,15 @@ struct Failure {
     guard let trace else { return input.said }
     return [.object([("name", .null), ("text", .string(trace.text(raw: true)))])]
   }
+}
+
+/// What a counterexample saved under the tz database `saved` warns when it fails again under `now`:
+/// a zone's rules, and so the value its choices draw, may differ; nil when they're the same.
+func otherTzdb(_ saved: String, now: String) -> String? {
+  guard saved != now else { return nil }
+  return
+    "saved under tzdb \(saved), replayed under \(now): a zone's rules may have changed, and with "
+    + "them the value its choices draw"
 }
 
 extension Failure {
@@ -241,7 +257,7 @@ extension Run {
     failure.rerun = rerun(from: found.seed)
     report(failure, verdict: found.verdict)
     guard let kept else { return }
-    let id = kept.save(found.choices, seed: found.seed)
+    let id = kept.save(found.choices, seed: found.seed, tzdb: failure.input.tzdb)
     kept.add(found.choices, input: failure.shown)
     let counted: [(String, JSON)] = [
       ("id", .string(id)), ("tries", .number(found.tries)), ("discarded", .number(found.discarded)),
@@ -327,7 +343,9 @@ extension Property {
       choices: source.choices, seed: seed, tries: 0, discarded: 0, fromCorpus: false,
       failedOn: "on its saved counterexample")
     let written = self.input(drawn(repeat each input), noting: source.choices)
-    run.failed(Failure(bug, header: header, input: written), found: found)
+    var failure = Failure(bug, header: header, input: written)
+    failure.savedUnder = saved.tzdb
+    run.failed(failure, found: found)
     return false
   }
 }

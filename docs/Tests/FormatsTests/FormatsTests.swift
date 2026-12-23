@@ -37,6 +37,15 @@ func isShort(_ colour: String) -> Bool {
   }
   // end snippet
 
+  // snippet: base64-round-trip
+  @Test func aBase64TextDecodesAndEncodesBack() async {
+    await forAll(bytes().inBase64()).check { text in
+      let bytes = try #require(Data(base64Encoded: text))
+      #expect(bytes.base64EncodedString() == text)
+    }
+  }
+  // end snippet
+
   /// What the page says of the locales: Turkish lowers `I` to a dotless `ı`, and with no locale
   /// `lowercased()` maps by Unicode's default rules.
   @Test func turkishLowersToADotlessI() {
@@ -54,6 +63,16 @@ func isShort(_ colour: String) -> Bool {
 
 @Suite(.enabled(if: failingOnPurpose, "fails on purpose: its page shows the failure"))
 struct FormatsFailingTests {
+  // snippet: base64-non-canonical
+  @Test func onlyOneTextDecodesToTheseBytes() async {
+    await forAll(bytes().nonEmpty().inBase64().nonCanonical()).check { text in
+      // Refusing it is right.
+      guard let bytes = Data(base64Encoded: text) else { return }
+      #expect(bytes.base64EncodedString() == text)
+    }
+  }
+  // end snippet
+
   // snippet: paths-checkout
   @Test func aCheckoutNeverWritesIntoDotGit() async {
     await forAll(paths()).check { path in
