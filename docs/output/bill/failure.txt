@@ -1,0 +1,9 @@
+✘ Test splittingABillKeepsEveryCent() recorded an issue at BillTests.swift:26:1: Issue recorded
+↳ Expectation failed: (paid → 0) == (totalInCents → 1)
+  // the rule: together they paid the whole bill
+  
+  splittingABillKeepsEveryCent() failed after 1 try (seed 0x3a9b3a170143cbac)
+    shrunk counterexample: 1, 2
+                   pin it: .example(1, 2)
+                    rerun: PROPTASTIC_SEED=0x3a9b3a170143cbac swift test --filter 'BillTests.BillTests/splittingABillKeepsEveryCent\('
+    ! value 1 of 2 has no name: name its domain with .named("…")
