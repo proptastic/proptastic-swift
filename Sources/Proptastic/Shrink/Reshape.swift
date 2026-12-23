@@ -46,13 +46,24 @@ private func shapes(_ start: Branches) -> LazySequence<
   return (lowered + [start]).lazy.flatMap(changed)
 }
 
-/// `shape` as it is, then each branch's flag turned, then each branch replaced by one inside it.
+/// `shape` as it is, then each branch's flag turned, each branch replaced by one inside it, and
+/// each branch's number lowered.
 private func changed(_ shape: Branches) -> [Branches] {
   let branches = shape.parts.indices.dropFirst()
   let replaced = branches.flatMap { outer in
     shape.inside(outer).map { inner in shape.replaced(outer, by: inner) }
   }
   return [shape] + branches.flatMap { branch in turned(shape, branch) } + replaced
+    + branches.compactMap { branch in lowered(shape, branch) }
+}
+
+/// `shape` with the first number of `branch` one lower: a key the failure looks for and the branch
+/// that has it go down together, each lowered alone passing.
+private func lowered(_ shape: Branches, _ branch: Int) -> Branches? {
+  guard let at = shape.numbers(branch).first, shape.parts[branch].own[at].value > 0 else {
+    return nil
+  }
+  return shape.with(branch, at, shape.parts[branch].own[at].value - 1)
 }
 
 /// `shape` with the first flag of `branch` turned: raised, it's tried again with the first number
