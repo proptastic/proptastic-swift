@@ -226,7 +226,7 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     }
     let shrunk = await shrunkRelated(begin.typed, seeing: test)
     #expect(shrunk.choices.choices.map(\.value) == [0, 1, 0])
-    #expect((shrunk.runs, shrunk.steps) == (192, 4))
+    #expect((shrunk.runs, shrunk.steps) == (197, 4))
   }
 
   /// 1 and 0, brought together at the end, are what changing two places at once has two moves for:
@@ -245,7 +245,7 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     }
     let shrunk = await shrunkRelated(begin.typed, seeing: test)
     #expect(shrunk.choices.choices.map(\.value) == [1, 0])
-    #expect((shrunk.runs, shrunk.steps) == (10, 2))
+    #expect((shrunk.runs, shrunk.steps) == (11, 2))
   }
 
   @Test func aLastChoiceAtItsBoundIsNotRaised() {
@@ -275,9 +275,9 @@ private func ints(_ first: Int32, _ second: Int32) -> String {
     }
     let shrunk = await shrunkRelated(begin.typed, seeing: test)
     #expect(shrunk.choices.choices.map(\.value) == [0, 1])
-    #expect((shrunk.runs, shrunk.steps) == (22, 2))
+    #expect((shrunk.runs, shrunk.steps) == (24, 2))
     // Ranking the two takes a step at once; bringing them together, once shrinking is stuck, takes
-    // one at 15, and shrinking again, bringing together again and changing both at once end at 22.
+    // one at 15, and shrinking again, bringing together again and changing both at once end at 24.
     // Within a budget, each phase has what the ones before it left.
     let start = begin.typed.choices.map(\.value)
     let phases = [
