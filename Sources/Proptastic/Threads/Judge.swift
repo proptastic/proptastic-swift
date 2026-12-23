@@ -9,9 +9,12 @@ extension Steps where S: AnyObject & Sendable {
   /// throwing the failure of the first that goes wrong: the check of a property on threads. How
   /// many schedules it played; what it searched goes to `searched`. Each bound's search runs every
   /// schedule within it, the fewer preemptions' among them, so a run that reaches the cap partway
-  /// through a bound has searched in full only the bound before it.
+  /// through a bound has searched in full only the bound before it. Each schedule's answers must
+  /// be `model`'s too, these steps on the state it gives, where there's one (decision 209).
   @discardableResult
-  func play(_ run: Threaded<S>, into searched: Searched? = nil) throws -> Int {
+  func play(_ run: Threaded<S>, into searched: Searched? = nil, following model: Steps<S>? = nil)
+    throws -> Int
+  {
     var schedules = 0
     var full = Bound(bound: nil, schedules: 0)
     for bound in 0...mostPreemptions {
@@ -26,6 +29,7 @@ extension Steps where S: AnyObject & Sendable {
         within += 1
         let (result, back) = awaits ? scheduledOnTasks(run, explorer) : scheduled(run, explorer)
         try judged(result, of: run)
+        if let model { try follows(model, result, of: run) }
         explorer = back
       } while explorer.next()
       full = Bound(bound: bound, schedules: within)
@@ -48,6 +52,30 @@ extension Steps where S: AnyObject & Sendable {
     if let failing = try noOrder(Linearizer(self, run, result)) {
       throw failing.traced(run, result)
     }
+  }
+
+  /// Fails, with the interleaving, when no order of the steps, one at a time on `model`, the first
+  /// ones first, ends each as it ended on the code. The threads' answers fit an order on the code
+  /// by now, so where none on the model does, that order is where the two differ, on one thread.
+  func follows(_ model: Steps<S>, _ result: Scheduled<S>, of run: Threaded<S>) throws {
+    let calls = withFirst(result, of: run)
+    let linearizer = Linearizer(onModel: model, run, result, calls: calls)
+    if var failing = try noOrder(linearizer) {
+      failing.key = "not the model's"
+      throw failing.traced(run, result)
+    }
+  }
+
+  /// The calls of `result`, a schedule of `run`, after the steps it took before the threads, as
+  /// calls that ended before any thread's began: taken again on a new state for how each ended.
+  private func withFirst(_ result: Scheduled<S>, of run: Threaded<S>) -> [Call] {
+    let (state, pool) = (start(), Pool())
+    let first = result.first.enumerated().map { place, index in
+      let start = 2 * (place - result.first.count)
+      let took = alone(run.first[index], on: state, in: pool)
+      return Call(thread: Call.first, number: index + 1, start: start, end: start + 1, took: took)
+    }
+    return first + result.calls
   }
 
   /// When no order of the steps, one at a time, gives what the threads saw, why, keyed on the

@@ -127,18 +127,57 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
     await check(reporting: .issues(at: property.origin), keeping: property.origin, launch: .current)
   }
 
+  /// Runs it now, as `check()` does, and checks each step's answer against a model too: some order
+  /// of the steps, one at a time on a state `model` gives, must end every step as it ended on the
+  /// code. The model is of the state's own class, plain and with no locks, as only one thread uses
+  /// it: a class both derive from. It finds what the threads can't: a step that's wrong on one
+  /// thread as well.
+  ///
+  /// Only the steps' answers are compared with the model's, so a step has to `record(…)` what it
+  /// saw.
+  ///
+  /// ```swift
+  /// class Tickets: @unchecked Sendable {
+  ///   var sold = 0
+  ///
+  ///   func sell() -> Int {
+  ///     sold += 1
+  ///     return sold
+  ///   }
+  /// }
+  ///
+  /// final class Booth: Tickets, @unchecked Sendable {
+  ///   let lock = Proptastic.lock("booth")
+  ///
+  ///   override func sell() -> Int { lock.withLock { _ in super.sell() } }
+  /// }
+  ///
+  /// let booth = steps { Booth() as Tickets }
+  ///   .step("sell") { tickets in record(tickets.sell()) }
+  /// await forAll(booth).threads(2).follows { Tickets() }
+  /// ```
+  public func follows(_ model: @escaping () -> S) async {
+    await check(
+      reporting: .issues(at: property.origin), keeping: property.origin, launch: .current,
+      model: steps.on(model))
+  }
+
   /// `check`, its reports going through `reporting`, its files kept by `origin`, its settings read
-  /// from `launch`.
-  func check(reporting: Reporting, keeping origin: Origin? = nil, launch: Launch = [:]) async {
+  /// from `launch`, each schedule's answers `model`'s too where there's one.
+  func check(
+    reporting: Reporting, keeping origin: Origin? = nil, launch: Launch = [:],
+    model: Steps<S>? = nil
+  ) async {
     if let refusal {
       reporting.say(refusal)
       return
     }
-    let searched = Searched(on: count, holding: steps.invariants.map(\.name))
+    let searched = Searched(
+      on: count, holding: steps.invariants.map(\.name), followed: model != nil)
     await property.check(
       reporting: reporting, keeping: origin, launch: launch, following: searched
     ) { run in
-      try steps.play(run, into: searched)
+      try steps.play(run, into: searched, following: model)
     }
   }
 }

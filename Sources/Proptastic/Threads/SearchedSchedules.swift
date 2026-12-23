@@ -18,11 +18,15 @@ final class Searched: Sendable {
   let count: Int
   /// The invariants the state the threads left held, by name.
   let invariants: [String]
+  /// Whether its steps followed a model (decision 209).
+  let followed: Bool
 
-  /// A pass's search of runs on `count` threads, whose steps hold `invariants`.
-  init(on count: Int, holding invariants: [String]) {
+  /// A pass's search of runs on `count` threads, whose steps hold `invariants`, and which
+  /// `followed` a model or not.
+  init(on count: Int, holding invariants: [String], followed: Bool = false) {
     self.count = count
     self.invariants = invariants
+    self.followed = followed
   }
 
   /// One run's search.
@@ -71,7 +75,8 @@ extension Searched: Floor {
       let held = invariants.map { name in Escaping.quoted(name) }
       checks.append("held " + held.joined(separator: ", "))
     }
-    checks.append("each fits an order of its steps, one at a time")
+    let onBoth = followed ? ", on the code and on the model" : ""
+    checks.append("each fits an order of its steps, one at a time" + onBoth)
     let claim =
       "passed on \(counted(count, "thread", "threads")), \(counted(ran, "run", "runs")) "
       + "(\(bounds)) · " + checks.joined(separator: " · ")
