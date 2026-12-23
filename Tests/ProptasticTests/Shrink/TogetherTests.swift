@@ -147,6 +147,10 @@ private func unlike(
     let text = { (source: Source) in Array(source.draw(numerals(), in: .draw).utf8) }
     let any = await ended([0, 0, 0], budget: 400, text, failing: { _ in true })
     #expect(any.value == Array("0".utf8) && any.steps == 0)
+    // Nor after a draw that stays as it was.
+    let after = { (source: Source) in [source.draw(byte, in: .draw)] + text(source) }
+    let five = await ended([5, 0, 0, 0], budget: 400, after, failing: { value in value[0] == 5 })
+    #expect(five.value == [5] + Array("0".utf8) && five.steps == 0)
   }
 
   @Test func aChoiceAfterADeletedRunNeverWraps() async {

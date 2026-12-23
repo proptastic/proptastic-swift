@@ -25,14 +25,13 @@ func ranked(_ choices: [Choice], parities: UInt64) -> [Choice] {
   }
   var ranked = choices
   for (kind, places) in alike {
-    let rising = places.sorted { one, other in choices[one].value < choices[other].value }
+    let byValue = Dictionary(grouping: places) { at in choices[at].value }
     // 0 is the lowest even number, whether or not it's there.
-    var last = kind.parity == 0 ? 0 : choices[rising[0]].value
-    var rank = kind.parity
-    for at in rising {
-      if choices[at].value != last { rank += parities }
-      last = choices[at].value
-      ranked[at] = Choice(value: rank, bound: kind.bound)
+    let values = Set(byValue.keys).union(kind.parity == 0 ? [0] : [])
+    for (rank, value) in values.sorted().enumerated() {
+      for at in byValue[value, default: []] {
+        ranked[at] = Choice(value: UInt64(rank) * parities + kind.parity, bound: kind.bound)
+      }
     }
   }
   return ranked
