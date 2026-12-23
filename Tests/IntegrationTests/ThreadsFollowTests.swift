@@ -81,6 +81,23 @@ private func reported(_ threaded: ThreadedProperty<Till>) async -> [String] {
       "\(failure)")
   }
 
+  /// Each thread's steps in a task of their own, a suspension inside each.
+  @Test func stepsThatAwaitFollowTheModelToo() async throws {
+    let awaiting = { (till: @escaping () -> Till) in
+      forAll(
+        steps(till)
+          .step("pay", integers(Int64.self).atLeast(1).atMost(200)) { till, amount in
+            await Task.yield()
+            record(till.pay(amount))
+          }
+      )
+      .threads(2).seed(0x5eed).tries(30)
+    }
+    #expect(await reported(awaiting { Held() }).isEmpty)
+    let failure = try #require(await reported(awaiting { Generous() }).first)
+    #expect(failure.contains("on the model:   pay(101) → false"), "\(failure)")
+  }
+
   @Test func theModelTakesTheFirstStepsFirstAndInTheirOrder() async throws {
     let pay = { (amount: Int64) in step("pay", amount) }
     let pinned = paying { Generous() }.tries(0)
