@@ -95,7 +95,7 @@ import Testing
       try Settings(environment: ["PROPTASTIC_PROFILE": profile])
     }
     #expect(try profiled("local").tries(chain: 40) == 40)
-    #expect(try profiled("pr").tries(chain: 40) == 10)
+    #expect(try profiled("pr").tries(chain: 40) == 40)
     #expect(try profiled("nightly").tries(chain: 40) == 400)
     #expect(try profiled("nightly").tries(chain: .max) == .max)
     for profile in ["local", "pr", "nightly"] {

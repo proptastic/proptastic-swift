@@ -278,12 +278,11 @@ public struct Settings: Equatable, Sendable {
   }
 
   /// The tries a property whose chain asks for `chain` makes: `PROPTASTIC_TRIES` over the
-  /// profile's, which are the chain's, 10 in `pr`, or 10 times the chain's in `nightly`.
+  /// profile's, which are the chain's, or 10 times the chain's in `nightly`.
   func tries(chain: Int) -> Int {
     if let tries { return tries }
     switch profile {
-    case .local: return chain
-    case .pr: return Profile.prTries
+    case .local, .pr: return chain
     case .nightly:
       let (tries, overflow) = chain.multipliedReportingOverflow(by: Profile.nightlyFactor)
       return overflow ? .max : tries
@@ -337,15 +336,13 @@ public struct Settings: Equatable, Sendable {
 let certaintyByDefault = 1e-9
 
 /// How much a run spends, set from outside so one setting changes a whole suite: `local` makes
-/// each property's tries, corpus entries among them; `pr` runs every corpus entry, then 10 random
-/// tries, whatever the property says, cheap and still finding what was found before; `nightly`
+/// each property's tries, corpus entries among them; `pr` runs every corpus entry, then each
+/// property's tries, so what was found before never takes the place of a new input; `nightly`
 /// makes 10 times each property's tries, and adds each counterexample to the corpus, so a long
 /// run's finds make the short runs better.
 enum Profile: String, Sendable {
   case local, pr, nightly
 
-  /// The random tries after the corpus in `pr`, unless `PROPTASTIC_TRIES` says.
-  static let prTries = 10
   /// How many times a property's tries `nightly` makes.
   static let nightlyFactor = 10
 }
