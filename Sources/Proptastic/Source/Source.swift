@@ -11,6 +11,8 @@ public final class Source {
     case random(SplitMix64)
     /// Read back from choices a try drew, each clamped to the bound it's drawn under now, then 0.
     case replay([Choice], next: Int)
+    /// Read back by the branches a try drew, each branch's draws from its own choices.
+    case branches(BranchReplay)
   }
 
   var origin: Origin
@@ -104,7 +106,17 @@ public final class Source {
   /// Choices read back from `choices`, as `replay` reads them, keeping each draw's span: what the
   /// shrinker's candidates are drawn from, so it can work on whole elements.
   static func spanned(_ choices: [Choice]) -> Source {
-    let source = Source(origin: .replay(choices, next: 0))
+    spanned(.replay(choices, next: 0))
+  }
+
+  /// A tree of branches read back, keeping each draw's span: a candidate the shrinker made by
+  /// changing the tree's shape.
+  static func branched(_ tree: Branches) -> Source {
+    spanned(.branches(BranchReplay(tree)))
+  }
+
+  private static func spanned(_ origin: Origin) -> Source {
+    let source = Source(origin: origin)
     source.recorder = Recorder()
     return source
   }
@@ -127,6 +139,7 @@ public final class Source {
     let from = from ?? mark
     guard let span = recorder?.open(label, from: from) else { return nil }
     openHole(span, label, from: from)
+    if label == .branch, case .branches(let tree) = origin { tree.opened(span) }
     return span
   }
 
@@ -139,6 +152,7 @@ public final class Source {
   package func close(_ span: Int?) {
     guard let span else { return }
     recorder?.close(span, at: mark)
+    if let recorder, case .branches(let tree) = origin { tree.closed(recorder.isClosed) }
     if let hole = inside, let closed = recorder?.isClosed(hole.span) { closeHole(closed) }
   }
 
@@ -240,8 +254,8 @@ public final class Source {
     case .random(var random):
       value = leaning(&random, bound)
       origin = .random(random)
-    case .replay(let choices, let next):
-      value = replayed(choices, next, bound)
+    case .replay, .branches:
+      value = replayed(bound)
     }
     return record(value, bound)
   }
@@ -255,8 +269,8 @@ public final class Source {
     case .random(var random):
       value = random.upTo(bound)
       origin = .random(random)
-    case .replay(let choices, let next):
-      value = replayed(choices, next, bound)
+    case .replay, .branches:
+      value = replayed(bound)
     }
     return record(value, bound)
   }
@@ -271,8 +285,8 @@ public final class Source {
         random.unit() < chance
         ? likely[Int(random.upTo(UInt64(likely.count - 1)))] : random.upTo(bound)
       origin = .random(random)
-    case .replay(let choices, let next):
-      value = replayed(choices, next, bound)
+    case .replay, .branches:
+      value = replayed(bound)
     }
     return record(value, bound)
   }
@@ -287,8 +301,8 @@ public final class Source {
     case .random(var random):
       value = random.unit() < chance ? 1 : 0
       origin = .random(random)
-    case .replay(let choices, let next):
-      value = replayed(choices, next, 1)
+    case .replay, .branches:
+      value = replayed(1)
     }
     return record(value, 1) == 1
   }
@@ -325,6 +339,8 @@ public final class Source {
         next + place < choices.count ? choices[next + place].value : 0
       }
       origin = .replay(choices, next: next + bound.count)
+    case .branches(let tree):
+      drawn = tree.limbs(bound)
     }
     var onBound = true
     return bound.indices.map { place in
@@ -345,8 +361,8 @@ public final class Source {
     case .random(var random):
       value = random.unit() < chance ? 1 : 0
       origin = .random(random)
-    case .replay(let choices, let next):
-      value = replayed(choices, next, 1)
+    case .replay, .branches:
+      value = replayed(1)
     }
     return record(value, value) == 1
   }
@@ -361,8 +377,8 @@ public final class Source {
         random.unit() < chance
         ? likely[Int(random.upTo(UInt64(likely.count - 1)))] : leaning(&random, bound)
       origin = .random(random)
-    case .replay(let choices, let next):
-      value = replayed(choices, next, bound)
+    case .replay, .branches:
+      value = replayed(bound)
     }
     return record(value, bound)
   }
@@ -391,9 +407,11 @@ public final class Source {
   }
 
   /// The next replayed value, clamped to `bound`; 0 once the choices run out. Moves past it.
-  private func replayed(_ choices: [Choice], _ next: Int, _ bound: UInt64) -> UInt64 {
+  private func replayed(_ bound: UInt64) -> UInt64 {
+    if case .branches(let tree) = origin { return tree.next(bound) }
+    guard case .replay(let choices, let next) = origin, next < choices.count else { return 0 }
     origin = .replay(choices, next: next + 1)
-    return next < choices.count ? min(choices[next].value, bound) : 0
+    return min(choices[next].value, bound)
   }
 
   private func record(_ value: UInt64, _ bound: UInt64) -> UInt64 {

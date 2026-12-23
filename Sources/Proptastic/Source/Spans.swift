@@ -35,6 +35,8 @@ package enum Label: String, CaseIterable, Sendable {
   case filter
   /// One value a filter drew, kept or not.
   case attempt
+  /// A recursive value, or a branch of one: all it draws, its own branches among it.
+  case branch
 }
 
 /// Where each draw starts and ends in a try's choices, nested as the draws were: a list's span
