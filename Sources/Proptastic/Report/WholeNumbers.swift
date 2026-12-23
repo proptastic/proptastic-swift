@@ -4,8 +4,12 @@
 /// number of five digits or fewer is always decimal: no bound past 16 bits is within ``near`` of
 /// one, and the least number in hex, `0x1_FFFF`, has six, so an `Int8`'s, a `UInt8`'s, an
 /// `Int16`'s and a `UInt16`'s never change. Each form is Swift that reads as the same number, so
-/// the pin line still compiles to the value that failed.
+/// the pin line still compiles to the value that failed. `PROPTASTIC_NUMBERS=decimal` writes every
+/// one in decimal (decision 206).
 enum WholeNumbers {
+  /// Whether the property running on this task names its numbers, as `PROPTASTIC_NUMBERS` says.
+  @TaskLocal static var named = true
+
   /// How far from its bound a number is still named by it: two digits. The nearest multiple of
   /// 1,000 to any bound of 32 bits or more is 295 from it (`4_294_967_000`), so a number a person
   /// rounded, such as a threshold, prints as they wrote it.
@@ -38,7 +42,7 @@ enum WholeNumbers {
   /// bound, where the type is wider than 16 bits, its least only where it's signed; nil for any
   /// other.
   private static func bound<Whole: FixedWidthInteger>(_ number: Whole) -> String? {
-    guard Whole.bitWidth > widestInDecimal else { return nil }
+    guard named, Whole.bitWidth > widestInDecimal else { return nil }
     let (belowMost, under) = Whole.max.subtractingReportingOverflow(number)
     if !under && belowMost <= near {
       return "\(Whole.self).max" + (belowMost == 0 ? "" : " - \(belowMost)")
@@ -55,7 +59,7 @@ enum WholeNumbers {
   /// ones, the high bit, or one past it, from 2^17 − 1, ``leastInHex``; nil for any other.
   private static func hex<Whole: FixedWidthInteger>(_ number: Whole) -> String? {
     let magnitude = number.magnitude
-    guard magnitude >= leastInHex else { return nil }
+    guard named, magnitude >= leastInHex else { return nil }
     let nearPower = [magnitude, magnitude &+ 1, magnitude &- 1].contains { near in
       near.nonzeroBitCount == 1
     }

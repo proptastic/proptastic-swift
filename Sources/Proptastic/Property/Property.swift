@@ -246,9 +246,19 @@ public struct Property<each Value> {
       return
     }
     let asked = Run.Asked(tries: tries, byDefault: byDefault, seed: seed)
-    guard
-      var run = Run.starting(asked, in: .current, launch: launch, reporting: reporting)
+    guard let run = Run.starting(asked, in: .current, launch: launch, reporting: reporting)
     else { return }
+    await WholeNumbers.$named.withValue(run.settings.namesNumbers) {
+      await started(run, asking, body)
+    }
+  }
+
+  /// `checked`, its `run` started.
+  private func started(
+    _ starting: Run, _ asking: Asking, _ body: @escaping (repeat each Value) throws -> Void
+  ) async {
+    var run = starting
+    let launch = asking.launch
     if let child = launch.environment[Children.variable] {
       return await ranAsChild(child, at: asking.origin, run, body)
     }

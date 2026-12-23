@@ -38,6 +38,39 @@ private func payouts() -> Steps<Purse> {
     #expect(event["pin"] as? String == ".example(Int32.max)")
   }
 
+  @Test func numbersAreNamedUnlessSaidToBeInDecimal() throws {
+    #expect(try Settings(environment: [:]).namesNumbers)
+    #expect(try Settings(environment: ["PROPTASTIC_NUMBERS": "named"]).namesNumbers)
+    #expect(!(try Settings(environment: ["PROPTASTIC_NUMBERS": "decimal"]).namesNumbers))
+    #expect(
+      throws: SettingError(
+        "proptastic: PROPTASTIC_NUMBERS is hex, and takes named or decimal: how a failure writes "
+          + "a whole number at its type's bound or near a power of two")
+    ) {
+      try Settings(environment: ["PROPTASTIC_NUMBERS": "hex"])
+    }
+  }
+
+  @Test(arguments: [
+    (UInt64.max, "18446744073709551615", "18446744073709551615 as UInt64"),
+    (1 << 32, "4294967296", "4294967296 as UInt64"),
+  ])
+  func askedForDecimalANumberIsInDecimal(most: UInt64, shown: String, pin: String) async throws {
+    let issues = await reported { reporting in
+      let property = forAll(integers(UInt64.self).named("count")).seed(0x5eed)
+      let launch: Launch = ["PROPTASTIC_NUMBERS": "decimal"]
+      await property.check(reporting: reporting, launch: launch) { count in
+        #expect(count < most)
+      }
+    }
+    let lines = try #require(issues.only).split(separator: "\n").suffix(2)
+    #expect(
+      Array(lines) == [
+        "  shrunk counterexample: count = \(shown)",
+        "                 pin it: .example(\(pin))",
+      ])
+  }
+
   @Test func aCounterexampleNextToAPowerOfTwoIsInHex() async throws {
     let issues = await reported { reporting in
       let property = forAll(integers(Int64.self).named("millis")).seed(0x5eed)
