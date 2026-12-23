@@ -38,6 +38,34 @@ func withdraw<A: Account>(_ account: inout A, _ amount: Int) {
 }
 // end snippet
 
+// snippet: concurrency-model
+/// What an account should do, for one thread at a time.
+final class PlainAccount: Account, @unchecked Sendable {
+  private(set) var balance: Int
+
+  init(_ balance: Int) { self.balance = balance }
+
+  func deposit(_ amount: Int) { balance += amount }
+
+  func withdraw(_ amount: Int) -> Bool {
+    guard balance >= amount else { return false }
+    balance -= amount
+    return true
+  }
+}
+
+/// The account, or its model.
+final class Opened: Account {
+  private let account: any Account
+
+  init(_ account: any Account) { self.account = account }
+
+  func deposit(_ amount: Int) { account.deposit(amount) }
+  func withdraw(_ amount: Int) -> Bool { account.withdraw(amount) }
+  var balance: Int { account.balance }
+}
+// end snippet
+
 @Suite(.enabled(if: failingOnPurpose, "fails on purpose: its page shows the failure"))
 struct ConcurrencyTests {
   // snippet: concurrency-check
@@ -65,10 +93,26 @@ struct ConcurrencyTests {
       .check()
   }
   // end snippet
+
+  // snippet: concurrency-follows
+  @Test func withdrawalsAtOnceFollowAPlainAccount() async {
+    await forAll(anAccount { lock in Opened(TrustingAccount(100, lock: lock)) })
+      .threads(2)
+      .follows { Opened(PlainAccount(100)) }
+  }
+  // end snippet
 }
 
 @Suite(.enabled(if: failingOnPurpose, "its page shows what it prints, run by its test"))
 struct ConcurrencyPassesTests {
+  // snippet: concurrency-follows-fixed
+  @Test func theFixFollowsAPlainAccount() async {
+    await forAll(anAccount { lock in Opened(HeldAccount(100, lock: lock)) })
+      .threads(2)
+      .follows { Opened(PlainAccount(100)) }
+  }
+  // end snippet
+
   // snippet: concurrency-fixed
   @Test func theFixKeepsTheBooks() async {
     await forAll(anAccount { lock in HeldAccount(100, lock: lock) })

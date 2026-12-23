@@ -130,8 +130,8 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
   /// Runs it now, as `check()` does, and checks each step's answer against a model too: some order
   /// of the steps, one at a time on a state `model` gives, must end every step as it ended on the
   /// code. The model is of the state's own class, plain and with no locks, as only one thread uses
-  /// it: a class both derive from. It finds what the threads can't: a step that's wrong on one
-  /// thread as well.
+  /// it: where the code and the model share a protocol, a class holding either; else a class both
+  /// derive from. It finds what the threads can't: a step that's wrong on one thread as well.
   ///
   /// Only the steps' answers are compared with the model's, so a step has to `record(…)` what it
   /// saw.

@@ -13,13 +13,17 @@ import Testing
         failing("at-once", "withdrawalsAtOnceKeepTheBooks"),
         failing("first", "withdrawalsFromAnEmptyAccountKeepTheBooks"),
         failing("pinned", "withdrawalsAtOnceKeepTheBooksPinned"),
+        failing("follows", "withdrawalsAtOnceFollowAPlainAccount"),
       ])
     try passes(
       "concurrency-passes",
       [
         Failing(
           name: "fixed", test: "StepsTests.ConcurrencyPassesTests/theFixKeepsTheBooks()",
-          seed: "0x90")
+          seed: "0x90"),
+        Failing(
+          name: "follows",
+          test: "StepsTests.ConcurrencyPassesTests/theFixFollowsAPlainAccount()", seed: "0x90"),
       ])
   }
 }
