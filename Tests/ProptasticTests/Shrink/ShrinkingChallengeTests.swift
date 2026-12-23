@@ -3,11 +3,25 @@ import Testing
 
 @testable import Proptastic
 
+/// A number the environment gives, where a person asks to measure.
+private func given(_ name: String) -> UInt64? {
+  ProcessInfo.processInfo.environment[name].flatMap(UInt64.init)
+}
+
 /// How many seeds to measure, where a person asks to.
-private let measuring = ProcessInfo.processInfo.environment["PROPTASTIC_CHALLENGE_SEEDS"]
-  .flatMap(UInt64.init)
+private let measuring = given("PROPTASTIC_CHALLENGE_SEEDS")
 
 private let seeds = measuring ?? 50
+
+private let from = given("PROPTASTIC_CHALLENGE_FROM") ?? 1
+
+/// One seed's failure, shrunk: the value it ended at, its choices before and after, the runs.
+private struct Ended {
+  let value: String
+  let before: Int
+  let after: Int
+  let runs: Int
+}
 
 /// What `body` drew from `source` if it fails, nil if it passes or its draw was rejected.
 private func failing<Value>(
@@ -31,26 +45,35 @@ private func start<Value>(
   return nil
 }
 
-/// How many seeds' failures ended at each value, shrunk as the runner shrinks one, where `body`
+/// What each seed's failure ended at, shrunk as the runner shrinks one, where `body`
 /// draws a try and `fails` says.
 private func shrunk<Value>(
   _ body: @escaping (Source) -> Value, failing fails: @escaping (Value) -> Bool
-) async -> [String: UInt64] {
-  var counts: [String: UInt64] = [:]
-  for seed in 1...seeds {
+) async -> [Ended] {
+  var ends: [Ended] = []
+  for seed in from..<from + seeds {
     guard let start = start(seed, body, fails) else { continue }
     let test = ShrinkTest.failing { candidate in failing(.spanned(candidate), body, fails) }
     let result = await shrunkRelated(start, seeing: test)
-    counts["\(body(.replay(result.choices.choices)))", default: 0] += 1
+    ends.append(
+      Ended(
+        value: "\(body(.replay(result.choices.choices)))", before: start.choices.count,
+        after: result.choices.choices.count, runs: Int(result.runs)))
   }
-  return counts
+  return ends
 }
 
-private func said(_ name: String, _ counts: [String: UInt64]) {
+private func said(_ name: String, _ ends: [Ended]) {
   guard measuring != nil else { return }
-  let ranked = counts.sorted { one, other in one.value > other.value }.prefix(5)
-  let ends = ranked.map { end in "\n  \(end.value)  \(end.key)" }.joined()
-  print("\(name): \(counts.count) ways to end\(ends)")
+  let mean = { (of: (Ended) -> Int) in
+    String(format: "%.1f", Double(ends.map(of).reduce(0, +)) / Double(ends.count))
+  }
+  let ways = Dictionary(grouping: ends, by: \.value).mapValues(\.count)
+  let ranked = ways.sorted { one, other in one.value > other.value }.prefix(5)
+  print(
+    "\(name): \(ends.count) failures, \(ways.count) ways to end, \(mean(\.before)) choices to",
+    "\(mean(\.after)), \(mean(\.runs)) runs, \(ends.map(\.runs).max() ?? 0) at most"
+      + ranked.map { end in "\n  \(end.value)  \(end.key)" }.joined())
 }
 
 /// A number, or two expressions added or divided.
@@ -151,44 +174,45 @@ private func apart(_ pair: [Int32]) -> Int32 { abs(pair[0] - pair[1]) }
 
 /// The public shrinking challenge, github.com/jlink/shrinking-challenge: eleven failures that are
 /// hard to shrink, each written here from its description alone, shrunk from many seeds.
-/// `PROPTASTIC_CHALLENGE_SEEDS=300` takes that many seeds and prints what each check's failures
-/// shrank to, as our docs' results are measured.
+/// `PROPTASTIC_CHALLENGE_SEEDS=1000` takes that many seeds, from `PROPTASTIC_CHALLENGE_FROM` on, and
+/// prints what each check's failures shrank to and what that cost, as our docs' results are
+/// measured. Rust's test of the same checks looks for anything simpler that fails.
 @Suite struct ShrinkingChallengeTests {
   /// Holds that every seed's failure ended at `smallest`.
-  private func every(_ name: String, _ smallest: String, _ counts: [String: UInt64]) {
-    said(name, counts)
-    #expect(counts == [smallest: seeds])
+  private func every(_ name: String, _ smallest: String, _ ends: [Ended]) {
+    said(name, ends)
+    #expect(ends.map(\.value) == Array(repeating: smallest, count: Int(seeds)))
   }
 
   @Test func bound5() async {
     let shorts = lists(integers(Int16.self))
     let sum = { (list: [Int16]) in list.reduce(0, &+) }
-    let counts = await shrunk(
+    let ends = await shrunk(
       { source in (0..<5).map { _ in source.draw(shorts, in: .draw) } },
       failing: { all in
         all.allSatisfy { list in sum(list) < 256 } && sum(all.map(sum)) >= 5 * 256
       })
-    every("bound5", "[[], [], [], [-1], [-32768]]", counts)
+    every("bound5", "[[], [], [], [-1], [-32768]]", ends)
   }
 
   @Test func calculator() async {
-    let counts = await shrunk(
+    let ends = await shrunk(
       { source in Exp.drawn(source, depth: 4) },
       failing: { exp in
         !exp.dividesByALiteral0 && exp.value == nil
       })
-    every("calculator", "(0 / (0 + 0))", counts)
+    every("calculator", "(0 / (0 + 0))", ends)
   }
 
   @Test func coupling() async {
     let indexes = lists(integers().atLeast(0).atMost(10))
-    let counts = await shrunk(
+    let ends = await shrunk(
       { source in source.draw(indexes, in: .draw) },
       failing: { list in
         list.allSatisfy { index in index < list.count }
           && list.indices.contains { at in list[at] != at && list[list[at]] == at }
       })
-    every("coupling", "[1, 0]", counts)
+    every("coupling", "[1, 0]", ends)
   }
 
   @Test func deletion() async {
@@ -196,12 +220,12 @@ private func apart(_ pair: [Int32]) -> Int32 { abs(pair[0] - pair[1]) }
       let list = source.draw(lists(integers(Int32.self)), in: .draw)
       return (list, source.draw(integers(Int32.self), in: .draw))
     }
-    let counts = await shrunk(
+    let ends = await shrunk(
       drawn,
       failing: { list, number in
         list.filter { each in each == number }.count > 1
       })
-    every("deletion", "([0, 0], 0)", counts)
+    every("deletion", "([0, 0], 0)", ends)
   }
 
   @Test func difference() async {
@@ -215,62 +239,62 @@ private func apart(_ pair: [Int32]) -> Int32 { abs(pair[0] - pair[1]) }
 
   @Test func distinct() async {
     let numbers = lists(integers(Int32.self))
-    let counts = await shrunk(
+    let ends = await shrunk(
       { source in source.draw(numbers, in: .draw) },
       failing: { list in
         Set(list).count >= 3
       })
-    every("distinct", "[0, 1, -1]", counts)
+    every("distinct", "[0, 1, -1]", ends)
   }
 
   @Test func largeUnionList() async {
     let nested = lists(lists(integers(Int32.self)))
-    let counts = await shrunk(
+    let ends = await shrunk(
       { source in source.draw(nested, in: .draw) },
       failing: { lists in
         Set(lists.joined()).count > 4
       })
-    every("large union list", "[[0, 1, -1, 2, -2]]", counts)
+    every("large union list", "[[0, 1, -1, 2, -2]]", ends)
   }
 
   @Test func lengthList() async {
     let sized = integers().atLeast(1).atMost(100).flatMap { length in
       lists(integers().atLeast(0).atMost(1000)).ofSize(length)
     }
-    let counts = await shrunk(
+    let ends = await shrunk(
       { source in source.draw(sized, in: .draw) },
       failing: { list in
         list.contains { number in number >= 900 }
       })
-    every("length list", "[900]", counts)
+    every("length list", "[900]", ends)
   }
 
   @Test func nestedLists() async {
     let nested = lists(lists(integers(Int32.self)))
-    let counts = await shrunk(
+    let ends = await shrunk(
       { source in source.draw(nested, in: .draw) },
       failing: { lists in
         lists.joined().count > 10
       })
-    every("nested lists", "[[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]", counts)
+    every("nested lists", "[[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]", ends)
   }
 
   @Test func reverse() async {
     let numbers = lists(integers(Int32.self))
-    let counts = await shrunk(
+    let ends = await shrunk(
       { source in source.draw(numbers, in: .draw) },
       failing: { list in
         Array(list.reversed()) != list
       })
-    every("reverse", "[0, 1]", counts)
+    every("reverse", "[0, 1]", ends)
   }
 
   @Test func wrongHeap() async {
-    let counts = await shrunk(
+    let ends = await shrunk(
       { source in Heap.drawn(source, least: 0, depth: 6) },
       failing: { heap in
         heap.wronglySorted != heap.wronglySorted.sorted()
       })
-    every("wrong heap", "(0 - (0 (0 - -) (1 - -)))", counts)
+    every("wrong heap", "(0 - (0 (0 - -) (1 - -)))", ends)
   }
 }
