@@ -16,6 +16,7 @@ func reshaped(_ start: Typed, budget: Int, seeing test: ShrinkTest) async -> Shr
     var tried: Set<Branches> = []
     // Each is made only once the ones before it have run.
     for candidate in candidates(tree).prefix(mostReshaped) where tried.insert(candidate).inserted {
+      if shrinker.spent { break }
       if await shrinker.attempt(candidate) { break }
     }
   }
@@ -84,7 +85,6 @@ extension Shrinker {
   /// Whether the tree `candidate` fails, simpler than the best so far: then what it drew is the
   /// best.
   fileprivate func attempt(_ candidate: Branches) async -> Bool {
-    if spent { return false }
     runs += 1
     guard case .failed(let drawn) = await test.runBranches(candidate), simpler(drawn, current)
     else { return false }
