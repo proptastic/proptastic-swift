@@ -1,0 +1,7 @@
+✘ Test whatIsPrintedReadsBack() recorded an issue at RecursiveTests.swift:75:1: Issue recorded
+↳ Expectation failed: (parsed(printed(expr)) → .minus(DomainsTests.Expr.minus(DomainsTests.Expr.num(0), DomainsTests.Expr.num(0)), DomainsTests.Expr.num(0))) == (expr → .minus(DomainsTests.Expr.num(0), DomainsTests.Expr.minus(DomainsTests.Expr.num(0), DomainsTests.Expr.num(0))))
+  
+  [1mwhatIsPrintedReadsBack()[0m [1;31mfailed[0m after 1 try (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m [1mminus(num(0), minus(num(0), num(0)))[0m
+                   [2mpin it:[0m [36m.example(.minus(.num(0), .minus(.num(0), .num(0))))[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'DomainsTests.RecursiveFailingTests/whatIsPrintedReadsBack\('[0m
