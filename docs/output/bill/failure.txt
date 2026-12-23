@@ -1,4 +1,4 @@
-✘ Test splittingABillKeepsEveryCent() recorded an issue at BillTests.swift:26:1: Issue recorded
+✘ Test splittingABillKeepsEveryCent() recorded an issue at BillTests.swift:28:1: Issue recorded
 ↳ Expectation failed: (paid → 0) == (totalInCents → 1)
   // the rule: together they paid the whole bill
   
