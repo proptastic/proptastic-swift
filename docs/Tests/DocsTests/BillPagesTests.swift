@@ -7,10 +7,10 @@ import Testing
       "bill",
       [
         Failing(
-          name: "failure", test: "BillTests.BillTests/splittingABillKeepsEveryCent()",
+          name: "failure", test: "BillTests.SplitTests/splittingABillKeepsEveryCent()",
           seed: "0x3a9b3a170143cbac"),
         Failing(
-          name: "pinned", test: "BillTests.BillPinnedTests/splittingABillKeepsEveryCent()",
+          name: "pinned", test: "BillTests.SplitPinnedTests/splittingABillKeepsEveryCent()",
           seed: "0x3a9b3a170143cbac"),
       ])
   }

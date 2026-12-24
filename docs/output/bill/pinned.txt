@@ -2,4 +2,4 @@
 ↳ Expectation failed: (paid → 0) == (totalInCents → 1)
   
   splittingABillKeepsEveryCent() failed on example 1 of 1
-    counterexample: 1, 2
+    counterexample: totalInCents = 1, people = 2
