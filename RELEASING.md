@@ -35,9 +35,11 @@ It needs node, git with the tags, curl and tar, and writes nothing tracked.
 
 1. **The release commit,** `chore(release): version X.Y.Z`, in a pull request: the changelog's
    section for it, `scripts/changelog.sh release X.Y.Z`, which gathers the entries in `changes/`
-   and deletes them ([changes/README.md](changes/README.md)); and the release notes,
-   `release-notes/X.Y.Z.md`, written from that section ([Release notes](#release-notes)). Its
-   description says what `just release-check X.Y.Z` printed.
+   and deletes them ([changes/README.md](changes/README.md)); the release notes,
+   `release-notes/X.Y.Z.md`, written from that section ([Release notes](#release-notes)); and, for
+   a new X.Y, the `from: "X.Y.0"` a reader copies, in `README.md`, `Proptastic.docc/Proptastic.md`
+   and `docs/quickstart/Package.swift`, then `just docs-output`, which writes `docs/swift.json`
+   again. Its description says what `just release-check X.Y.Z` printed.
 2. **The tag,** once the pull request is merged and its commit is green, on the squash commit. A
    push to main runs no job on a Mac, so first run them all by hand, and check the run is of the
    release commit and green:

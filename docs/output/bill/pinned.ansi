@@ -2,4 +2,4 @@
 ↳ Expectation failed: (paid → 0) == (totalInCents → 1)
   
   [1msplittingABillKeepsEveryCent()[0m [1;31mfailed[0m on example 1 of 1
-    [2mcounterexample:[0m [1m1, 2[0m
+    [2mcounterexample:[0m [1mtotalInCents = 1, people = 2[0m
