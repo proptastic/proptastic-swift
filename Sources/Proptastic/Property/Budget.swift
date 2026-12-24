@@ -43,8 +43,11 @@ struct RanOut: Equatable {
 }
 
 extension Run {
-  /// Whether its budget has run out: it's past it, by its stopwatch.
-  var outOfTime: Bool { Budget.spent(settings.budget, after: elapsed()) }
+  /// Whether its budget has run out: it's past it, by its stopwatch, with a try in `count` run, as
+  /// a pass must have checked something (decision 213).
+  func outOfTime(after count: Count) -> Bool {
+    Budget.spent(settings.budget, after: elapsed()) && count.tried > 0
+  }
 
   /// Where its budget ran out, when it passed having made fewer tries than `sources` allowed with
   /// one still left: only its budget stops a run that passes short of its tries. Every value

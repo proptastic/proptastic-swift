@@ -345,7 +345,7 @@ public struct Property<each Value> {
     _ body: @escaping (repeat each Value) throws -> Void
   ) async -> Count? {
     var count = start
-    while count.tried < sources.limit && sources.more(after: count) && !run.outOfTime {
+    while count.tried < sources.limit, sources.more(after: count), !run.outOfTime(after: count) {
       let source = sources.next(after: count)
       let (input, took) = timed { draw(source) }
       if let refusal = source.refusal {
