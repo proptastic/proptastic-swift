@@ -98,7 +98,8 @@ func shrink(_ start: Typed, budget: Int = shrinkBudget, seeing test: ShrinkTest)
 /// isn't run again, as it can't come out simpler than it did.
 final class Shrinker {
   let test: ShrinkTest
-  let budget: Int
+  /// The most runs, held lower for a turn of `moveAmounts`.
+  var budget: Int
   /// The best so far.
   var current: Typed
   /// Every candidate run so far: one that passed, or came out no simpler, would again.
@@ -126,8 +127,8 @@ final class Shrinker {
   }
 
   /// `run`, the numbers ranked before the first round and after each (decision 203), and the
-  /// property's draws brought together (decision 193) after the round in which each
-  /// `relatedEvery` runs have gone by.
+  /// property's draws brought together (decision 193), then an amount moved between numbers
+  /// (decision 212), after the round in which each `relatedEvery` runs have gone by.
   func runRelating() async {
     var next = relatedEvery
     await renumber()
@@ -135,6 +136,7 @@ final class Shrinker {
       await renumber()
       if runs >= next {
         while await relateDraws() {}
+        await moveAmounts()
         next = runs + relatedEvery
       }
     }

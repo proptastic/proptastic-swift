@@ -3,8 +3,9 @@
 let raisings: [UInt64] = [1, 2]
 
 /// How many runs go by between rounds of passes before the property's draws are brought together,
-/// though the passes aren't stuck: two draws that must stay one apart go down a step at a time, a
-/// round each, and spent the whole budget on the way, where bringing them together takes some 20.
+/// and an amount moved from a number to the next, though the passes aren't stuck: two draws that
+/// must stay one apart, or whose sum must stay above some limit, go down a little each round, and
+/// spent the whole budget on the way, where these take some 20 runs, or 100.
 let relatedEvery = 500
 
 /// The smallest failing choices from `start` within `budget` runs: shrunk, then, while bringing
