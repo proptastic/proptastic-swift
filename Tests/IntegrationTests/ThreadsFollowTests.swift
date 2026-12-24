@@ -74,6 +74,26 @@ private func reported(_ threaded: ThreadedProperty<Till>) async -> [String] {
         """), "\(failure)")
   }
 
+  @Test func aStepTheModelRefusesIsAnIssueOfTheRunningTest() async {
+    await withKnownIssue {
+      await paying { Generous() }.follows { Till() }
+    } matching: { issue in
+      issue.comments.first?.rawValue.contains("on the model:   pay(101) → false") == true
+    }
+  }
+
+  @Test func aPassSaysItFollowedTheModelOnlyWhereItDid() async {
+    let held = paying { Held() }
+    let told = { (model: Steps<Till>?) async in
+      let lines = Reports()
+      await held.check(reporting: Reporting(say: { _ in }, tell: lines.add), model: model)
+      return lines.all.joined(separator: "\n")
+    }
+    #expect(await told(held.steps.on { Till() }).contains("on the code and on the model"))
+    let alone = await told(nil)
+    #expect(alone.contains("one at a time") && !alone.contains("on the model"), "\(alone)")
+  }
+
   @Test func aRaceIsStillSaidAsARace() async throws {
     let failure = try #require(await reported(paying { Torn() }).first)
     #expect(
