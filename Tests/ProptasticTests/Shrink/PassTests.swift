@@ -155,6 +155,8 @@ func flagged(_ values: [UInt64]) -> [Choice] {
     #expect(midpoint([0, 3], [0, 8]) == [0, 5])
     #expect(midpoint([.max, .max], [.max, .max]) == [.max, .max])
     #expect(midpoint([1, 1], [0, .max]) == [1, 0])
+    #expect(twice([0, 3], 0) == [0, 6])
+    #expect(twice([1, 1 << 63], 1) == [3, 1])
     #expect(less([1, 0], 1) == [0, .max])
     #expect(less([0, 7], 8) == nil)
     #expect(less([2, 7], 7) == [2, 0])
