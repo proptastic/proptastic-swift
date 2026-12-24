@@ -171,7 +171,8 @@ func flagged(_ values: [UInt64]) -> [Choice] {
   /// From 2^64 + 2, halving never tries 7 or 8 less: the steps do, and stop there.
   @Test func theStepsEndAtEightBelow() async {
     let candidates = await ran(bare(under(.max, [1, 2]))) { await $0.lowerWideEach() }
-    #expect(candidates.suffix(2) == [[0, .max - 4], [0, .max - 5]])
+    let (seven, eight) = (UInt64.max - 4, UInt64.max - 5)
+    #expect(candidates.dropLast().last == [0, seven] && candidates.last == [0, eight])
   }
 
   @Test func limbsHalveAndStepAsNumbersDo() {
