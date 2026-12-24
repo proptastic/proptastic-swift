@@ -237,6 +237,18 @@ private func apart(_ pair: [Int32]) -> Int32 { abs(pair[0] - pair[1]) }
     every("difference 3", "[10, 9]", await shrunk(pair, failing: { $0[0] >= 10 && apart($0) == 1 }))
   }
 
+  /// Not one of the challenge's: a sum past the most, which spent every run before an amount was
+  /// moved from one number to the next (decision 212).
+  @Test func aSumPastTheMost() async {
+    let words = integers(UInt64.self)
+    let ends = await shrunk(
+      { source in [source.draw(words, in: .draw), source.draw(words, in: .draw)] },
+      failing: { pair in
+        pair[0].addingReportingOverflow(pair[1]).overflow
+      })
+    every("overflow", "[1, 18446744073709551615]", ends)
+  }
+
   @Test func distinct() async {
     let numbers = lists(integers(Int32.self))
     let ends = await shrunk(

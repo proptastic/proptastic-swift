@@ -2,6 +2,10 @@
 /// of its moves looks at, as a long input has very many pairs.
 private let mostTogether = 400
 
+/// The most runs moving amounts takes in a turn before shrinking is stuck: enough for a pair of
+/// 64-bit numbers, and little of the budget where a long list has many pairs and none helps.
+private let mostMoving = 100
+
 /// The first simpler failure from `start`, which fails, that changing two places at once gives, or
 /// `start`, within `budget` runs of `test`: what shrinking tries once bringing the draws together
 /// is stuck too (decision 202).
@@ -24,6 +28,15 @@ func together(_ start: Typed, budget: Int, seeing test: ShrinkTest) async -> Shr
 /// deleted while one after it moves by one (decision 204), as a term's variable counts one binder
 /// fewer once the binder goes. Each stops at the first step kept, or once the budget is spent.
 extension Shrinker {
+  /// An amount moved from a number to the next, again and again while it makes progress, for at
+  /// most `mostMoving` runs: a turn before shrinking is stuck (decision 212).
+  func moveAmounts() async {
+    let whole = budget
+    budget = min(whole, runs + mostMoving)
+    while await moveToNext() {}
+    budget = whole
+  }
+
   /// The first of `candidates` that fails and is simpler: whether one was.
   private func first(of candidates: some Sequence<[Choice]>) async -> Bool {
     for candidate in candidates.prefix(mostTogether) where await attempt(candidate) {

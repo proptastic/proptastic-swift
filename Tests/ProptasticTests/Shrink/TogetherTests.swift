@@ -64,6 +64,17 @@ private func unlike(
     #expect(await ends([7, 0, 4], [6, 4]) == Ended(value: [6, 4], runs: 3, steps: 1))
   }
 
+  /// A long list has very many pairs, so a turn that none of them helps stops at its share, and the
+  /// rest of the budget is still there for the passes after it.
+  @Test func aTurnOfMovingAmountsStopsAtItsShare() async {
+    let ones = Source.spanned(Array(repeating: Choice(value: 1, bound: 255), count: 200))
+    _ = bytes(200)(ones)
+    let shrinker = Shrinker(ones.typed, budget: 2_000) { _ in nil }
+    await shrinker.moveAmounts()
+    #expect(shrinker.runs == 100)
+    #expect(shrinker.budget == 2_000)
+  }
+
   @Test func anAmountMovesToTheNextNumber() async {
     let sum = { (pair: [UInt8]) in Int(pair[0]) + Int(pair[1]) == 100 }
     let all = await ended([40, 60], bytes(2), failing: sum)
