@@ -90,3 +90,35 @@ public final class HeldAccount: Account {
     lock.withLock { _ in cents.load(ordering: .sequentiallyConsistent) }
   }
 }
+
+/// An account that never checks: a withdrawal is always paid.
+public final class TrustingAccount: Account {
+  private let lock: ProptasticSync.Mutex<Void>
+  private let cents: Synchronization.Atomic<Int>
+
+  /// An account opened with `balance`, guarded by `lock`.
+  public init(_ balance: Int, lock: consuming ProptasticSync.Mutex<Void>) {
+    self.lock = lock
+    cents = Synchronization.Atomic(balance)
+  }
+
+  /// Adds `amount`.
+  public func deposit(_ amount: Int) {
+    lock.withLock { _ in _ = cents.add(amount, ordering: .sequentiallyConsistent) }
+  }
+
+  // snippet: concurrency-trusting
+  /// Takes `amount`, and says it did.
+  public func withdraw(_ amount: Int) -> Bool {
+    lock.withLock { _ in
+      _ = cents.subtract(amount, ordering: .sequentiallyConsistent)
+      return true
+    }
+  }
+  // end snippet
+
+  /// The balance.
+  public var balance: Int {
+    lock.withLock { _ in cents.load(ordering: .sequentiallyConsistent) }
+  }
+}

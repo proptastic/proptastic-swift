@@ -224,3 +224,10 @@ extension Steps {
       threads: try threads.map { part throws(Refused) in try pinned(part.steps).steps })
   }
 }
+
+extension Threaded {
+  /// The step `call` took.
+  func step(_ call: Call) -> DrawnStep<S> {
+    (call.thread == Call.first ? first : threads[call.thread])[call.number - 1]
+  }
+}

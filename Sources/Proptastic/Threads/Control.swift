@@ -6,6 +6,9 @@ struct Call: Equatable, Sendable {
   let start: Int
   let end: Int
   let took: Took
+
+  /// The `thread` of a step taken before the threads.
+  static let first = -1
 }
 
 /// How a schedule ended before every thread was done.

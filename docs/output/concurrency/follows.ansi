@@ -1,0 +1,16 @@
+✘ Test withdrawalsAtOnceFollowAPlainAccount() recorded an issue at ConcurrencyTests.swift:99:1: Issue recorded
+↳ no order of the steps, one at a time on the model, gives what they saw
+    they saw:       first: withdraw(1) → true, withdraw(100) → true
+    on the model:   withdraw(1) → true, then withdraw(100) → false
+    not a race: one at a time, the code gives these answers too, and the model doesn't
+  
+  [1mwithdrawalsAtOnceFollowAPlainAccount()[0m [1;31mfailed[0m after 2 tries (seed [36m0x90[0m)
+    shrunk steps:
+      first
+      1. withdraw(1)
+      2. withdraw(100)
+    [2mpin it:[0m
+      [36m.example(first([step("withdraw", 1), step("withdraw", 100)]), thread([]), thread([]))[0m
+      [2m// typed pins come from @StepBuilder[0m
+    [2mrerun:[0m
+      [36mPROPTASTIC_SEED=0x90 swift test --filter 'StepsTests.ConcurrencyTests/withdrawalsAtOnceFollowAPlainAccount\('[0m

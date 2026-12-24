@@ -41,7 +41,7 @@ public func steps<S, D: IntoDomain>(
 /// A stateful test's steps, their preconditions and its invariants, made by `steps(…)` and run by
 /// `forAll(steps).check()`.
 public struct Steps<S> {
-  let start: () -> S
+  private(set) var start: () -> S
   var kinds: [Kind<S>] = []
   var invariants: [Invariant<S>] = []
   /// What checks each step taken, as a spec the steps follow does.
@@ -98,6 +98,13 @@ public struct Steps<S> {
     }
     if let refusal = kind.refusal { steps.refuse(refusal) }
     steps.kinds.append(kind)
+    return steps
+  }
+
+  /// These steps, on the state `model` gives in place of the one they were written for.
+  func on(_ model: @escaping () -> S) -> Self {
+    var steps = self
+    steps.start = model
     return steps
   }
 

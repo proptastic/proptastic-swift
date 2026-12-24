@@ -9,6 +9,14 @@ private let ordersShown = 4
 private let theySaw = "they saw:"
 private let oneAtATime = "one at a time:"
 
+private let onTheModel = "on the model:"
+
+/// Why a failure on the model is no race: the threads' answers fit an order of the steps on the
+/// code, and no order on the model gives them, so that order differs from the model with no
+/// thread but one.
+private let notARace =
+  "not a race: one at a time, the code gives these answers too, and the model doesn't"
+
 private let threadsLeft = "the threads left:"
 
 /// Why the threads' answers fit no order of their steps, one at a time (decision 111), its lines
@@ -32,10 +40,16 @@ func noOrder<S>(_ linearizer: Linearizer<S>, focus: Int?, width: Int) -> String 
   let key = (ended ? threadsLeft : oneAtATime).count + 2
   let room = width - 2 - key
   let left = (ended ? linearizer.left : nil).map { left in keyed(threadsLeft, [left], key: key) }
+  let tried = listed(shown, tried: orders.count, room: room)
+  let saw = keyed(theySaw, sawByThread(linearizer), key: key)
+  guard !linearizer.onModel else {
+    let heading = "no order of the steps, one at a time on the model, gives what they saw"
+    let lines = [heading] + saw + keyed(onTheModel, tried, key: key) + ["  " + notARace]
+    return lines.joined(separator: "\n")
+  }
   let lines =
-    ["no order of the threads' steps, one at a time, gives what they saw"]
-    + keyed(theySaw, sawByThread(linearizer), key: key)
-    + keyed(oneAtATime, listed(shown, tried: orders.count, room: room), key: key) + (left ?? [])
+    ["no order of the threads' steps, one at a time, gives what they saw"] + saw
+    + keyed(oneAtATime, tried, key: key) + (left ?? [])
     + wrapped(overlap(linearizer, focus: focus), width: width)
   return lines.joined(separator: "\n")
 }
@@ -50,14 +64,16 @@ func keyed(_ label: String, _ values: [String], key: Int) -> [String] {
   }
 }
 
-/// `thread 1: withdraw(1) → true`: each thread's steps as they ended, in its order.
+/// `thread 1: withdraw(1) → true`: each thread's steps as they ended, in its order; and before
+/// them, where they're searched too, the first steps', `first: withdraw(1) → true`.
 func sawByThread<S>(_ linearizer: Linearizer<S>) -> [String] {
   // A thread's steps return in the order it takes them, as it takes one at a time.
   let threads = Set(linearizer.calls.map(\.thread)).sorted()
   return threads.map { thread in
     let steps = linearizer.calls.indices.filter { index in linearizer.calls[index].thread == thread
     }
-    return "thread \(thread + 1): " + steps.map(linearizer.said).joined(separator: ", ")
+    let part = thread == Call.first ? "first" : "thread \(thread + 1)"
+    return part + ": " + steps.map(linearizer.said).joined(separator: ", ")
   }
 }
 

@@ -107,6 +107,8 @@ func linearizer(_ calls: [Call], steps: Steps<Tally> = adds()) throws -> Lineari
     }
     let result = Scheduled(calls: calls, state: Tally(), pool: Pool())
     #expect(throws: Unsearchable.self) { try tallied.judged(result, of: threaded) }
+    let model = tallied.on { Tally() }
+    #expect(throws: Unsearchable.self) { try tallied.follows(model, result, of: threaded) }
   }
 
   @Test func whatAStepRecordsOneAtATimeIsForgotten() async throws {

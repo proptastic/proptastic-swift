@@ -43,6 +43,9 @@ final class Linearizer<S> {
   let calls: [Call]
   /// The state the threads left.
   let shared: S
+  /// Whether the steps are taken one at a time on a model, not on the code (decision 209): only
+  /// how each step ended is compared then, not the state they left.
+  let onModel: Bool
   /// How states are compared, where they are.
   let compared = Compared(S.self)
   /// The states searched from, each after the steps done, where states are compared.
@@ -62,6 +65,19 @@ final class Linearizer<S> {
     first = result.first
     calls = result.calls
     shared = result.state
+    onModel = false
+    seen = compared.map { compared in Visited(compared) }
+  }
+
+  /// The search over `calls`, the first steps' among them, of the schedule `result` of `run`, on
+  /// the model `steps` start from.
+  init(onModel steps: Steps<S>, _ run: Threaded<S>, _ result: Scheduled<S>, calls: [Call]) {
+    self.steps = steps
+    self.run = run
+    first = []
+    self.calls = calls
+    shared = result.state
+    onModel = true
     seen = compared.map { compared in Visited(compared) }
   }
 
@@ -122,9 +138,9 @@ final class Linearizer<S> {
   }
 
   /// Whether `order`, every step placed, leaves the state the threads left, where states are
-  /// compared.
+  /// compared; a model's isn't.
   private func endsTheSame(_ order: [Int]) throws(Unsearchable) -> Bool {
-    guard let compared else { return true }
+    guard let compared, !onModel else { return true }
     let ended = try replayed(order).state
     guard !compared.equal(ended, shared) else { return true }
     note(order, call: nil, got: compared.text(ended), invariant: nil)
@@ -147,7 +163,7 @@ final class Linearizer<S> {
 
   /// Takes `call`'s step on `state`, one at a time, its handles from `pool`.
   private func take(_ call: Call, on state: S, in pool: Pool) -> Took {
-    steps.alone(run.threads[call.thread][call.number - 1], on: state, in: pool)
+    steps.alone(run.step(call), on: state, in: pool)
   }
 
   /// The order searched as far as `order`, stopped at the step `call`, which got `got`, or with
@@ -169,8 +185,7 @@ final class Linearizer<S> {
 
   /// `withdraw(60)`: the step at `index`.
   func shown(_ index: Int) -> String {
-    let call = calls[index]
-    return run.threads[call.thread][call.number - 1].said.shown.flat
+    run.step(calls[index]).said.shown.flat
   }
 
   /// The state the threads left, as a failure shows it where states are compared.
