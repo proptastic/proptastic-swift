@@ -46,7 +46,7 @@ extension Run {
   /// Whether its budget has run out: it's past it, by its stopwatch, with a try in `count` run, as
   /// a pass must have checked something (decision 213).
   func outOfTime(after count: Count) -> Bool {
-    count.tried > 0 && Budget.spent(settings.budget, after: elapsed())
+    Budget.spent(settings.budget, after: elapsed()) && count.tried > 0
   }
 
   /// Where its budget ran out, when it passed having made fewer tries than `sources` allowed with
