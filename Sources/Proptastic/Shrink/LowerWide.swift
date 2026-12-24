@@ -59,11 +59,12 @@ extension Shrinker {
   /// ones, which pass, and the search goes up where it should go down.
   private func halvedAlike(_ at: Int, _ value: [UInt64]) async -> [UInt64] {
     let zero = [UInt64](repeating: 0, count: value.count)
-    let odd = (value.last ?? 0) & 1
+    let odd = value[value.count - 1] & 1
     let one = twice(zero, 1)
-    if odd == 1, value != one, await attemptWide(at, one) { return one }
-    let half = await halved(at, midpoint(zero, value)) { number in twice(number, odd) }
-    return twice(half, odd)
+    var half = midpoint(zero, value)
+    // Nothing odd is below 1, so there's nothing left to halve.
+    if odd == 1, value != one, await attemptWide(at, one) { half = zero }
+    return twice(await halved(at, half) { number in twice(number, odd) }, odd)
   }
 
   /// The first number a step or a few below `value` that still fails, if one does.
