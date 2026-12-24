@@ -1,8 +1,8 @@
 /// What one of a step's arguments is drawn from, in each place of `.step`: any domain, or a range
 /// of numbers, as a property's draw takes; the ``Handles`` earlier steps kept, `.step("deposit",
-/// accounts, amounts()) { … }`; or a domain the state gives, `fromState { (purse: Purse) in … }`
-/// (decisions 105 and 106). Handles and `fromState` draw from what the run has done, so steps that
-/// take one are drawn as the run takes them.
+/// accounts, amounts()) { … }`; or a domain the state gives, `fromState { (purse: Purse) in … }`.
+/// Handles and `fromState` draw from what the run has done, so steps that take one are drawn as the
+/// run takes them.
 public protocol Argument<Value> {
   /// What the step takes.
   associatedtype Value
@@ -80,7 +80,7 @@ struct Mismatched: Error {}
 /// rely on it. The closure names the state's type, as `.step` can't tell Swift what it is. The
 /// domain sees the state, not the step's other arguments: a value that depends on another is one
 /// argument, drawn with `flatMap`. Its choices are the domain's own, so it shrinks as any draw, and
-/// a pin gives the value, taken as written (decision 106). A domain with no values fails the step.
+/// a pin gives the value, taken as written. A domain with no values fails the step.
 ///
 /// ```swift
 /// struct Purse { var cents: Int64 = 100 }

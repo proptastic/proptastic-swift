@@ -1,7 +1,7 @@
 /// Named alphabets for `strings().from(…)`, every one ASCII, each in the order `strings()` ranks
 /// characters, so a counterexample shrinks to the same character either way:
-/// `strings().from(.letters, .digits)` (decision 96, E27). They're `String`'s static members, so
-/// they read after a dot where an alphabet goes.
+/// `strings().from(.letters, .digits)`. They're `String`'s static members, so they
+/// read after a dot where an alphabet goes.
 ///
 /// They're text, not types: give several and their characters follow one another, a character in
 /// two drawn twice as often. Formats such as an email or a host name aren't alphabets.

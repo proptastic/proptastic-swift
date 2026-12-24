@@ -27,8 +27,8 @@ final class Warned: @unchecked Sendable {
 }
 
 extension Property {
-  /// Three values to check the laws on before any random try: `a`, `b` and `c`, as a law's
-  /// failure pins them (decision 172). Only `checkEquals()` and `checkOrdering(…)` take them.
+  /// Three values to check the laws on before any random try: `a`, `b` and `c`, as a law's failure
+  /// pins them. Only `checkEquals()` and `checkOrdering(…)` take them.
   public func example(
     _ first: (repeat each Value), _ second: (repeat each Value), _ third: (repeat each Value)
   ) -> Self {
@@ -38,13 +38,13 @@ extension Property {
   }
 
   /// Checks equality's and hashing's laws now, over three values its domain draws, `a`, `b` and
-  /// `c`: `forAll(any(Order.self)).checkEquals()`. `b` is drawn again from `a`'s choices one try
-  /// in 4, and near it one in 4, and `c` from `b` the same way, so equal and nearly equal values
-  /// meet (decisions 151, 171 and 172). Each law fails the property, named in its message:
-  /// `reflexive`, a value equals itself; `symmetric`, `a == b` exactly when `b == a`;
-  /// `transitive`, `a == b` and `b == c` make `a == c`; `hash`, equal values hash the same, so a
-  /// `Set` holds no two equal values and a `Dictionary` finds a key again. A failure shrinks the
-  /// three together, and is pinned as `.example(a, b, c)`.
+  /// `c`: `forAll(any(Order.self)).checkEquals()`. `b` is drawn again from `a`'s choices one try in
+  /// 4, and near it one in 4, and `c` from `b` the same way, so equal and nearly equal values meet.
+  /// Each law fails the property, named in its message: `reflexive`, a value equals itself;
+  /// `symmetric`, `a == b` exactly when `b == a`; `transitive`, `a == b` and `b == c` make `a ==
+  /// c`; `hash`, equal values hash the same, so a `Set` holds no two equal values and a
+  /// `Dictionary` finds a key again. A failure shrinks the three together, and is pinned as
+  /// `.example(a, b, c)`.
   ///
   /// ```swift
   /// struct Version: Hashable {
@@ -70,15 +70,14 @@ extension Property {
     await lawsChecked(checked, broken: laws.broken) { _ in nil }
   }
 
-  /// Checks `comparator`'s laws now, over three values its domain draws, `a`, `b` and `c`,
-  /// drawn as `checkEquals()` draws them: `forAll(versions).checkOrdering(KeyPathComparator(
-  /// \.priority))` (decisions 150, 171 and 172). Each law fails the property, named in its
-  /// message: `reflexive`, comparing a value with itself gives `.orderedSame`; `antisymmetric`,
-  /// comparing two values either way gives opposite orders, or `.orderedSame` both ways;
-  /// `transitive`, `a` before `b` and `b` before `c` puts `a` before `c`, and `a` level with `b`
-  /// puts them the same way from `c`. A fourth, `consistent with equals`, `.orderedSame` exactly
-  /// when `==` says equal, only warns, on stderr, and the run passes. A failure shrinks the three
-  /// together, and is pinned as `.example(a, b, c)`.
+  /// Checks `comparator`'s laws now, over three values its domain draws, `a`, `b` and `c`, drawn as
+  /// `checkEquals()` draws them: `forAll(versions).checkOrdering(KeyPathComparator(\.priority))`.
+  /// Each law fails the property, named in its message: `reflexive`, comparing a value with itself
+  /// gives `.orderedSame`; `antisymmetric`, comparing two values either way gives opposite orders,
+  /// or `.orderedSame` both ways; `transitive`, `a` before `b` and `b` before `c` puts `a` before
+  /// `c`, and `a` level with `b` puts them the same way from `c`. A fourth, `consistent with
+  /// equals`, `.orderedSame` exactly when `==` says equal, only warns, on stderr, and the run
+  /// passes. A failure shrinks the three together, and is pinned as `.example(a, b, c)`.
   ///
   /// ```swift
   /// struct Job: Equatable {

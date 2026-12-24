@@ -1,5 +1,5 @@
-/// Steps to take on a state, each try on a new one from `start` (decision 32): `steps { Purse() }`,
-/// then `.step`, `.when` and `.invariant`, and `forAll(…).check()` to run them.
+/// Steps to take on a state, each try on a new one from `start`: `steps { Purse() }`, then `.step`,
+/// `.when` and `.invariant`, and `forAll(…).check()` to run them.
 ///
 /// ```swift
 /// struct Purse { var cents: Int64 = 0 }

@@ -9,10 +9,10 @@ let queryPattern = "[A-Za-z0-9._~!$&()*+,;=:@/?-]{0,16}"
 /// A URL's fragment: as a query's, and `'`.
 let fragmentPattern = "[A-Za-z0-9._~!$&'()*+,;=:@/?-]{0,16}"
 
-/// Absolute `https` and `http` URLs in RFC 3986's form that a WHATWG URL parser leaves as they are
-/// (decision 94): a host as `domains()` draws it, a port only when it isn't the scheme's own, a
-/// path of up to three segments, never `.` or `..`, then an optional query and fragment. A
-/// counterexample shrinks toward `https://a.com/`. Provisional (decision 83).
+/// Absolute `https` and `http` URLs in RFC 3986's form that a WHATWG URL parser leaves as they are:
+/// a host as `domains()` draws it, a port only when it isn't the scheme's own, a path of up to
+/// three segments, never `.` or `..`, then an optional query and fragment. A counterexample shrinks
+/// toward `https://a.com/`. Provisional: a minor release may change what's drawn.
 ///
 /// ```swift
 /// await forAll(urls()).check { url in #expect(URL(string: url)?.absoluteString == url) }

@@ -4,7 +4,7 @@ import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
 /// `@StepBuilder`: beside a protocol of steps, `BankingSteps`, a typed method per step taking a
-/// domain per argument, and `BankingStep`, a function per step that pins it (decision 38).
+/// domain per argument, and `BankingStep`, a function per step that pins it.
 public struct StepBuilderMacro: PeerMacro {
   /// `BankingSteps` and `BankingStep`; refused, saying why, on what isn't a protocol of steps, and
   /// at each method that can't be a step.

@@ -1,8 +1,8 @@
 extension Domain {
   /// This domain, its draw named `label` wherever a failure names a draw: the counterexample line,
-  /// `amount = 100`, and the block comment before its value in the pin line, `.example(/* amount
-  /// */ 100, /* note */ "")`, when there are several draws (decision 141). A closure's parameter
-  /// names can't be read at run time, so a draw has a name only when it's given one (E8).
+  /// `amount = 100`, and the block comment before its value in the pin line, `.example(/* amount */
+  /// 100, /* note */ "")`, when there are several draws. A closure's parameter names can't be read
+  /// at run time, so a draw has a name only when it's given one.
   ///
   /// A label is for output only: a pin passes values by place, so it needn't be a Swift name. It
   /// draws as this domain does, from the same choices, so no seed, id, corpus entry or shrink

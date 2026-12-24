@@ -1,5 +1,4 @@
-/// A setting proptastic reads, by its environment variable, the same name in every edition
-/// (the contract's `settings`). Swift reads the environment only: no other way to set one (E1).
+/// A setting proptastic reads, by its environment variable, the same name in every edition. Swift reads the environment only: no other way to set one.
 public enum Setting: String, CaseIterable, Sendable {
   case seed = "SEED"
   case tries = "TRIES"
@@ -44,8 +43,8 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_DIR`: where counterexamples, events and the manifest go, when it's set; else
   /// `.build/proptastic` in the package's root.
   public var dir: String?
-  /// `PROPTASTIC_EVENTS`: whether each property writes its event and its manifest line, on
-  /// unless it says `false`, as a mutant's run does (decision 25).
+  /// `PROPTASTIC_EVENTS`: whether each property writes its event and its manifest line, on unless
+  /// it says `false`, as a mutant's run does.
   public var events = true
   /// `PROPTASTIC_REPLAY`: whether the counterexample a property's last run saved is tried first,
   /// and saved; on unless it says `false`.

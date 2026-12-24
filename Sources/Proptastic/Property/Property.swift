@@ -109,7 +109,7 @@ public struct Property<each Value> {
   }
 
   /// The seed the random tries are drawn from: a new one each run unless said. It wins over
-  /// `PROPTASTIC_SEED` (decision 11).
+  /// `PROPTASTIC_SEED`.
   ///
   /// ```swift
   /// await forAll(lists(booleans())).seed(0x5eed).check { flags in
@@ -188,14 +188,13 @@ public struct Property<each Value> {
   }
 
   /// Runs the property now: the examples, then the random tries, each inside the running test. A
-  /// try fails when `body` throws or records an issue (`#expect`, `#require`), and only the
-  /// failure proptastic reports is recorded, at the line of `forAll(…)` (S7). `check` is `async`
-  /// (S6): run it with `await` in an `async` test.
+  /// try fails when `body` throws or records an issue (`#expect`, `#require`), and only the failure
+  /// proptastic reports is recorded, at the line of `forAll(…)`. `check` is `async`: run it with
+  /// `await` in an `async` test.
   ///
   /// Under XCTest, in an `async` test method, a try fails when `body` throws, or in a class that
-  /// inherits `PropertyTestCase`, when an `XCTAssert…` fails (S9); an `#expect` or `#require`
-  /// there fails it too, saying to use an `XCTAssert…` or a throw, as XCTest would never see it
-  /// (S8).
+  /// inherits `PropertyTestCase`, when an `XCTAssert…` fails; an `#expect` or `#require` there
+  /// fails it too, saying to use an `XCTAssert…` or a throw, as XCTest would never see it.
   ///
   /// ```swift
   /// await forAll(strings()).check { text in

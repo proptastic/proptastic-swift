@@ -1,9 +1,9 @@
 import Foundation
 
-/// Building the models the tests follow, before the tests (the `modelBuild` binding, E31): each spec
-/// in `models/tla` with a config of its own name, `<M>.tla` and `<M>.cfg`, model-checked by TLC
-/// through the module proptastic's `Followed` writes, its state graph written beside it, `<M>.dot`,
-/// to commit; and the Lake project in `models/lean` built, so `lean(…)` has its program.
+/// Building the models the tests follow, before the tests: each spec in `models/tla` with a config
+/// of its own name, `<M>.tla` and `<M>.cfg`, model-checked by TLC through the module proptastic's
+/// `Followed` writes, its state graph written beside it, `<M>.dot`, to commit; and the Lake project
+/// in `models/lean` built, so `lean(…)` has its program.
 ///
 /// SwiftPM has no task to run before the tests, and a build tool plugin runs on every build and
 /// mustn't need Java, so these run as a step of their own: `build()` from an executable of the
@@ -14,8 +14,8 @@ import Foundation
 /// ``ProptasticModels`` shows the executable, which `swift run Models` runs before `swift test`.
 ///
 /// TLC is the setting `PROPTASTIC_TLC`, the path to TLA+'s `tla2tools.jar`, run with `java` from
-/// `JAVA_HOME`, else the `PATH` (the `tlc` binding, E18); Lake is found on the `PATH`, in
-/// `$ELAN_HOME/bin` or in `~/.elan/bin`. `PROPTASTIC_MODELS` moves the models' folder.
+/// `JAVA_HOME`, else the `PATH`; Lake is found on the `PATH`, in `$ELAN_HOME/bin` or in
+/// `~/.elan/bin`. `PROPTASTIC_MODELS` moves the models' folder.
 public enum Models {
   /// Writes each spec's state graph beside it, `models/tla/<M>.dot`, and builds the Lean models in
   /// `models/lean`, printing what it did. A spec with more than 10,000 states gets no graph, and any

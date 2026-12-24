@@ -1,12 +1,12 @@
 import Proptastic
 
-/// IP addresses, as their text (decision 94): version 4 first, `192.168.0.1`, then version 6 as
-/// RFC 5952 writes it, `2001:db8::1`, each address's parts drawn as numbers. Edges include the
-/// unspecified, loopback and broadcast addresses, the private ranges, link-local, shared address
-/// space and multicast, then version 6's unspecified, loopback, link-local, documentation and
-/// multicast forms and an IPv4-mapped address, kept as version 6, `::ffff:127.0.0.1`. A
-/// counterexample shrinks toward `0.0.0.0`. Text, as Swift has no IP address type on every
-/// platform. Provisional (decision 83).
+/// IP addresses, as their text: version 4 first, `192.168.0.1`, then version 6 as RFC 5952 writes
+/// it, `2001:db8::1`, each address's parts drawn as numbers. Edges include the unspecified,
+/// loopback and broadcast addresses, the private ranges, link-local, shared address space and
+/// multicast, then version 6's unspecified, loopback, link-local, documentation and multicast forms
+/// and an IPv4-mapped address, kept as version 6, `::ffff:127.0.0.1`. A counterexample shrinks
+/// toward `0.0.0.0`. Text, as Swift has no IP address type on every platform.
+/// Provisional: a minor release may change what's drawn.
 ///
 /// ```swift
 /// await forAll(ipAddresses()).check { address in

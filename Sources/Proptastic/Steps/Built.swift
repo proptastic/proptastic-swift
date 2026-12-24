@@ -1,5 +1,5 @@
-/// Steps `@StepBuilder` made, `BankingSteps`: a typed method per step of a protocol, and the
-/// steps they add, which `forAll(…)` runs (decision 38, the `stepBuilder` binding, E12).
+/// Steps `@StepBuilder` made, `BankingSteps`: a typed method per step of a protocol, and the steps
+/// they add, which `forAll(…)` runs.
 @_documentation(visibility: internal)
 public protocol BuiltSteps {
   /// The state the steps are taken on.

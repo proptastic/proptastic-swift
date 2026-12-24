@@ -6,11 +6,11 @@ func timed<T>(_ draw: () -> T) -> (T, Duration) {
 }
 
 extension Property {
-  /// Says a health check is fine for this property, and why: `.allow("filter", "most strings
-  /// aren't dates")`. The check isn't made. The checks are `filter`, more than 3 in 4 of the first
-  /// random tries discarded or of the values filters drew rejected; `large`, more than 1 in 4
-  /// draws taking over 10,000 choices; and `slow`, drawing them taking over a second, which only
-  /// warns (decision 46). Any other name is refused.
+  /// Says a health check is fine for this property, and why: `.allow("filter", "most strings aren't
+  /// dates")`. The check isn't made. The checks are `filter`, more than 3 in 4 of the first random
+  /// tries discarded or of the values filters drew rejected; `large`, more than 1 in 4 draws taking
+  /// over 10,000 choices; and `slow`, drawing them taking over a second, which only warns. Any
+  /// other name is refused.
   ///
   /// ```swift
   /// let tens = integers(Int.self).atLeast(0).atMost(99).filter { number in number % 10 == 0 }

@@ -12,8 +12,8 @@ extension Strings {
   /// `\d`, `\w` and `\s` are as `Regex` reads them there. A part that limits a match without
   /// drawing a character (a lookaround, a back reference, a boundary, a flag, an operation on
   /// classes, a Unicode property) is refused, naming it, and an expression `Regex` can't compile
-  /// with its own reason (decision 42). The regex sets the length and the characters, so call it
-  /// on `strings()` alone.
+  /// with its own reason. The regex sets the length and the characters, so call it on `strings()`
+  /// alone.
   ///
   /// ```swift
   /// await forAll(strings().matching(#"[A-Z]{3}-\d{4}"#)).check { code in

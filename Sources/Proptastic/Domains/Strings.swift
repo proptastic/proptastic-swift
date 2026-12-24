@@ -8,9 +8,8 @@
 ///
 /// A string is drawn a Unicode scalar at a time, and a length counts them, as `unicodeScalars`
 /// does, while `count` counts characters, each an extended grapheme cluster: `e` and a combining
-/// accent are one, and so is a flag of two regional indicators (E17). A failure turns on
-/// characters past printable ASCII last: a check that `count > 5` fails shrinks to `"aaaaaa"`
-/// (decision 43).
+/// accent are one, and so is a flag of two regional indicators. A failure turns on characters past
+/// printable ASCII last: a check that `count > 5` fails shrinks to `"aaaaaa"`.
 ///
 /// At random, about one character in four is an edge character, where text handling breaks: the
 /// characters escapes and separators use, whitespace beyond the space, the ends of ASCII and
@@ -158,10 +157,9 @@ public struct Strings: Domain, Refusing, Equatable {
   }
 
   /// At least one character that isn't whitespace, built so, never filtered: a string drawn all
-  /// whitespace has one of its characters, at a drawn place, drawn again from those that aren't,
-  /// so no try is discarded and a counterexample shrinks to `"a"`. Whitespace is Unicode's
-  /// White_Space and the separators below the space, U+001C to U+001F, each a Unicode scalar
-  /// (decision 96).
+  /// whitespace has one of its characters, at a drawn place, drawn again from those that aren't, so
+  /// no try is discarded and a counterexample shrinks to `"a"`. Whitespace is Unicode's White_Space
+  /// and the separators below the space, U+001C to U+001F, each a Unicode scalar.
   ///
   /// ```swift
   /// await forAll(strings().nonBlank()).check { name in
@@ -173,8 +171,8 @@ public struct Strings: Domain, Refusing, Equatable {
   }
 
   /// No line breaks: line feed, carriage return, the vertical tab, form feed, next line, and the
-  /// line and paragraph separators are never drawn, left out by their place rather than filtered
-  /// (decision 96). Other awkward characters stay.
+  /// line and paragraph separators are never drawn, left out by their place rather than filtered.
+  /// Other awkward characters stay.
   ///
   /// ```swift
   /// await forAll(strings().singleLine()).check { line in

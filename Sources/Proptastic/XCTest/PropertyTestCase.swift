@@ -1,9 +1,9 @@
 #if canImport(XCTest)
   import XCTest
 
-  /// The class an XCTest test class inherits to run properties (S9): an `XCTAssert…` that fails
-  /// inside `check` fails that try, and only the failure proptastic reports is recorded, at the
-  /// property's line, as under Swift Testing.
+  /// The class an XCTest test class inherits to run properties: an `XCTAssert…` that fails inside
+  /// `check` fails that try, and only the failure proptastic reports is recorded, at the property's
+  /// line, as under Swift Testing.
   ///
   /// ```swift
   /// import XCTest

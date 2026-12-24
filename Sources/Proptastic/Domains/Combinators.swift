@@ -25,8 +25,7 @@ extension Domain {
   }
 
   /// A value from the domain that this one's value picks, for when one value decides another's
-  /// domain (decision 7): `integers().atLeast(0).atMost(9).flatMap { n in lists(booleans())
-  /// .ofSize(n) }`.
+  /// domain: `integers().atLeast(0).atMost(9).flatMap { n in lists(booleans()).ofSize(n) }`.
   ///
   /// ```swift
   /// let ranges = integers(Int.self).atLeast(1).atMost(9).flatMap { most in
@@ -66,16 +65,16 @@ extension Domain {
 
 extension Domain where Value: Equatable {
   /// `.edges(…)`, which, its values told apart by `==`, shrinks an edge as the domain's plain value
-  /// it is, and a plain value that is an edge among the edges too (decision 80).
+  /// it is, and a plain value that is an edge among the edges too.
   public func edges(_ first: Value, _ rest: Value...) -> Edges<Self> {
     Edges(domain: self, values: [first] + rest, same: ==)
   }
 }
 
 extension Domain where Value: Equatable {
-  /// This domain without `values`, told apart by `==`: a value the domain can't draw is no
-  /// matter. `integers()` and `elements(…)` step over the values by their index, so none is ever
-  /// drawn; any other domain rejects one as `filter` does, and giving up counts it (decision 92).
+  /// This domain without `values`, told apart by `==`: a value the domain can't draw is no matter.
+  /// `integers()` and `elements(…)` step over the values by their index, so none is ever drawn; any
+  /// other domain rejects one as `filter` does, and giving up counts it.
   ///
   /// ```swift
   /// await forAll(integers(Int.self).excluding(0)).check { divisor in
@@ -214,7 +213,7 @@ public struct FlatMap<D: Domain, Picked: IntoDomain>: Domain, Refusing {
 }
 
 /// Your own domain: each value drawn from the ``Source`` the closure is handed, in the order
-/// written (decision 6).
+/// written.
 ///
 /// ```swift
 /// struct Trade {
@@ -237,8 +236,8 @@ public func domain<Value>(_ body: @escaping (Source) -> Value) -> Made<Value> {
 
 /// Your own domain, combined: a value made from one drawn from each of `domains`, in order, by
 /// `make`: `domain(symbols, quantities, into: Trade.init)`, or with a trailing closure,
-/// `domain(integers(), integers()) { a, b in (min(a, b), max(a, b)) }`. Swift needs the label
-/// after a parameter pack (S1).
+/// `domain(integers(), integers()) { a, b in (min(a, b), max(a, b)) }`. Swift needs the label after
+/// a parameter pack.
 public func domain<Value, each D: IntoDomain>(
   _ domains: repeat each D, into make: @escaping (repeat (each D).Value) -> Value
 ) -> Made<Value> {

@@ -68,11 +68,11 @@ public func isbns() -> Identifiers {
   Identifiers(identifier: .isbn, isMistyped: false)
 }
 
-/// Identifiers with a check, as `String`s (decision 98): made by `luhnNumbers()`, `ibans()`,
-/// `isins()` and `isbns()`, each valid, or each a character off with `.mistyped()`, so both sides
-/// of a validator are drawn. Each is a body drawn by construction, then its check, computed from
-/// it, so every value passes its check, as does every value a failure shrinks to: a filter on a
-/// check would throw away nine draws in ten.
+/// Identifiers with a check, as `String`s: made by `luhnNumbers()`, `ibans()`, `isins()` and
+/// `isbns()`, each valid, or each a character off with `.mistyped()`, so both sides of a validator
+/// are drawn. Each is a body drawn by construction, then its check, computed from it, so every
+/// value passes its check, as does every value a failure shrinks to: a filter on a check would
+/// throw away nine draws in ten.
 ///
 /// ```swift
 /// // ISO 13616's check: the first four characters moved to the end, each letter as its number,

@@ -1,9 +1,9 @@
 import Foundation
 import ProptasticModels
 
-/// A TLA+ spec a stateful test follows, made by `spec(…)` (decision 34): every state TLC reached
-/// and every step between them, read from its `-dump dot,actionlabels` graph, what the steps' state
-/// is in the spec's variables, and whether it's within the constants TLC checked.
+/// A TLA+ spec a stateful test follows, made by `spec(…)`: every state TLC reached and every step
+/// between them, read from its `-dump dot,actionlabels` graph, what the steps' state is in the
+/// spec's variables, and whether it's within the constants TLC checked.
 public struct Spec<S> {
   let name: String
   /// The graph's path from the package's root, when it isn't where models go.
@@ -16,20 +16,20 @@ public struct Spec<S> {
 /// its name: its state graph is the one TLC dumped beside it, `models/tla/Reserve.dot`
 /// (`PROPTASTIC_MODELS` moves the directory), or `graph`, its path from the package's root.
 /// `variables` gives the spec's variables the state has, as a struct or a map of their values,
-/// written through `Codable` and compared by the spec's own values (the `tlaValues` binding, E30):
-/// a TLA+ set with an array holding the same members, each once, in any order; a sequence with an
-/// array, in order; a function or a record with an object, its keys compared as their text; a
-/// number with a whole number; a string, or a model value the config declares, with a string;
-/// `TRUE` and `FALSE` with booleans; and a ``TLAValue`` as it says. A step's arguments are compared
-/// with its `last` each only with its own kind (decision 133), so `"1"` is never `1`. `within` says
-/// whether the state is within the constants TLC checked the spec with: a step to one that isn't
-/// left the model, and the rest of its run is counted, not checked.
+/// written through `Codable` and compared by the spec's own values: a TLA+ set with an array
+/// holding the same members, each once, in any order; a sequence with an array, in order; a
+/// function or a record with an object, its keys compared as their text; a number with a whole
+/// number; a string, or a model value the config declares, with a string; `TRUE` and `FALSE` with
+/// booleans; and a ``TLAValue`` as it says. A step's arguments are compared with its `last` each
+/// only with its own kind, so `"1"` is never `1`. `within` says whether the state is within the
+/// constants TLC checked the spec with: a step to one that isn't left the model, and the rest of
+/// its run is counted, not checked.
 ///
-/// A spec past 10,000 states has no graph (decision 110). With none, but `Reserve.tla` and
-/// `Reserve.cfg` beside where it goes, the steps are followed by TLC traces: each run's steps are
-/// kept, and once the runs are done each distinct step goes to TLC, `PROPTASTIC_TLC`, once, at the
-/// config's constants. `variables` must then give every variable the spec declares, and only those,
-/// and a number past TLC's 32-bit integers has left the model.
+/// A spec past 10,000 states has no graph. With none, but `Reserve.tla` and `Reserve.cfg` beside
+/// where it goes, the steps are followed by TLC traces: each run's steps are kept, and once the
+/// runs are done each distinct step goes to TLC, `PROPTASTIC_TLC`, once, at the config's constants.
+/// `variables` must then give every variable the spec declares, and only those, and a number past
+/// TLC's 32-bit integers has left the model.
 ///
 /// ```swift
 /// struct Counted: Encodable { let i: Int }
@@ -59,14 +59,13 @@ extension StatefulProperty {
     return stateful
   }
 
-  /// Runs the steps following `spec`, in place of `check` (decision 34): after every step, the
-  /// step taken must reach a state the spec's step for that action and those arguments reaches,
-  /// and a step that changes nothing passes only where the spec has no such step. A run that
-  /// doesn't follow it fails, shrinking as any failure does, `step N is not one spec <name>
-  /// allows: <step>`, then what the spec allowed, what the code did, and what differs. A pass
-  /// fails too when an action of the spec never came up and `.unreachable` doesn't say why, or one
-  /// it names came up; otherwise it prints what it followed, how often each action came up, and how
-  /// sure it is.
+  /// Runs the steps following `spec`, in place of `check`: after every step, the step taken must
+  /// reach a state the spec's step for that action and those arguments reaches, and a step that
+  /// changes nothing passes only where the spec has no such step. A run that doesn't follow it
+  /// fails, shrinking as any failure does, `step N is not one spec <name> allows: <step>`, then
+  /// what the spec allowed, what the code did, and what differs. A pass fails too when an action of
+  /// the spec never came up and `.unreachable` doesn't say why, or one it names came up; otherwise
+  /// it prints what it followed, how often each action came up, and how sure it is.
   public func follows(_ spec: Spec<S>) async {
     await follows(
       spec, reporting: .issues(at: property.origin), keeping: property.origin,

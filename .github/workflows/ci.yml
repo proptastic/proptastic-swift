@@ -309,8 +309,9 @@ jobs:
 
   # The API reference, as DocC builds it and the Swift Package Index publishes it (.spi.yml): each
   # library product's, its catalog and every doc comment, with warnings as errors, so a link that
-  # doesn't resolve fails here rather than on the index after a release (the contract's D6). On
-  # the newest toolchain, strict as `just` builds it.
+  # doesn't resolve fails here rather than on the index after a release (the contract's D6), and
+  # so does a page that cites the contract by number. On the newest toolchain, strict as `just`
+  # builds it.
   reference:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -327,6 +328,7 @@ jobs:
           --target Proptastic --target ProptasticMacros --target ProptasticSync
           --target ProptasticModels --target ProptasticIdentifiers --target ProptasticSerials
           --target ProptasticPaths --target ProptasticInternet
+      - run: sh scripts/reference-check.sh
 
   # The docs proptastic's contract asks of every edition (decision 184): the repository's files,
   # the README's and CONTRIBUTING's headings, a changelog section for the latest release on main,

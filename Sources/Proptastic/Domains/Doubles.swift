@@ -6,7 +6,7 @@
 /// also draws NaN, the infinities, -0.0 and the smallest subnormal, one try in 16 among them, in
 /// place of a number drawn first: so a special is always more choices than the number beside it.
 /// And one try in 16 it draws one of the finite edges in range: the amounts of money binary can't
-/// hold, rounding ties and the values printing turns on (decisions 145 and 157).
+/// hold, rounding ties and the values printing turns on.
 ///
 /// ```swift
 /// await forAll(doubles()).check { number in
@@ -52,8 +52,8 @@ public struct Doubles<T: BinaryFloatingPoint>: Domain, Refusing {
     self.refusal = refusal
   }
 
-  /// The number drawn, or, where a law's near draw hints, a neighbour of it (decision 171): none
-  /// for NaN or the infinities.
+  /// The number drawn, or, where a law's near draw hints, a neighbour of it: none for NaN or the
+  /// infinities.
   public func draw(_ source: Source) -> T {
     let drawn = plainly(source)
     guard drawn.isFinite, let hint = source.hint else { return drawn }

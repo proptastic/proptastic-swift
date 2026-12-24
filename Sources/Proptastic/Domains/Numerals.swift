@@ -17,13 +17,13 @@ let numeralEdges = [
   " 1 ", "1_000", "\u{661}\u{662}\u{663}", "\u{ff11}", "\u{b2}",
 ]
 
-/// Text that looks like a number, as a `String`, for code that parses one (decision 154). Plainly,
-/// a whole number drawn as `integers(Int64.self)` draws it, written in decimal, `-` before a
-/// negative, then one try in 4 a point and one to three digits, so a failure shrinks toward
-/// `"0"`. One try in 8 it's an edge instead, each as likely: `-`, `+`, `.`, `1.`, `.5`, `-0`,
-/// `00`, `1e5`, `0x1F`, `0X80000000`, `1L`, `NaN`, `Infinity`, ` 1 ` (a space either side),
-/// `1_000`, `١٢٣` (Arabic-Indic digits), `１` (fullwidth) and `²`: where `Int(_:)`,
-/// `Double(_:)` and a hand-written parser disagree. An edge shrinks among the edges, toward `-`.
+/// Text that looks like a number, as a `String`, for code that parses one. Plainly, a whole number
+/// drawn as `integers(Int64.self)` draws it, written in decimal, `-` before a negative, then one
+/// try in 4 a point and one to three digits, so a failure shrinks toward `"0"`. One try in 8 it's
+/// an edge instead, each as likely: `-`, `+`, `.`, `1.`, `.5`, `-0`, `00`, `1e5`, `0x1F`,
+/// `0X80000000`, `1L`, `NaN`, `Infinity`, ` 1 ` (a space either side), `1_000`, `١٢٣` (Arabic-Indic
+/// digits), `１` (fullwidth) and `²`: where `Int(_:)`, `Double(_:)` and a hand-written parser
+/// disagree. An edge shrinks among the edges, toward `-`.
 ///
 /// ```swift
 /// await forAll(numerals()).check { text in

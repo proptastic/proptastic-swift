@@ -12,14 +12,14 @@ private let timeEdges: [UInt64] = [
 /// `timeIntervalSinceReferenceDate` is the seconds since midnight: from midnight to the last
 /// nanosecond before the next unless bounded with `.atLeast`, `.atMost`, `.greaterThan` and
 /// `.lessThan`, each bound read as its time of day in UTC. Foundation has no time of day, so a time
-/// is the instant it falls on that day (S5).
+/// is the instant it falls on that day.
 ///
 /// Each is drawn as a second of the day, then one try in 8 a fraction of a second, or with
-/// `.every(step)` on a grid of whole steps from midnight. A counterexample shrinks toward
-/// midnight, the fraction first, or the bound nearest it. About one try in five it draws an edge:
-/// midnight, half a microsecond and half a millisecond after it, 00:59:59, 11:59:59, noon,
-/// 12:59:59, 13:00, 23:59:59, the half millisecond and half microsecond before midnight that round
-/// up into the next day, and the day's last nanosecond (decisions 81 and 146).
+/// `.every(step)` on a grid of whole steps from midnight. A counterexample shrinks toward midnight,
+/// the fraction first, or the bound nearest it. About one try in five it draws an edge: midnight,
+/// half a microsecond and half a millisecond after it, 00:59:59, 11:59:59, noon, 12:59:59, 13:00,
+/// 23:59:59, the half millisecond and half microsecond before midnight that round up into the next
+/// day, and the day's last nanosecond.
 ///
 /// ```swift
 /// await forAll(times()).check { time in

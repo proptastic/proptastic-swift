@@ -1,10 +1,10 @@
 import Foundation
 
-/// Dates with times, each a `Date` read in UTC, from 1900 to 2100 unless bounded with
-/// `.atLeast`, `.atMost`, `.greaterThan` and `.lessThan`: drawn as a date, as `dates()` draws one
-/// with its edges, then a time on it, so a counterexample shrinks toward 2001-01-01T00:00, or the
-/// bound nearest it (decision 81). A bound holds the time only on the bound's own day. Foundation
-/// has no date-time without a zone, so one is the instant it is in UTC (S5).
+/// Dates with times, each a `Date` read in UTC, from 1900 to 2100 unless bounded with `.atLeast`,
+/// `.atMost`, `.greaterThan` and `.lessThan`: drawn as a date, as `dates()` draws one with its
+/// edges, then a time on it, so a counterexample shrinks toward 2001-01-01T00:00, or the bound
+/// nearest it. A bound holds the time only on the bound's own day. Foundation has no date-time
+/// without a zone, so one is the instant it is in UTC.
 ///
 /// ```swift
 /// await forAll(dateTimes()).check { moment in
@@ -17,8 +17,7 @@ public func dateTimes() -> DateTimes {
 }
 
 /// Moments, each a `Date`, drawn as `dateTimes()` draws them in UTC: from 1900 to 2100 unless
-/// bounded, a counterexample shrinking toward 2001-01-01T00:00:00Z, Foundation's reference date
-/// (decision 81).
+/// bounded, a counterexample shrinking toward 2001-01-01T00:00:00Z, Foundation's reference date.
 ///
 /// ```swift
 /// await forAll(instants()).check { instant in

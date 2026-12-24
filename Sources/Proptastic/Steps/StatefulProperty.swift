@@ -17,9 +17,9 @@ public func forAll<S>(
   return StatefulProperty(steps: steps, property: property, refusal: steps.refused)
 }
 
-/// A stateful test, from `forAll(steps)`: `.tries`, `.seed` and `.example` as on any property,
-/// then `.check()`, whose check is the invariants and the steps' own. Unless it says, it makes 500
-/// tries for each step it can take, and at least 1,000; on `.threads(n)`, 100 (decision 185).
+/// A stateful test, from `forAll(steps)`: `.tries`, `.seed` and `.example` as on any property, then
+/// `.check()`, whose check is the invariants and the steps' own. Unless it says, it makes 500 tries
+/// for each step it can take, and at least 1,000; on `.threads(n)`, 100.
 public struct StatefulProperty<S> {
   let steps: Steps<S>
   var property: Property<Script<S>>
@@ -28,8 +28,8 @@ public struct StatefulProperty<S> {
   /// The actions of the spec it follows that `.unreachable` says its steps can't reach, and why.
   var unreachable: [Unreachable] = []
 
-  /// How many random tries to make: unless said, 500 for each step it can take and at least
-  /// 1,000, as a bug needs its steps in an order (decision 185). `PROPTASTIC_TRIES` wins over it.
+  /// How many random tries to make: unless said, 500 for each step it can take and at least 1,000,
+  /// as a bug needs its steps in an order. `PROPTASTIC_TRIES` wins over it.
   public func tries(_ count: Int) -> Self {
     var stateful = self
     stateful.property = property.tries(count)
@@ -37,7 +37,7 @@ public struct StatefulProperty<S> {
   }
 
   /// The seed the random tries are drawn from: a new one each run unless said. It wins over
-  /// `PROPTASTIC_SEED` (decision 11).
+  /// `PROPTASTIC_SEED`.
   public func seed(_ seed: UInt64) -> Self {
     var stateful = self
     stateful.property = property.seed(seed)
@@ -97,8 +97,8 @@ public struct StatefulProperty<S> {
   }
 
   /// Runs it now: the examples, then the random tries, each on a new state. A try fails when an
-  /// invariant breaks or a step fails, and the failure is recorded at the line of `forAll(…)`
-  /// with the steps shrunk. `check` is `async` (S6): run it with `await` in an `async` test.
+  /// invariant breaks or a step fails, and the failure is recorded at the line of `forAll(…)` with
+  /// the steps shrunk. `check` is `async`: run it with `await` in an `async` test.
   public func check() async {
     await check(reporting: .issues(at: property.origin), keeping: property.origin, launch: .current)
   }

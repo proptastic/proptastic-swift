@@ -1,5 +1,5 @@
-/// A number type a range of which goes where a domain goes, `1...100` or `0.0..<1.0` (decision
-/// 10): every standard integer type, `Double` and `Float`.
+/// A number type a range of which goes where a domain goes, `1...100` or `0.0..<1.0`: every
+/// standard integer type, `Double` and `Float`.
 public protocol Ranged: Comparable {
   /// The domain a range of these becomes: `integers(…)` or `doubles()` bounded by it.
   associatedtype RangeDomain: Domain where RangeDomain.Value == Self

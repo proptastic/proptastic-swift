@@ -1,8 +1,7 @@
-/// Makes typed steps and typed pins of a protocol of steps (decision 38, the `stepBuilder`
-/// binding, E12): beside `protocol Banking` it writes `BankingSteps`, a typed method per method of
-/// the protocol that takes a domain per argument and calls that method on the state, and
-/// `BankingStep`, an enum with no cases holding a static function per step that pins it, as a
-/// failure's `pin it:` line writes it.
+/// Makes typed steps and typed pins of a protocol of steps: beside `protocol Banking` it writes
+/// `BankingSteps`, a typed method per method of the protocol that takes a domain per argument and
+/// calls that method on the state, and `BankingStep`, an enum with no cases holding a static
+/// function per step that pins it, as a failure's `pin it:` line writes it.
 ///
 /// ```swift
 /// @StepBuilder
@@ -38,11 +37,10 @@
 /// arguments; or with an argument that's variadic, `inout` or names `Self`. A protocol with
 /// primary associated types, or with no method, is refused.
 ///
-/// `@Handle` marks handles on a method (decision 105): `@Handle("account") func open() -> Account`
-/// keeps what the step returns, and `@Handle("account", on: "from")` draws the parameter `from`
-/// from the handles, so the typed method takes no domain for it. `BankingStep` then holds a
-/// reference per name, `BankingStep.account(1)`, which a typed pin takes where the step drew a
-/// handle.
+/// `@Handle` marks handles on a method: `@Handle("account") func open() -> Account` keeps what the
+/// step returns, and `@Handle("account", on: "from")` draws the parameter `from` from the handles,
+/// so the typed method takes no domain for it. `BankingStep` then holds a reference per name,
+/// `BankingStep.account(1)`, which a typed pin takes where the step drew a handle.
 @attached(peer, names: suffixed(Steps), suffixed(Step))
 public macro StepBuilder() =
   #externalMacro(module: "ProptasticMacrosPlugin", type: "StepBuilderMacro")

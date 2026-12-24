@@ -3,14 +3,14 @@ import Foundation
 /// Calendar dates, each a `Date` at midnight UTC, from 1 January 1900 to 31 December 2100 unless
 /// bounded with `.atLeast`, `.atMost`, `.greaterThan` and `.lessThan`, each bound read as its day
 /// in UTC. Foundation has no civil date, so a date is the instant its day starts, read through a
-/// `Calendar` in UTC (S5).
+/// `Calendar` in UTC.
 ///
-/// About one try in five is a calendar edge (decision 80): a leap day, a month end, the ISO
-/// week-year's seam, a quarter end, and after `.excluding` or `.on` the days a business calendar
-/// turns on. A counterexample shrinks toward Monday 1 January 2001, Foundation's reference date,
-/// or the allowed day nearest it. `.excluding(…)` and `.on(…)` are drawn by construction, never by
-/// filter (decision 79): the days they allow are listed once, when the domain is made, and each
-/// draw picks one by its index, so no try is discarded and no shrink lands on a day left out.
+/// About one try in five is a calendar edge: a leap day, a month end, the ISO week-year's seam, a
+/// quarter end, and after `.excluding` or `.on` the days a business calendar turns on. A
+/// counterexample shrinks toward Monday 1 January 2001, Foundation's reference date, or the allowed
+/// day nearest it. `.excluding(…)` and `.on(…)` are drawn by construction, never by filter: the
+/// days they allow are listed once, when the domain is made, and each draw picks one by its index,
+/// so no try is discarded and no shrink lands on a day left out.
 ///
 /// ```swift
 /// var gregorian = Calendar(identifier: .gregorian)
