@@ -35,7 +35,7 @@ Add the package to your `Package.swift`, and its `Proptastic` product to your te
 <!-- lines of snippet: install-manifest -->
 ```swift
 .package(
-  url: "https://github.com/proptastic/proptastic-swift.git", from: "1.2.0")
+  url: "https://github.com/proptastic/proptastic-swift.git", from: "1.3.0")
 ```
 
 <!-- lines of snippet: install-manifest -->

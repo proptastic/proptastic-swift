@@ -11,7 +11,7 @@ let package = Package(
   products: [.library(name: "Sort", targets: ["Sort"])],
   dependencies: [
     .package(
-      url: "https://github.com/proptastic/proptastic-swift.git", from: "1.2.0")
+      url: "https://github.com/proptastic/proptastic-swift.git", from: "1.3.0")
   ],
   targets: [
     .target(name: "Sort"),

@@ -15,7 +15,7 @@ import Testing
     #expect(
       control.location.remote.map(\.urlString)
         == ["https://github.com/proptastic/proptastic-swift.git"])
-    #expect(control.requirement.range?.first?.lowerBound == "1.2.0")
+    #expect(control.requirement.range?.first?.lowerBound == "1.3.0")
     let products = manifest.targets.flatMap { target in
       target.dependencies.compactMap { $0.product?.first ?? nil }
     }
