@@ -97,38 +97,58 @@ struct Heard {
     #expect(said.notes.isEmpty)
   }
 
-  @Test func aBudgetThatRunsOutBeforeAFailureIsFoundPasses() async {
-    let said = await checked(forAll(Digits()).seed(0x5eed), budgeted("0s")) { digit in
-      #expect(digit < 5)
+  /// Decision 213: a pass has always checked something.
+  @Test func aBudgetSpentBeforeTheFirstTryStillRunsIt() async {
+    let said = await checked(forAll(Digits()), budgeted("0s")) { _ in
+      #expect(Bool(false), "always fails")
     }
+    #expect(said.issues.only?.contains("after 1 try") == true)
+    #expect(said.notes.isEmpty)
+  }
+
+  @Test func aDiscardedTryIsNotTheOneABudgetLeaves() async {
+    let tries = Seen()
+    let said = await checked(
+      forAll(Digits()).allow("nondeterministic", "it counts its tries"), budgeted("0s")
+    ) { digit in
+      tries.add("\(digit)")
+      try assume(tries.all.count > 3)
+    }
+    #expect(tries.all.count == 4)
+    #expect(said.issues.isEmpty)
+  }
+
+  @Test func aBudgetThatRunsOutBeforeAFailureIsFoundPasses() async {
+    let said = await checked(forAll(Digits()).seed(0x5eed), budgeted("0s")) { _ in }
     #expect(said.issues.isEmpty)
     #expect(
       said.notes == [
-        "proptastic: aBudgetThatRunsOutBeforeAFailureIsFoundPasses() passed 0 of 100 tries "
+        "proptastic: aBudgetThatRunsOutBeforeAFailureIsFoundPasses() passed 1 of 100 tries "
           + "before its budget of 0s ran out"
       ])
   }
 
+  /// The steps have a bug that this seed's first try, the one that runs, doesn't reach.
   @Test func aStatefulTestsRunsStopOnTheBudget() async {
     let said = await said { reporting in
-      await forAll(purse()).seed(0x5eed).check(reporting: reporting, launch: budgeted("0s"))
+      await forAll(purse()).seed(1).check(reporting: reporting, launch: budgeted("0s"))
     }
     #expect(said.issues.isEmpty)
     #expect(
       said.notes == [
-        "proptastic: aStatefulTestsRunsStopOnTheBudget() passed 0 of 1,000 tries before its "
+        "proptastic: aStatefulTestsRunsStopOnTheBudget() passed 1 of 1,000 tries before its "
           + "budget of 0s ran out"
       ])
   }
 
   @Test func stepsOnThreadsStopOnTheBudget() async {
     let said = await said { reporting in
-      await forAll(tallies()).threads(2).seed(0x5eed).check(
+      await forAll(tallies()).threads(2).seed(3).check(
         reporting: reporting, launch: budgeted("0s"))
     }
     #expect(said.issues.isEmpty)
     #expect(
-      said.notes.only?.hasPrefix("proptastic: stepsOnThreadsStopOnTheBudget() passed 0 of") == true)
+      said.notes.only?.hasPrefix("proptastic: stepsOnThreadsStopOnTheBudget() passed 1 of") == true)
   }
 
   @Test func theEventAndTheManifestSayTheBudget() async throws {

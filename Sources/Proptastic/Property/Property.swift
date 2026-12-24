@@ -339,13 +339,16 @@ public struct Property<each Value> {
 
   /// The tries after those `start` says were made, until one fails, the run gives up or a draw is
   /// refused, each of which is said, or they're made, or the budget runs out, which is read before
-  /// each while one is left: how far they came, or nil.
+  /// each while one is left but stops none until one has run, as a pass must have checked something
+  /// (decision 213): how far they came, or nil.
   func tried(
     _ sources: inout Sources, from start: Count, _ run: Run,
     _ body: @escaping (repeat each Value) throws -> Void
   ) async -> Count? {
     var count = start
-    while count.tried < sources.limit && sources.more(after: count) && !run.outOfTime {
+    while count.tried < sources.limit && sources.more(after: count),
+      !run.outOfTime || count.tried == 0
+    {
       let source = sources.next(after: count)
       let (input, took) = timed { draw(source) }
       if let refusal = source.refusal {
