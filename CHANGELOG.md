@@ -9,6 +9,204 @@ written for it in `release-notes/`.
 What's merged since the last release waits in [`changes/`](changes/), one file for each entry,
 until the next release gathers it here.
 
+## 1.3.0 (2026-12-24)
+
+### Additions
+
+- **An API reference, built by DocC.** Each library product has a reference built from its doc
+  comments, `Proptastic`'s opening on a page in the README's shape, and `.spi.yml` tells the Swift
+  Package Index to build and host it for each release once the package is listed there. CI's
+  `reference` job builds every product's with warnings as errors, so a link in a doc comment that
+  doesn't resolve fails a pull request, and `just reference` builds it locally.
+- **The API reference's examples run.** Each Swift listing in a doc comment is now a test the
+  docs package writes and runs on every build, so the reference shows only code that compiles and
+  passes. The listings that called code they didn't show, an IBAN's check and a path's join among
+  them, now declare it, and `ProptasticModels` has an overview page with the `Models` executable.
+- **An example for every word.** Each word of the vocabulary now has an example in the doc
+  comment of a declaration that spells it, from `forAll` to `bytes`, 104 listings in all, each
+  run by the docs package's tests, and a test there fails on a word the contract lists with no
+  example. The model examples follow the docs' own: the leap-year rule by `command(…)`, a TLA+
+  spec, and a Lean counter, which CI builds with the Lean `docs/models/lean` pins.
+- **The API reference reads as DocC readers expect.** `Proptastic`'s landing page now sorts every
+  word and type into topics, from writing a property to models and settings, every module has an
+  overview page with topics of its own, and the doc comments link the types they name, so the
+  Swift Package Index's reference can be read by task rather than as one alphabetical list.
+- **An XCTest failure shows the line it failed on.** An `XCTAssert…` says
+  `XCTAssertEqual failed: ("1") is not equal to ("2")`, the values but not what was asserted. A
+  property's failure under XCTest now leads with the line of your test the assertion is on, read
+  from its source, then XCTest's own message:
+  `↳ XCTAssertEqual(sort(xs).count, xs.count)   SortXCTests.swift:22`. A statement over several
+  lines reads as one, and one too wide for the output is cut with `…`. Under Swift Testing,
+  `#expect` shows the expression already, so nothing changes there (decision 191).
+- **A counterexample leaves out what didn't matter, and says how draws relate.** After
+  shrinking, each field of a struct or a tuple and each element of an array is tried at its
+  simplest and drawn afresh; one the failure holds for whatever it is shows as `_`,
+  `[_, _, 0]`, `Trade(symbol: _, buy: _, quantity: 2, priceInCents: 0x4000_0000)` (decision 192).
+  A draw named with `.named(…)` that equals an earlier one of its type, is one more or one less,
+  or is its negation, is said by it, `a = 0, b = a + 1`, where the failure holds whatever the
+  earlier one is, and shrinking brings two such draws together where that is smaller
+  (decision 193). The pin line keeps every value. `PROPTASTIC_REDRAWS=0` turns the checks off.
+- **Bytes as text: `bytes().inBase64()` and `.inHex()`.** Each text is the encoding of the bytes
+  drawn, so a counterexample shrinks to the shortest bytes and stays valid. `.urlSafe()` and
+  `.unpadded()` write base64 as URLs and JSON Web Tokens do, and `.nonCanonical()` draws what a
+  strict decoder must refuse: stray pad bits, wrong padding, a digit too many.
+- **Region zones, and the hours their clocks change: `zones()`.** `dateTimes().inZones(zones())`
+  draws London, New York, Kathmandu and ten more, and about one try in five lands a second, an hour
+  or a day either side of a change of offset, where code that adds hours on the wall clock is
+  wrong. A failure names the version of the tz database its zone's rules came from, `tzdb: 2026e`,
+  and one saved under another version says so when it fails again.
+- **`PROPTASTIC_NUMBERS=decimal` writes every number in decimal.** A failure names a number at its
+  type's bound, `UInt64.max`, and writes one near a power of two in hex. To compare a failure with
+  another tool's, or with numbers you've written down, ask for decimal: the counterexample reads
+  `18446744073709551615` and the pin `18446744073709551615 as UInt64`. The default is `named`, as
+  before (decision 206).
+- **`recursive(…)` draws values that hold others like them,** such as JSON, folders and expressions.
+  Give it a domain for the leaves and a closure that makes a value from its branches:
+  `recursive(numbers) { inner in domain(inner, inner, into: Expr.add) }`. Every draw ends, and stays
+  small. Where a branch depends on where it is, tell it: `recursive(height) { left, inner in … }`
+  draws each branch from `inner(left - 1)`, so a balanced tree comes out balanced. A failure shrinks
+  further than the same tree drawn by hand: its shape can change, a level lower or a branch in place
+  of another, and the rest of the tree stays as it was (decision 207).
+- **A test on threads can follow a model:** `.threads(2).follows { PlainAccount() }`. Steps on
+  threads were compared with the same steps taken one at a time on the code, so a step that's wrong
+  on one thread as well passed. Give a plain version of the class, with no locks, and what each
+  step recorded must also fit some order of the steps on it. Races are found and said as before,
+  and a failure that only the model shows says it isn't one (decision 209).
+
+### Changes
+
+- **A failure under a strict filter shrinks to the least value the filter keeps.**
+  `integers(Int32.self).filter { $0 % 10 == 0 }` failing over 100 shrank to `110` from 24 of 300
+  seeds; it stopped at `150` and the like from some and past 10,000 from 186, as a value the filter
+  rejected read to the shrinker as a pass. Once the other passes are stuck, each value a filter drew
+  is now lowered by a binary search whose candidates draw the filter's attempt again after them,
+  one higher each time, so one run finds the least value at or above a candidate the filter keeps.
+  It reaches `110` from all 300, alone or in a list, through the Java edition's candidates (decision
+  183). A filter that keeps fewer than one value in a hundred can still stop short. A seed draws
+  the same inputs as before, but under a filter the counterexample it shrinks to, its pin line and
+  the counterexample it saves can differ.
+- **A stateful property makes 500 tries for each step it can take, and at least 1,000.** A bug in
+  a stateful test needs a few steps in an order, and 100 tries seldom drew them: the guides' race
+  of three orders, 100 tries found from fewer than half of seeds 1 to 20, and the 2,000 its four
+  steps now make find it from every one (decision 185, S27). A property that says `.tries(n)`
+  and `PROPTASTIC_TRIES` win as before, `nightly` makes ten times the new default,
+  steps on threads keep 100, and a property of values keeps 100. What a seed draws is unchanged: a
+  stateful property's first 100 tries are the ones it drew before, so every printed rerun line
+  still reproduces its failure; the tries after them are new, and a property that calls `target()`
+  begins its targeted tries later, a quarter of the way into its new count. A `.follows(spec(…))`
+  pass now says it followed the spec on its new count of runs.
+- **A draw with no name says which of how many it is, and how to name it.** Where a failure named
+  a draw it has no name for by its place, `value 2`, under `fails for any:`, in the `sizes` table
+  and in events, it now says `value 2 of 3`, so you needn't count the counterexample's values to
+  find it. A failure of two or more draws, one with no name, ends with a line saying how to name
+  it: `! value 2 of 3 has no name: name its domain with .named("…")`. A closure's parameter names
+  can't be read, so `.named(…)` is how a draw gets one. What a seed draws is unchanged (decision
+  187).
+- **A number at its type's bound reads as the bound's name.** A whole number at its type's largest
+  or least value, or 99 or fewer from it, prints as Swift names it, `UInt64.max`, `Int64.min + 2`,
+  on the counterexample line and the pin line alike, where it printed `18446744073709551615`. One
+  within one of a power of two from 2^17 prints in hex, its digits in fours: a `UInt64` of 2^32 − 1
+  is `0xFFFF_FFFF`, pinned as `0xFFFF_FFFF as UInt64`. A number of five digits or fewer prints as
+  before, and an event's `values` keep every number in decimal, a stateful test's steps included.
+  The pin line still compiles to the value that failed. What a seed draws is unchanged (decision
+  188).
+- **`fails for any` tries each draw's simplest value first.** A draw that fails only from some
+  threshold up was named by `fails for any` though it mattered: five waits of 0 to 100 ms that must
+  add up to less than 9 ms shrank to `[0, 0, 0, 0, 9]` and said `fails for any: waits`, as hardly a
+  fresh five adds up to less. Each draw is now tried at its simplest value, five 0s here, before
+  it's drawn afresh, so the waits mattered, and the failure prints `waits = [_, _, _, _, 9]`
+  (decision 197). It costs one try more for each draw. A seed draws the same inputs and shrinks to
+  the same counterexample as before, and its pin line is unchanged; only the `fails for any` fact,
+  and the parts it no longer hides, can differ.
+- **A search says when the failure it met isn't new.** `proptastic fuzz` adds what it finds to the
+  corpus, and the next night's search meets it again until it's fixed. The property's event now says
+  `fromCorpus: true` then, a crash's too, so `fuzz` reports a bug you know about as one, and exits
+  1 only for a new one (decision 199).
+- **Failures shrink further where two things must change at once.** Numbers one apart, `[59, 60]`,
+  reach `[10, 9]`; an index into a list drops with the element before it, `[0, 5, 0, 0, 0, 1]` to
+  `[1, 0]`; an amount moves from one number to the next; and a tree's branches swap. The public
+  [shrinking challenge](https://github.com/jlink/shrinking-challenge)'s eleven failures now end at
+  one answer from every seed. Such a failure's counterexample changes, and so does its id
+  (decisions 193 and 202).
+- **More failures shrink to the smallest, in fewer runs.** Numbers that only have to stay in order,
+  such as a search tree's keys, drop to `1`, `2`, `3` in one step, where each went down a notch at a
+  time. A number can also go down as a later one goes up, so a failure that needs `b = a + 1` ends at
+  `a = 0`, not `a = -1`. A failure near a clock change ends at the same date from almost every
+  seed. Such a failure's counterexample changes, and so does its id (decision 203).
+- **Failures in nested structures, such as a parser's terms, shrink further.** Deleting one part can
+  leave a number after it off by one, such as a variable that counts the scopes around it. Shrinking
+  now deletes the part and moves that number by one together, where each alone made the failure go
+  away. Such a failure's counterexample changes, and so does its id (decision 204).
+- **Two lists or records that depend on each other shrink the same in every edition.** From `[1]` and
+  `[2]`, which must stay one apart, Java reached `[0]` and `[1]` where Rust and Swift stopped; for two
+  records it could be the other way round. Each now tries both ways. Such a failure's counterexample
+  can change, and so its id (decision 193).
+- **The `pr` profile makes each property's own tries.** It ran the corpus and then 10 random tries,
+  whatever the property said, and 10 is too few: over 278 pairs of a property and a planted bug,
+  10 tries found 45% and 100 found 74%. Now it runs every corpus entry and then the property's
+  tries: `.tries(…)`, else 100, and 500 a step for a stateful property (decision 208). To keep a
+  pull request's run as short as it was, set `PROPTASTIC_TRIES=10`; to hold back only the slow
+  properties, set `PROPTASTIC_BUDGET`, `2s` say.
+
+### Fixes
+
+- **A stateful test's pass no longer hints `.exhaustively()`.** Steps over few values, such as one
+  step with no arguments, passed with `this draws 51 values: .exhaustively() checks them all`,
+  which a stateful test has no `.exhaustively()` to take; it says nothing, as Java's does.
+- **proptastic builds for iOS, tvOS, watchOS, visionOS and Android.** 1.2.1 declared iOS 18 but
+  built only for macOS and Linux, as starting TLC needs Foundation's `Process`, which no other
+  system has. Starting TLC, Lake, a model's program or a crash replay's child is now built only on
+  macOS and Linux; elsewhere each says plainly that it can't, and the rest of the library is the
+  same. tvOS 18, watchOS 11 and visionOS 2 are declared beside macOS 15 and iOS 18. WebAssembly
+  isn't supported.
+- **An email at a long host stays within 254 characters.** `emails(_:)` kept one character of local
+  part however long the host, so at a host of 253 characters, which `domains(_:)` and a test's own
+  hosts can give, it drew an email of 255. Such a host now loses its leading labels, as
+  `domains(_:)` drops them, until one local character fits (decision 194). It draws nothing
+  more: a seed draws the same choices, and only an email at such a host is drawn differently, at a
+  shorter host under the same domain.
+- **A chain split over lines shows from its start.** A failure under XCTest in a helper method
+  called at the end of a chain split over lines showed only that call on its line,
+  `↳ .located()`. It now shows the chain from its receiver,
+  `↳ fee.map { fee in fee + 1 }.located()`.
+- **A pin line builds an optional holding nil.** A failing input with an optional that held an
+  optional's nil, an `Int??` of `.some(nil)`, was pinned as `Optional(nil)`, which Swift builds as
+  `nil`, so the pinned run tried another input. It's written `.some(nil)` now, as is any optional
+  holding an optional.
+- **A finite `Double` or `Float` prints as Java prints it.** A counterexample, `fails for any` and
+  an event's text wrote Swift's own `description`, `1e-05`, `0.0001` and `10000000.0`, where every
+  other edition writes `1.0E-5`, `1.0E-4` and `1.0E7`, and the least double as `5e-324`, not
+  `4.9E-324`. They now write what JDK 19 and later's `Double.toString` and `Float.toString`
+  specify (decision 195). The pin line keeps Swift's literals, and a seed draws what it drew.
+- **The `.exhaustively()` hint counts ways, not values.** A random pass over few enough draws
+  hinted `this draws 258 values: .exhaustively() checks them all` for `oneOf` a byte or one of its
+  ends, though a byte has 256 values: it counts the choice sequences `.exhaustively()` would run,
+  and two can draw one value. It now says `this draws 258 ways`, `1 way` for one (decision 196).
+- **A pin of a subnormal number compiles without a warning.** A failing `Float` under about 1.2e-38
+  was pinned as `1e-45 as Float`, a literal swiftc warns "underflows and loses precision", so the
+  pin didn't build where warnings are errors. A `Double` under about 2.2e-308 did the same on Intel.
+  They're written `Float("1e-45")!` and `Double("5e-324")!` now, the same numbers read from their
+  text.
+- **A pass of every value counts ways, as the hint does.** `.exhaustively()` printed
+  `passed every value, all 258` for `oneOf` a byte or one of its ends, though a byte has 256
+  values: it counts the choice sequences it ran, and two can draw one value. It now says
+  `passed all 258 ways it draws`, `the 1 way it draws` for one (decision 198).
+- **A step given an empty `Dictionary` follows a TLA+ spec.** TLC prints an empty function as
+  `<<>>`, as it prints an empty sequence, so an empty dictionary never matched the function in the
+  spec's `last`. It does now.
+
+### Internal
+
+- **A release's GitHub notes are written for the reader.** They were its section of CHANGELOG.md,
+  every change in the words of someone working on proptastic. Each release now publishes
+  `release-notes/X.Y.Z.md` instead, a few highlights written in the release commit, benefit first
+  and with no pull request or decision numbers, then a link to the changelog's section.
+  `scripts/changelog.sh notes` fails without them, and `just release-check` says they're missing;
+  RELEASING.md's "Release notes" says how to write them.
+- **The API reference says what was decided, not which decision.** It cited proptastic's contract by
+  number, "(decision 120)", which no reader could look up. `just reference` now
+  refuses one.
+
 ## 1.2.1 (2026-12-18)
 
 ### Fixes
