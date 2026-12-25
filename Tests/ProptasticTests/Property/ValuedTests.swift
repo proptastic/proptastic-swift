@@ -20,6 +20,24 @@ private struct Encoded: Encodable {
   }
 }
 
+/// An expectation of an expression that's `Expression`, whatever its form.
+private struct Failing<Expression: Encodable> { var evaluatedExpression: Expression }
+
+/// An expression whose value is words, not a value's description.
+private struct WordsForAValue: Encodable {
+  enum CodingKeys: String, CodingKey {
+    case kind, runtimeValue
+    case parts = "_subexpressions"
+  }
+
+  var kind = ["generic": ["_0": "a"]]
+  var runtimeValue = "1"
+  var parts: [String] = []
+}
+
+/// An expression that says nothing of its parts.
+private struct NoParts: Encodable { var kind = ["generic": ["_0": "a"]] }
+
 @Suite struct ValuedTests {
   /// What a failed expectation in `body` says.
   private func said(_ body: () throws -> Void) -> String? {
@@ -128,6 +146,14 @@ private struct Encoded: Encodable {
     #expect(
       Valued.said("Expectation failed: a", of: Failed(evaluatedExpression: other))
         == "Expectation failed: a")
+  }
+
+  /// Each part of the form Swift Testing could change: the whole, a value, and the parts.
+  @Test func aPartOfTheFormThatIsntKnownLeavesWhatSwiftTestingSays() {
+    let plain = "Expectation failed: a"
+    #expect(Valued.said(plain, of: Failing(evaluatedExpression: ["a"])) == plain)
+    #expect(Valued.said(plain, of: Failing(evaluatedExpression: WordsForAValue())) == plain)
+    #expect(Valued.said(plain, of: Failing(evaluatedExpression: NoParts())) == plain)
   }
 
   @Test func aFormThatIsntKnownLeavesWhatSwiftTestingSays() {
