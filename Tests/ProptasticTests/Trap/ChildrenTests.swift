@@ -154,22 +154,29 @@ import Testing
       #expect(child.environment[Children.test] == nil)
     }
 
-    /// The child starts a process of its own that would outlive it, as a test runner may, and
-    /// that marks a file 2 seconds in: both are stopped at the 1 second limit, so the mark never
-    /// comes, and the limit holds where Foundation hears of a child's end only once every process
-    /// it started has ended.
-    @Test func aChildThatRunsPastItsLimitIsStoppedWithWhatItStartedSayingSo() {
-      let mark = FileManager.default.temporaryDirectory
-        .appendingPathComponent("proptastic-tests-\(UUID().uuidString)").path
-      let script = "(sleep 2; touch '\(mark)') & wait"
+    /// The child starts a process of its own that would outlive it, as a test runner may: both are
+    /// stopped at the 1 second limit, so nothing is left of the process group the child leads, and
+    /// the limit holds where Foundation hears of a child's end only once every process it started
+    /// has ended. Each would run for a minute, so a busy machine can't see them end by themselves.
+    @Test func aChildThatRunsPastItsLimitIsStoppedWithWhatItStartedSayingSo() throws {
+      let script = "sleep 60 & wait"
       var child = Child(
         executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", script], environment: [:])
       child.limit = 1
+      var leader: pid_t?
+      child.look = { pid in
+        leader = pid
+        return ChildEnd.of(pid)
+      }
       let started = Date()
       let fault = child.trapped()
       #expect(Date().timeIntervalSince(started) < 10)
-      Thread.sleep(forTimeInterval: 3)
-      #expect(!FileManager.default.fileExists(atPath: mark))
+      let group = try #require(leader)
+      let given = Date() + 10
+      while kill(-group, 0) == 0 || errno != ESRCH, Date() < given {
+        Thread.sleep(forTimeInterval: 0.05)
+      }
+      #expect(kill(-group, 0) == -1 && errno == ESRCH, "something the child started still runs")
       #expect(fault?.kind == Children.overTime)
       #expect(
         fault?.message
