@@ -67,6 +67,15 @@ struct FuzzArea {
     }
   }
 
+  /// Writes `choices`, an input that ran past its limit, in `dir`, proptastic's directory, as
+  /// `fuzz/hang-<hash>`, the first 8 hex digits of its SHA-256: the choices' text and a line's end,
+  /// as the Java edition's worker writes it (decision 70).
+  static func writeHang(_ choices: Choices, in dir: URL) throws(FileError) {
+    let name = "hang-" + SHA256.hex(choices.text, digits: 8)
+    try Store.replace(
+      dir.appendingPathComponent("fuzz").appendingPathComponent(name), with: choices.text + "\n")
+  }
+
   /// The search's inputs by their files' names, each once, the most useful first: the most
   /// features first reached, then the shortest choices' text, then the earliest kept.
   static func mostUsefulFirst(_ search: Searched) -> [(name: String, choices: Choices)] {

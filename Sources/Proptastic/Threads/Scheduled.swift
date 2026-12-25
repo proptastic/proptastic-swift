@@ -29,8 +29,10 @@ extension Steps where S: AnyObject & Sendable {
       let worker = Worker(shared: shared, thread: thread, hand: hand)
       hand.give { Scheduling.$points.withValue(worker) { worker.takeAll(jobs) } }
     }
-    shared.locked { control in control.decide(from: nil) }
-    shared.awaited(Stuck.after)
+    Search.Watched.process.untimed {
+      shared.locked { control in control.decide(from: nil) }
+      shared.awaited(Stuck.after)
+    }
     // Taken while the schedule is held, so a stuck thread that comes back later changes nothing.
     let control = shared.locked { control in control }
     pool.kept(taking, left: control.leftBehind)
@@ -59,8 +61,10 @@ extension Steps where S: AnyObject & Sendable {
       Task(executorPreference: lane) { await worker.takeAll(jobs) }
     }
     let runner = pool.hands(1)
-    runner[0].run { lanes.drive() }
-    lanes.shared.awaited(Stuck.after) { control, wait in control.stall(after: wait) }
+    Search.Watched.process.untimed {
+      runner[0].run { lanes.drive() }
+      lanes.shared.awaited(Stuck.after) { control, wait in control.stall(after: wait) }
+    }
     let control = lanes.shared.locked { control in control }
     pool.kept(runner, left: control.left ? [0] : [])
     scheduled.calls = control.calls

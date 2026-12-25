@@ -26,6 +26,8 @@ struct Search {
     /// How many tries it may make; nil for no limit.
     var most: Int?
     var probes: any Probes
+    /// What watches the inputs it runs for one that hangs.
+    var watched: Watched?
     /// Whether it's been told to stop.
     var stopping: () -> Bool = { false }
     /// Says how it's going, about each second.
@@ -83,10 +85,11 @@ struct Search {
     // What was kept before runs even once the search is stopped, but counts toward its tries,
     // as progress counts them, so a search of so many tries makes exactly that many.
     for seed in seeds.prefix(triesLeft) {
-      if let failed = await one(.replay(seed), each) { return ended(failed) }
+      if let failed = await one(.replay(seed), .choices(seed), each) { return ended(failed) }
     }
     while !over(since: started) {
-      if let failed = await one(next(), each) { return ended(failed) }
+      let (source, held) = next()
+      if let failed = await one(source, held, each) { return ended(failed) }
       if plan.elapsed() - said >= Self.every {
         plan.progress(progress)
         said = plan.elapsed()
@@ -107,9 +110,11 @@ struct Search {
   }
 
   /// A kept input changed, or every so often, or before any is kept, a fresh one.
-  private mutating func next() -> Source {
+  private mutating func next() -> (Source, Held) {
     if kept.isEmpty || tries % Self.fresh == 0 {
-      return .random(random.nextLong())
+      let (source, noted) = (Source.random(random.nextLong()), Noted())
+      source.noted = noted
+      return (source, .noted(noted))
     }
     // The newer an input, the likelier: what was kept last is where the search last got further.
     let skew = random.nextDouble()
@@ -118,15 +123,18 @@ struct Search {
     if !comparisons.isEmpty && random.below(3) == 0 {
       mutated = comparisons.put(into: mutated, &random)
     }
-    return .replay(mutated.written)
+    let written = mutated.written
+    return (.replay(written), .choices(written))
   }
 
   /// Runs one input: what it failed with, if it did, else nil, keeping it if it reached a feature
   /// none before it did, as a filter's rejection is kept for what it reached too.
-  private mutating func one(_ source: Source, _ each: (Source, Comparing, Int) async -> Ending)
-    async -> Failed?
-  {
-    let comparing = Comparing(plan.probes)
+  private mutating func one(
+    _ source: Source, _ held: Held, _ each: (Source, Comparing, Int) async -> Ending
+  ) async -> Failed? {
+    let comparing = Comparing(plan.probes, plan.watched)
+    plan.watched?.starts(held)
+    defer { plan.watched?.timed(false) }
     plan.probes.reset()
     let ending = await each(source, comparing, tries + 1)
     plan.probes.snapshot(into: &counts)
@@ -176,15 +184,19 @@ extension Search {
   /// it, proptastic's own, aren't among them.
   final class Comparing {
     private let probes: any Probes
+    private let watched: Watched?
     /// The comparisons the check made, the first 64 each time it ran.
     private(set) var taken: [Compare] = []
 
-    init(_ probes: any Probes) {
+    init(_ probes: any Probes, _ watched: Watched? = nil) {
       self.probes = probes
+      self.watched = watched
     }
 
-    /// Runs `check` with the comparisons armed, and takes them once it returns or throws.
+    /// Runs `check` with the comparisons armed, and takes them once it returns or throws, the
+    /// input timed from its start.
     func during(_ check: () throws -> Void) rethrows {
+      watched?.timed(true)
       probes.armCompares(true)
       defer {
         taken += probes.takeCompares()

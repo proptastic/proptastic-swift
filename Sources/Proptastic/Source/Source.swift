@@ -18,6 +18,9 @@ public final class Source {
   var origin: Origin
   /// The choices drawn so far, each with its bound.
   private(set) var drawn: [Choice] = []
+  /// Where each choice is noted as it's drawn, for a search that may have to say what an input that
+  /// hangs has drawn.
+  var noted: Search.Noted?
   /// The choices a lean wrote ahead, the next last: the flags and choices drawn next are these.
   private var written: [UInt64] = []
   /// Each draw's span, kept only on a replay the shrinker asks for.
@@ -418,7 +421,9 @@ public final class Source {
   }
 
   private func record(_ value: UInt64, _ bound: UInt64) -> UInt64 {
-    drawn.append(Choice(value: value, bound: bound))
+    let choice = Choice(value: value, bound: bound)
+    drawn.append(choice)
+    noted?.add(choice)
     return value
   }
 }

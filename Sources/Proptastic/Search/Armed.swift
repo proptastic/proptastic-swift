@@ -16,11 +16,18 @@ extension Search {
     var answers: @Sendable () -> any Answers
     /// Whether this is the first search taken: a process searches once.
     var first: @Sendable () -> Bool
+    /// What watches the inputs for one that hangs, writing it in the directory given and ending
+    /// the process past the limit given; none in proptastic's own tests of a search.
+    var watched: @Sendable (URL, Duration) -> Watched? = { _, _ in nil }
 
     /// The process's sanitizer coverage, its stdout and stdin, and one search.
     static let process = Wiring(
       probes: { modules in SanitizerCoverage(covering: modules) }, answers: { Stdio() },
-      first: { !taken.exchange(true, ordering: .relaxed) })
+      first: { !taken.exchange(true, ordering: .relaxed) },
+      watched: { dir, limit in
+        Watched.process.watch(in: dir, limit: limit)
+        return .process
+      })
 
     /// Whether the process's search has been taken.
     private static let taken = Atomic(false)
@@ -40,9 +47,11 @@ extension Search {
     var answers: any Answers
 
     /// The search `arming` arms for the property `id`, the test in `module`, under `settings`,
-    /// wired by `wiring`: nil for another property, or once the process has searched.
+    /// wired by `wiring`, an input that hangs written in `dir`: nil for another property, or once
+    /// the process has searched.
     static func taken(
-      _ arming: Arming?, for id: String, in module: String, under settings: Settings
+      _ arming: Arming?, for id: String, in module: String, under settings: Settings,
+      hangsIn dir: URL
     ) -> Armed? {
       let wiring = Wiring.current
       guard let arming, arming.property == id, wiring.first() else { return nil }
@@ -50,6 +59,7 @@ extension Search {
       var plan = Plan(
         seed: (arming.seed ?? Seed(.random(in: .min ... .max))).value, budget: settings.budget,
         most: settings.tries, probes: wiring.probes(arming.covered(testing: module)))
+      plan.watched = wiring.watched(dir, arming.limit)
       plan.stopping = { answers.stopping }
       plan.progress = { progress in answers.say(["PROGRESS"] + progress.counts.map(String.init)) }
       return Armed(plan: plan, property: id, keep: settings.fuzzKeep, answers: answers)

@@ -7,7 +7,8 @@ extension Run {
     let arming = try Search.Arming.read(launch.environment)
     guard let kept else { return nil }
     let armed = Search.Armed.taken(
-      arming, for: kept.line.id, in: tested.id.moduleName, under: settings)
+      arming, for: kept.line.id, in: tested.id.moduleName, under: settings,
+      hangsIn: kept.place.dir)
     return armed?.ready()
   }
 
