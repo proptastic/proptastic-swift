@@ -258,7 +258,7 @@ final class Tried: @unchecked Sendable {
 
   /// Records `issue`, what it says followed by `adding`, where that's said.
   func record(_ issue: Issue, adding: String? = nil) {
-    let said = [String(describing: issue.kind)] + issue.comments.map(\.rawValue) + [adding]
+    let said = [Valued.said(by: issue.kind)] + issue.comments.map(\.rawValue) + [adding]
     let at = issue.sourceLocation.map { at in "\(at.fileID):\(at.line):\(at.column)" }
     let location = issue.sourceLocation.map { at in
       ManifestProperty.Place(path: at.fileID, line: at.line)

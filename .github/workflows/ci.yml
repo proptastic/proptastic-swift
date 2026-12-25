@@ -90,6 +90,21 @@ jobs:
       - run: swift --version
       - run: swift test --filter 'PropertyTestCaseTests|ReportedOnCaseTests|PlainCaseTests|TestedTests'
 
+  # Swift 6.4, Xcode 27's: its Swift Testing says a failure in other words than 6.3's, and shares
+  # issues with XCTest, so every test runs on it.
+  macos-swift-6-4:
+    name: macos (Xcode 27.3)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: swift --version
+      - run: echo "PROPTASTIC_TEST_TLC=$(sh scripts/tlc.sh "$RUNNER_TEMP/tlc")" >> "$GITHUB_ENV"
+      - run: swift test
+
   # Apple's other systems, built as the Swift Package Index builds them: each with xcodebuild, for
   # every device of the system (`generic/platform=…`), strict. None lets a program start another,
   # so there TLC, Lake, models and crash replays say so when asked, and the rest is the library
@@ -219,11 +234,14 @@ jobs:
   docs-macos:
     name: docs (macOS, Xcode ${{ matrix.xcode }})
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: macos-26
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
-        xcode: ["26.6"]
+        include:
+          - { os: macos-26, xcode: "26.6" }
+          - { os: xcode-27, xcode: "27.3" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Xcode ${{ matrix.xcode }}

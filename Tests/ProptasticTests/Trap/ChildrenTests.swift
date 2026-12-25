@@ -154,22 +154,41 @@ import Testing
       #expect(child.environment[Children.test] == nil)
     }
 
-    /// The child starts a process of its own that would outlive it, as a test runner may, and
-    /// that marks a file 2 seconds in: both are stopped at the 1 second limit, so the mark never
-    /// comes, and the limit holds where Foundation hears of a child's end only once every process
-    /// it started has ended.
-    @Test func aChildThatRunsPastItsLimitIsStoppedWithWhatItStartedSayingSo() {
-      let mark = FileManager.default.temporaryDirectory
+    /// Whether the pipe `held` is open at comes to its end, nothing holding it to write to, within
+    /// `seconds`.
+    private func ends(_ held: Int32, within seconds: TimeInterval) -> Bool {
+      let given = Date() + seconds
+      var bytes = [UInt8](repeating: 0, count: 64)
+      while Date() < given {
+        let count = read(held, &bytes, bytes.count)
+        if count == 0 { return true }
+        // less is that something holds it and has written nothing more
+        if count < 0 { Thread.sleep(forTimeInterval: 0.05) }
+      }
+      return false
+    }
+
+    /// The child starts a process of its own that would outlive it, as a test runner may: both are
+    /// stopped at the 1 second limit, and the limit holds where Foundation hears of a child's end
+    /// only once every process it started has ended. Each holds a pipe open that nothing else
+    /// does, so it ends once both have, though a container may never clear away what's left of
+    /// them. They'd run for 5 minutes, so a busy machine can't take them for stopped.
+    @Test func aChildThatRunsPastItsLimitIsStoppedWithWhatItStartedSayingSo() throws {
+      let path = FileManager.default.temporaryDirectory
         .appendingPathComponent("proptastic-tests-\(UUID().uuidString)").path
-      let script = "(sleep 2; touch '\(mark)') & wait"
+      try #require(mkfifo(path, 0o600) == 0)
+      defer { unlink(path) }
+      let held = open(path, O_RDONLY | O_NONBLOCK)
+      try #require(held >= 0)
+      defer { close(held) }
+      let script = "exec 3> '\(path)'; echo started >&3; sleep 300 & wait"
       var child = Child(
         executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", script], environment: [:])
       child.limit = 1
       let started = Date()
       let fault = child.trapped()
-      #expect(Date().timeIntervalSince(started) < 10)
-      Thread.sleep(forTimeInterval: 3)
-      #expect(!FileManager.default.fileExists(atPath: mark))
+      #expect(Date().timeIntervalSince(started) < 60)
+      #expect(ends(held, within: 60), "something the child started still runs")
       #expect(fault?.kind == Children.overTime)
       #expect(
         fault?.message

@@ -27,6 +27,9 @@ struct Failing {
   /// framework's own and differs between them, as XCTest's does: none where it's the same on both.
   /// On the other, its capture is kept as that system wrote it.
   var only: Platform?
+  /// Whether it's captured on Swift 6.3 and older alone, where Swift's own words in it differ on
+  /// 6.4: the line in the standard library a trap names, or a value Swift Testing no longer keeps.
+  var olderSwift = false
   /// The version of the tz database it's captured under, where it draws a region's zone, whose
   /// changes a system update can move: under another, its capture is kept as it was.
   var tzdb: String?
@@ -39,6 +42,15 @@ struct Failing {
 extension Failing {
   /// The version of the tz database here.
   static var tzdb: String { TimeZone.timeZoneDataVersion }
+
+  /// Whether this is Swift 6.4 or newer.
+  static var onNewerSwift: Bool {
+    #if compiler(>=6.4)
+      true
+    #else
+      false
+    #endif
+  }
 }
 
 /// A test framework a page's property runs in.
@@ -66,7 +78,9 @@ enum Platform: Equatable {
 func failures(_ page: String, _ failing: [Failing]) throws {
   var kept: Set<String> = []
   for property in failing {
-    if property.only ?? .current != .current || property.tzdb ?? Failing.tzdb != Failing.tzdb {
+    if property.olderSwift && Failing.onNewerSwift || property.only ?? .current != .current
+      || property.tzdb ?? Failing.tzdb != Failing.tzdb
+    {
       // Another system's capture, held when its run is: neither stale here nor made.
       kept.formUnion(["\(property.name).txt", "\(property.name).ansi"])
       continue

@@ -10,7 +10,7 @@ import Testing
       [
         Failing(
           name: "headers", test: "FuzzingTests.HeadersTests/anyHeaderReadsOrNone()", seed: "0x1",
-          only: .macOS, crashes: true),
+          only: .macOS, olderSwift: true, crashes: true),
         Failing(
           name: "headers-linux", test: "FuzzingTests.HeadersTests/anyHeaderReadsOrNone()",
           seed: "0x1", only: .linux, crashes: true),
