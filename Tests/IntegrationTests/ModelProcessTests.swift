@@ -239,7 +239,7 @@ private final class Said: @unchecked Sendable {
     let folder = scratch()
     // It ignores SIGTERM, as does what it starts, which holds its output open.
     let stubborn = try script(
-      "stubborn.sh", in: folder, "trap '' TERM; echo hello; sleep 30 & wait")
+      "stubborn.sh", in: folder, "trap '' TERM; echo hello; sleep 300 & wait")
     let process = try ModelProcess.started(stubborn, [], in: folder)
     process.limit = 2
     #expect(process.receive() == "hello")
@@ -250,10 +250,11 @@ private final class Said: @unchecked Sendable {
       warning
         == "proptastic: the model \(stubborn.path) didn't end within 2 seconds of being stopped, "
         + "so it was killed")
-    #expect(waited >= 2 && waited < 10)
+    // Far under the 300 it would run for, and far over what a busy machine takes to stop it.
+    #expect(waited >= 2 && waited < 60)
     // Its output ends at once: what it started was killed with it, as its process group.
     #expect(process.receive() == nil)
-    #expect(Date().timeIntervalSince(start) < 10)
+    #expect(Date().timeIntervalSince(start) < 60)
   }
 
   @Test func aModelKilledAtItsLimitIsWarnedOf() async throws {

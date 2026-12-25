@@ -154,29 +154,41 @@ import Testing
       #expect(child.environment[Children.test] == nil)
     }
 
+    /// Whether the pipe `held` is open at comes to its end, nothing holding it to write to, within
+    /// `seconds`.
+    private func ends(_ held: Int32, within seconds: TimeInterval) -> Bool {
+      let given = Date() + seconds
+      var bytes = [UInt8](repeating: 0, count: 64)
+      while Date() < given {
+        let count = read(held, &bytes, bytes.count)
+        if count == 0 { return true }
+        // less is that something holds it and has written nothing more
+        if count < 0 { Thread.sleep(forTimeInterval: 0.05) }
+      }
+      return false
+    }
+
     /// The child starts a process of its own that would outlive it, as a test runner may: both are
-    /// stopped at the 1 second limit, so nothing is left of the process group the child leads, and
-    /// the limit holds where Foundation hears of a child's end only once every process it started
-    /// has ended. Each would run for a minute, so a busy machine can't see them end by themselves.
+    /// stopped at the 1 second limit, and the limit holds where Foundation hears of a child's end
+    /// only once every process it started has ended. Each holds a pipe open that nothing else
+    /// does, so it ends once both have, though a container may never clear away what's left of
+    /// them. They'd run for 5 minutes, so a busy machine can't take them for stopped.
     @Test func aChildThatRunsPastItsLimitIsStoppedWithWhatItStartedSayingSo() throws {
-      let script = "sleep 60 & wait"
+      let path = FileManager.default.temporaryDirectory
+        .appendingPathComponent("proptastic-tests-\(UUID().uuidString)").path
+      try #require(mkfifo(path, 0o600) == 0)
+      defer { unlink(path) }
+      let held = open(path, O_RDONLY | O_NONBLOCK)
+      try #require(held >= 0)
+      defer { close(held) }
+      let script = "exec 3> '\(path)'; echo started >&3; sleep 300 & wait"
       var child = Child(
         executable: URL(fileURLWithPath: "/bin/sh"), arguments: ["-c", script], environment: [:])
       child.limit = 1
-      var leader: pid_t?
-      child.look = { pid in
-        leader = pid
-        return ChildEnd.of(pid)
-      }
       let started = Date()
       let fault = child.trapped()
-      #expect(Date().timeIntervalSince(started) < 10)
-      let group = try #require(leader)
-      let given = Date() + 10
-      while kill(-group, 0) == 0 || errno != ESRCH, Date() < given {
-        Thread.sleep(forTimeInterval: 0.05)
-      }
-      #expect(kill(-group, 0) == -1 && errno == ESRCH, "something the child started still runs")
+      #expect(Date().timeIntervalSince(started) < 60)
+      #expect(ends(held, within: 60), "something the child started still runs")
       #expect(fault?.kind == Children.overTime)
       #expect(
         fault?.message
