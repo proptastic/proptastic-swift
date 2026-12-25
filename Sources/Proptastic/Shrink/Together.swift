@@ -57,11 +57,13 @@ extension Shrinker {
       })
   }
 
-  /// An amount taken off each number and added to the next, where they're drawn under one bound, so
-  /// mean alike: by twos, which keep a number's sign, then by ones.
+  /// An amount taken off each number and added to the next, where they mean alike, as under one bound,
+  /// or two ranges of a type with one most, from 0 up: by twos, which keep a number's sign, then by
+  /// ones.
   fileprivate func moveToNext() async -> Bool {
     let numbers = numbers(in: current.choices)
-    for (first, next) in zip(numbers, numbers.dropFirst()) where bound(first) == bound(next) {
+    for (first, next) in zip(numbers, numbers.dropFirst())
+    where current.shareAmounts(first, next) {
       if await move(from: first, to: next, by: 2) { return true }
       if await move(from: first, to: next, by: 1) { return true }
     }

@@ -8,12 +8,30 @@ struct Typed: Equatable, Sendable {
   var plain: [Choice]?
   /// The same values, each a plain path drew that is an edge drawn as that edge; nil if none.
   var asEdges: [Choice]?
+  /// Where each whole number that can trade an amount is, and with which others.
+  var amounts: [Int: Amount] = [:]
+
+  /// Whether an amount can move from the choice at `first` to the one at `next`: they're drawn
+  /// under one bound, so mean alike, or are whole numbers that trade.
+  func shareAmounts(_ first: Int, _ next: Int) -> Bool {
+    if choices[first].bound == choices[next].bound { return true }
+    guard let amount = amounts[first] else { return false }
+    return amount == amounts[next]
+  }
 
   /// The choices that draw the same values with no edge: these, where no draw found one.
   var plainChoices: [Choice] { plain ?? choices }
 
   /// Whether a draw found an edge its domain's plain path also draws.
   var edged: Bool { plain != nil }
+}
+
+/// Which others a whole number drawn from 0 or more trades an amount with: those of its type whose
+/// domain has the same most, though their bounds differ (decision 216).
+struct Amount: Equatable, Sendable {
+  let type: ObjectIdentifier
+  /// The key of its domain's most.
+  let most: UInt128
 }
 
 /// Whether `first` is simpler than `second`: ordered by their plain choices, so the smallest value

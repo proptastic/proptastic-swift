@@ -59,6 +59,8 @@ public final class Source {
   /// For each choice an integer was drawn in alone, the range it was drawn from: how a search
   /// puts a number the code compared with into the choice that draws it (decision 71).
   var encodings: [Int: Whole] = [:]
+  /// Each whole number that can trade an amount, by its choice's place: with which others.
+  var amounts: [Int: Amount] = [:]
 
   /// Whether its choices are drawn afresh, not read back: what a pass may say how sure it is from.
   var afresh: Bool {
@@ -198,7 +200,8 @@ public final class Source {
   var typed: Typed {
     Typed(
       choices: drawn, spans: recorder?.spans(end: mark) ?? Spans(),
-      plain: plainly.replaced(drawn), asEdges: edgeForms.replaced(drawn))
+      plain: plainly.replaced(drawn), asEdges: edgeForms.replaced(drawn),
+      amounts: amounts)
   }
 
   /// Discards this try, `by` saying what rejected it; the first said is kept, and what the try
