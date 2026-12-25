@@ -182,6 +182,7 @@ struct Run {
         forAll(domain(integers(), integers()) { a, b in (min(a, b), max(a, b)) })
       """
     reporting.say(text)
+    ended(.gaveUp, [by], after: count.made, text)
   }
 }
 

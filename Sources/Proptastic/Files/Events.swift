@@ -1,8 +1,8 @@
 import Foundation
 
 /// A property's last event, `proptastic.events/v1`: one JSON line in `events/<name>.json` in
-/// proptastic's directory, replaced by the next run's. A property writes `property-passed` or
-/// `property-failed`, each stamped with its run, 16 hex digits the test process draws once, and
+/// proptastic's directory, replaced by the next run's. A property writes `property-passed`,
+/// `property-failed` or, failed with no counterexample, `property-inconclusive`, each stamped with its run, 16 hex digits the test process draws once, and
 /// when the property started, so a tool can tell which properties ran together (decision 61).
 struct Event {
   /// The format and its major version.
@@ -14,7 +14,7 @@ struct Event {
   /// writes.
   static let run = hex16(.random(in: .min ... .max))
 
-  /// `property-passed` or `property-failed`.
+  /// `property-passed`, `property-failed` or `property-inconclusive`.
   let reason: String
   /// What every event carries: the property, the run, and when it started.
   let stamp: Stamp

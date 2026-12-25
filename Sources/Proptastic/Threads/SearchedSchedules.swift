@@ -84,7 +84,7 @@ extension Searched: Floor {
   }
 
   /// Never: a pass searched what it says it did.
-  func floor(seed: Seed, rerun: String?) -> String? { nil }
+  func floor(seed: Seed, rerun: String?) -> Unmet? { nil }
 
   /// Nothing more than any pass's event says.
   var said: [(String, JSON)] { [] }

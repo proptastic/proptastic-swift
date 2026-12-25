@@ -279,8 +279,9 @@ private var years: Property<UInt64> { forAll(Digits()) }
     let following = try Following(try leapYear(), unreachable: [])
     try following.tried([1 as UInt64], shown: "1") { false }
     let failure = following.floor(seed: Seed(0x5eed), rerun: "swift test --filter 'leap'")
+    #expect(failure?.name == "leap")
     #expect(
-      failure
+      failure?.message
         == "model LeapYear's outcome leap (divisible by 4) never came up in 1 try (seed 0x5eed), "
         + "so following it said nothing of that case: widen the domains, or say why it can't with "
         + ".unreachable(\"leap\", \"…\")\n  rerun: swift test --filter 'leap'")
