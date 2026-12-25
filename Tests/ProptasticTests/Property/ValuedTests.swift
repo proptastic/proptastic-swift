@@ -2,6 +2,24 @@ import Testing
 
 @testable import Proptastic
 
+/// An expression as Swift Testing 6.4 encodes one, for a test on any Swift.
+private struct Encoded: Encodable {
+  enum CodingKeys: String, CodingKey {
+    case kind, runtimeValue
+    case parts = "_subexpressions"
+  }
+
+  var kind: [String: [String: String]]
+  var runtimeValue: [String: String]?
+  var parts: [Encoded]
+
+  init(_ code: String, _ value: String? = nil, _ parts: [Encoded] = []) {
+    kind = ["generic": ["_0": code]]
+    runtimeValue = value.map { ["description": $0] }
+    self.parts = parts
+  }
+}
+
 @Suite struct ValuedTests {
   /// What a failed expectation in `body` says.
   private func said(_ body: () throws -> Void) -> String? {
@@ -50,20 +68,68 @@ import Testing
     #expect(said?.contains("an error was thrown when none was expected") == true)
   }
 
-  @Test func anArgumentStandsAsItIsAndANegatedCallKeepsItsParts() {
-    let basket = Valued(code: "basket", value: "[1]")
-    let limit = Valued(code: "limit", value: "2")
-    let call = Valued(code: "free(basket, over: limit)", value: "false", parts: [basket, limit])
-    #expect(call.said == "free(basket → [1], over: limit → 2)")
-    #expect(Valued(code: "!" + call.code, parts: [call]).said == "!" + call.said)
-    let contains = Valued(code: "basket.contains(limit)", parts: [basket, limit])
-    #expect(contains.said == "(basket → [1]).contains(limit → 2)")
+  /// An expectation as Swift Testing 6.4 stores one.
+  private struct Failed {
+    var isPassing = false
+    var evaluatedExpression: Encoded
+  }
+
+  /// What a failed expectation of `expression` says, where Swift Testing says `adding` after it.
+  private func said(_ expression: Encoded, adding: String = "") -> String {
+    let plain = "Expectation failed: " + (expression.kind["generic"]?["_0"] ?? "") + adding
+    return Valued.said(plain, of: Failed(evaluatedExpression: expression))
+      .replacing("Expectation failed: ", with: "")
+  }
+
+  @Test func eachPartsValueFollowsItsCode() {
+    let paid = Encoded("paid", "5")
+    #expect(said(Encoded("paid == 6", "false", [paid, Encoded("6", "6")])) == "(paid → 5) == 6")
+    let twice = Encoded("paid + paid", "10")
+    #expect(
+      said(Encoded("paid + paid == paid", "false", [twice, paid]))
+        == "(paid + paid → 10) == (paid → 5)")
+    #expect(said(Encoded("paid == 6", "false", [paid]), adding: ": why") == "(paid → 5) == 6: why")
+  }
+
+  @Test func anArgumentStandsAsItIs() {
+    let (basket, limit) = (Encoded("basket", "[1]"), Encoded("limit", "2"))
+    let call = Encoded("free(basket, over: limit)", "false", [basket, limit])
+    #expect(said(call) == "free(basket → [1], over: limit → 2)")
+    let plain = Encoded("free(basket, limit)", "false", [basket, limit])
+    #expect(said(plain) == "free(basket → [1], limit → 2)")
+    let contains = Encoded("basket.contains(limit)", "false", [basket, limit])
+    #expect(said(contains) == "(basket → [1]).contains(limit → 2)")
+  }
+
+  @Test func aPropertyStandsAsItIsAndWhatIsNegatedHasItsOwnValue() {
+    let fee = Encoded("fee", "0.00")
+    let zero = Encoded("fee.isZero", "true", [fee, Encoded("isZero", "true")])
+    #expect(said(zero) == "(fee → 0.00).isZero → true")
+    let free = Encoded("free(fee)", "true", [fee])
+    #expect(said(Encoded("!free(fee)", "false", [free])) == "!(free(fee → 0.00) → true)")
+  }
+
+  /// Only a whole argument stands without parentheses: not an operand beside a bracket or a comma.
+  @Test func anOperandInBracketsIsInItsOwn() {
+    let (low, high) = (Encoded("a", "1"), Encoded("b", "2"))
+    #expect(said(Encoded("(a < b)", "false", [low, high])) == "((a → 1) < (b → 2))")
+    #expect(said(Encoded("f(x, a < b)", "false", [low, high])) == "f(x, (a → 1) < (b → 2))")
   }
 
   @Test func aPartWithNoValueOrNoPlaceIsLeft() {
-    let parts = [
-      Valued(code: "a"), Valued(code: "gone", value: "1"), Valued(code: "b", value: "()"),
-    ]
-    #expect(Valued(code: "a == b", parts: parts).said == "a == b")
+    let parts = [Encoded("a"), Encoded("gone", "1"), Encoded("b", "()")]
+    #expect(said(Encoded("a == b", "false", parts)) == "a == b")
+  }
+
+  @Test func aFormThatIsntKnownLeavesWhatSwiftTestingSays() {
+    struct Other: Encodable { var code = "a" }
+    struct Holding { var evaluatedExpression = Other() }
+    struct Without { var expression = Encoded("a", "1") }
+    #expect(Valued.said("a failed", of: Holding()) == "a failed")
+    #expect(Valued.said("a failed", of: Without()) == "a failed")
+    let part = Encoded("a == b", "false", [Encoded("a", "1")])
+    #expect(
+      Valued.said("an error was thrown", of: Failed(evaluatedExpression: part))
+        == "an error was thrown")
   }
 }

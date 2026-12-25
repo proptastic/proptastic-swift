@@ -101,6 +101,28 @@ final class PropertyTestCaseTests: AssertingPropertyTestCase {
       said.hasPrefix("Expectation failed: (digit → 5) < 5\nsmall\n" + Tried.lostUnderXCTest))
   }
 
+  /// Swift 6.4 echoes each XCTest failure as a Swift Testing issue that says nothing, at column 1:
+  /// it's no failure of its own, and one with a comment or at a column of its own is.
+  func testOnlyTheEchoOfAnXCTestFailureIsLeftOut() async throws {
+    func failures(_ comment: Comment?, column: Int) async -> [String] {
+      let place = SourceLocation(
+        fileID: "M/F.swift", filePath: "/p/F.swift", line: 7, column: column)
+      return await property {
+        await reported { reporting in
+          await forAll(Digits()).seed(0x5eed).check(reporting: reporting) { _ in
+            Issue.record(comment, sourceLocation: place)
+          }
+        }
+      }
+    }
+    let echo = await failures(nil, column: 1)
+    XCTAssertEqual(echo, [])
+    let own = await failures(nil, column: 9)
+    XCTAssertTrue(try XCTUnwrap(own.first).hasPrefix("Issue recorded\n"))
+    let said = await failures("too big", column: 1)
+    XCTAssertTrue(try XCTUnwrap(said.first).contains("too big\n"))
+  }
+
   func testAPassingPropertySaysNothing() async {
     let issues = await property {
       await reported { reporting in

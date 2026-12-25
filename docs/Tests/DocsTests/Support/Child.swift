@@ -33,7 +33,7 @@ enum Child {
 
   /// What `property`'s test printed, run once alone under `under`.
   private static func once(_ property: Failing, under: [String: String]) throws -> String {
-    let arguments = CommandLine.arguments
+    let arguments = Self.holding(property.test, CommandLine.arguments)
     let process = Process()
     switch property.framework {
     case .swiftTesting:
@@ -52,6 +52,32 @@ enum Child {
     process.waitUntilExit()
     // A run that printed what isn't UTF-8 prints nothing a page can show, so its holding fails.
     return String(bytes: said, encoding: .utf8) ?? ""
+  }
+
+  /// `arguments`, this process's, with the test binary its target's own that holds `test`. Up to
+  /// Swift 6.3 one binary holds every target's tests; from 6.4 each target has its own beside the
+  /// others, `StepsTests.xctest` on a Mac and `StepsTests-test-runner` on Linux.
+  static func holding(_ test: String, _ arguments: [String]) -> [String] {
+    let target = String(test.prefix { $0 != "." })
+    return arguments.map { argument in
+      let binary = URL(fileURLWithPath: argument)
+      let runner = binary.deletingLastPathComponent().appendingPathComponent(
+        "\(target)-test-runner")
+      let own = binary.lastPathComponent
+      var bundled: URL?
+      if argument.hasSuffix("/\(own).xctest/Contents/MacOS/\(own)") {
+        bundled =
+          binary.appendingPathComponent(
+            "../../../../\(target).xctest/Contents/MacOS/\(target)"
+          ).standardizedFileURL
+      } else if own.hasSuffix("-test-runner") {
+        bundled = runner
+      }
+      guard let bundled, FileManager.default.fileExists(atPath: bundled.path) else {
+        return argument
+      }
+      return bundled.path
+    }
   }
 
   /// This process's arguments, `given`, without the options `parentsOwn` names and their values,

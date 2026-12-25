@@ -8,7 +8,7 @@ import Testing
       [
         Failing(
           name: "totals", test: "ConceptsTests.TargetedTests/deliveryIsFreeForEveryBasket()",
-          seed: "0xf")
+          seed: "0xf", olderSwift: true)
       ])
   }
 }
