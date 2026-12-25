@@ -21,7 +21,7 @@ struct Valued: Decodable {
   /// part whose code is its value, a literal, has none, and neither has the whole, which failed.
   var said: String {
     var said = ""
-    var rest = code[...]
+    var rest = Substring(code)
     for part in parts {
       guard let place = rest.range(of: part.code) else { continue }
       said += rest[..<place.lowerBound]

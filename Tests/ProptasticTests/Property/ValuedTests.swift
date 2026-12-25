@@ -121,6 +121,15 @@ private struct Encoded: Encodable {
     #expect(said(Encoded("a == b", "false", parts)) == "a == b")
   }
 
+  @Test func aKindOfExpressionThatIsntKnownIsLeft() {
+    var other = Encoded("", "1")
+    other.kind = ["other": ["_0": "a"]]
+    #expect(said(Encoded("a == b", "false", [other, Encoded("b", "2")])) == "a == (b → 2)")
+    #expect(
+      Valued.said("Expectation failed: a", of: Failed(evaluatedExpression: other))
+        == "Expectation failed: a")
+  }
+
   @Test func aFormThatIsntKnownLeavesWhatSwiftTestingSays() {
     struct Other: Encodable { var code = "a" }
     struct Holding { var evaluatedExpression = Other() }
