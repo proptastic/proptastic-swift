@@ -67,8 +67,11 @@ extension Search {
     }
 
     /// Watches on a thread of its own, looking ten times in each `limit`: the first input past it
-    /// is written in `dir`, proptastic's directory, and ends the process.
-    func watch(in dir: URL, limit: Duration) {
+    /// is written in `dir`, proptastic's directory, and ends the process, by `ending`: not `exit`,
+    /// whose handlers would run beside the check that's still going.
+    func watch(
+      in dir: URL, limit: Duration, ending: @escaping @Sendable (Int32) -> Never = _exit
+    ) {
       let look = max(seconds(limit) / 10, 0.01)
       let watching = Thread { [self] in
         while true {
@@ -79,8 +82,7 @@ extension Search {
               "proptastic: an input ran past its limit, and couldn't be written: \(error)\n"
             try? FileHandle.standardError.write(contentsOf: Data(said.utf8))
           }
-          // Not `exit`, whose handlers would run beside the check that's still going.
-          _exit(Self.hung)
+          ending(Self.hung)
         }
       }
       watching.name = "proptastic-fuzz-watchdog"

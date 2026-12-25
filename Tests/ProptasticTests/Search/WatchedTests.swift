@@ -76,6 +76,40 @@ private final class Untold: Sendable {}
     #expect(contents(file) == "202/255 254/255\n")
   }
 
+  /// What the watch would end the process with, the input late in `dir`: its thread then waits for
+  /// ever, as nothing may return from the end of a process.
+  func ended(in dir: URL) async -> Int32 {
+    await withCheckedContinuation { ended in
+      watched.watch(in: dir, limit: .milliseconds(50)) { status in
+        ended.resume(returning: status)
+        while true { Thread.sleep(forTimeInterval: 3600) }
+      }
+    }
+  }
+
+  @Test func theWatchEndsTheProcessOnceALateInputIsWritten() async throws {
+    let package = try Package()
+    watched.starts(try held("202/255 254/255"))
+    #expect(await ended(in: package.root) == 3)
+    let file = package.root.appendingPathComponent("fuzz/hang-27e6b597")
+    #expect(contents(file) == "202/255 254/255\n")
+  }
+
+  /// The search still ends, its last word on stderr, rather than hang for want of a file.
+  @Test func aLateInputThatCantBeWrittenEndsTheProcessToo() async throws {
+    let package = try Package()
+    let file = package.root.appendingPathComponent("not-a-directory")
+    try Data().write(to: file)
+    watched.starts(try held("1/9"))
+    #expect(await ended(in: file) == 3)
+  }
+
+  /// Nothing runs on the process's own watch here, so it finds nothing late.
+  @Test func anArmedProcessIsWatchedByItsOwnWatch() throws {
+    let given = Search.Wiring.process.watched(try Package().root, .seconds(3600))
+    #expect(given === Search.Watched.process)
+  }
+
   #if os(macOS) || os(Linux)
     /// A search in a process of its own, its check looping for ever on any list of three or more.
     @Test func anInputThatNeverReturnsEndsTheProcessAndIsNamed() async throws {
