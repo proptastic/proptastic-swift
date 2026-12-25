@@ -76,32 +76,66 @@ private final class Untold: Sendable {}
     #expect(contents(file) == "202/255 254/255\n")
   }
 
-  /// What the watch would end the process with, the input late in `dir`: its thread then waits for
-  /// ever, as nothing may return from the end of a process.
-  func ended(in dir: URL) async -> Int32 {
-    await withCheckedContinuation { ended in
-      watched.watch(in: dir, limit: .milliseconds(50)) { status in
-        ended.resume(returning: status)
-        while true { Thread.sleep(forTimeInterval: 3600) }
-      }
+  /// An input is late at its limit, not only past it.
+  @Test func anInputIsLateAtItsLimit() throws {
+    let start = ContinuousClock.now
+    watched.starts(try held("1/9"), at: start)
+    #expect(watched.overdue(.seconds(1), at: start + .seconds(1))?.text == "1/9")
+    #expect(watched.overdue(.seconds(1), at: start + .milliseconds(999)) == nil)
+  }
+
+  /// A check is timed from its own start, whatever its input took to draw.
+  @Test func aCheckIsTimedFromItsStart() throws {
+    watched.starts(try held("1/9"), at: .now - .seconds(60))
+    #expect(watched.overdue(.seconds(30)) != nil)
+    Search.Comparing(FakeProbes(), watched).during {
+      #expect(watched.overdue(.seconds(30)) == nil)
     }
   }
 
-  @Test func theWatchEndsTheProcessOnceALateInputIsWritten() async throws {
-    let package = try Package()
-    watched.starts(try held("202/255 254/255"))
-    #expect(await ended(in: package.root) == 3)
-    let file = package.root.appendingPathComponent("fuzz/hang-27e6b597")
-    #expect(contents(file) == "202/255 254/255\n")
+  /// What the watch would end the process with, the input late on `limit` in `dir` and its errors
+  /// going to `errors`, and how long it paused before each look. Its thread then waits for ever,
+  /// as nothing may return from the end of a process.
+  func ended(
+    in dir: URL, limit: Duration, errors: FileHandle = .standardError
+  ) async throws -> (status: Int32, pauses: [TimeInterval]) {
+    watched.starts(try held("202/255 254/255"), at: .now - .seconds(60))
+    let pauses = Mutex<[TimeInterval]>([])
+    let status = await withCheckedContinuation { ended in
+      let outside = Search.Outside(
+        pause: { pause in pauses.withLock { $0.append(pause) } }, errors: errors,
+        end: { status in
+          ended.resume(returning: status)
+          while true { Thread.sleep(forTimeInterval: 3600) }
+        })
+      watched.watch(in: dir, limit: limit, by: outside)
+    }
+    return (status, pauses.withLock { $0 })
   }
 
-  /// The search still ends, its last word on stderr, rather than hang for want of a file.
+  /// It looks ten times in each limit, and never more than 100 times a second.
+  @Test func theWatchEndsTheProcessOnceALateInputIsWritten() async throws {
+    let package = try Package()
+    let slow = try await ended(in: package.root, limit: .seconds(2))
+    #expect(slow.status == 3 && slow.pauses == [0.2])
+    let file = package.root.appendingPathComponent("fuzz/hang-27e6b597")
+    #expect(contents(file) == "202/255 254/255\n")
+    let quick = try await ended(in: package.root, limit: .milliseconds(20))
+    #expect(quick.pauses == [0.01])
+  }
+
+  /// The search still ends, saying why no file is there, rather than hang for want of one.
   @Test func aLateInputThatCantBeWrittenEndsTheProcessToo() async throws {
     let package = try Package()
     let file = package.root.appendingPathComponent("not-a-directory")
     try Data().write(to: file)
-    watched.starts(try held("1/9"))
-    #expect(await ended(in: file) == 3)
+    let errors = package.root.appendingPathComponent("errors")
+    try Data().write(to: errors)
+    let handle = try FileHandle(forWritingTo: errors)
+    #expect(try await ended(in: file, limit: .seconds(1), errors: handle).status == 3)
+    let said = try #require(contents(errors))
+    #expect(said.hasPrefix("proptastic: an input ran past its limit, and couldn't be written: "))
+    #expect(said.hasSuffix("\n"))
   }
 
   /// Nothing runs on the process's own watch here, so it finds nothing late.

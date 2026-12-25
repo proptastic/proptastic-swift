@@ -35,9 +35,8 @@ extension Search {
 
     private let running = Mutex(Timing())
 
-    /// The search runs `input` from now.
-    func starts(_ input: Held) {
-      let now = ContinuousClock.now
+    /// The search runs `input` from `now`.
+    func starts(_ input: Held, at now: ContinuousClock.Instant = .now) {
       running.withLock { $0 = Timing(input: input, since: now) }
     }
 
@@ -58,36 +57,42 @@ extension Search {
       if before { timed(true) }
     }
 
-    /// The choices of the input that has run for `limit` or longer, if one has.
-    func overdue(_ limit: Duration) -> Choices? {
+    /// The choices of the input that has run for `limit` or longer by `now`, if one has.
+    func overdue(_ limit: Duration, at now: ContinuousClock.Instant = .now) -> Choices? {
       running.withLock { running in
-        guard let since = running.since, .now - since >= limit else { return nil }
+        guard let since = running.since, now - since >= limit else { return nil }
         return running.input?.choices
       }
     }
 
     /// Watches on a thread of its own, looking ten times in each `limit`: the first input past it
-    /// is written in `dir`, proptastic's directory, and ends the process, by `ending`: not `exit`,
-    /// whose handlers would run beside the check that's still going.
-    func watch(
-      in dir: URL, limit: Duration, ending: @escaping @Sendable (Int32) -> Never = _exit
-    ) {
+    /// is written in `dir`, proptastic's directory, and ends the process.
+    func watch(in dir: URL, limit: Duration, by outside: Outside = Outside()) {
       let look = max(seconds(limit) / 10, 0.01)
       let watching = Thread { [self] in
         while true {
-          Thread.sleep(forTimeInterval: look)
+          outside.pause(look)
           guard let choices = overdue(limit) else { continue }
           do { try FuzzArea.writeHang(choices, in: dir) } catch {
             let said =
               "proptastic: an input ran past its limit, and couldn't be written: \(error)\n"
-            try? FileHandle.standardError.write(contentsOf: Data(said.utf8))
+            try? outside.errors.write(contentsOf: Data(said.utf8))
           }
-          ending(Self.hung)
+          outside.end(Self.hung)
         }
       }
       watching.name = "proptastic-fuzz-watchdog"
       watching.start()
     }
+  }
+
+  /// How the watch waits, says what went wrong and ends the process: as a process does, or as a
+  /// test has it.
+  struct Outside: Sendable {
+    var pause: @Sendable (TimeInterval) -> Void = Thread.sleep(forTimeInterval:)
+    var errors = FileHandle.standardError
+    /// Not `exit`, whose handlers would run beside the check that's still going.
+    var end: @Sendable (Int32) -> Never = _exit
   }
 
   /// The input a search runs, as another thread can read it: a `Source` is its own thread's.
