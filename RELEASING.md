@@ -40,8 +40,8 @@ It needs node, git with the tags, curl and tar, and writes nothing tracked.
    a new X.Y, the `from: "X.Y.0"` a reader copies, in `README.md`, `Proptastic.docc/Proptastic.md`
    and `docs/quickstart/Package.swift`, then `just docs-output`, which writes `docs/swift.json`
    again. Its description says what `just release-check X.Y.Z` printed.
-2. **The tag,** once the pull request is merged and its commit is green, on the squash commit. A
-   push to main runs no job on a Mac, so first run them all by hand, and check the run is of the
+2. **The tag,** once the pull request is merged and its commit is green, on the squash commit. Neither
+   a pull request nor a push to main runs a job on a Mac, so first run them all by hand, and check the run is of the
    release commit and green:
    ```sh
    gh workflow run ci.yml --ref main
