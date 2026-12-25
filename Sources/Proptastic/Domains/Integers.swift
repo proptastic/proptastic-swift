@@ -58,7 +58,13 @@ public struct Integers<T: FixedWidthInteger>: Domain, Refusing {
 
   /// The integer at the index the choices give.
   public func draw(_ source: Source) -> T {
-    T(key: whole.draw(source))
+    let mark = source.mark
+    let key = whole.draw(source)
+    // The lean is only a whole-number domain's own value's, never another domain's part.
+    if source.mark == mark + 1, whole.leansToWidths, range.min >= .zero {
+      source.amounts[mark] = Amount(type: ObjectIdentifier(T.self), most: range.max.key)
+    }
+    return T(key: key)
   }
 
   /// These integers without the lean to widths: a part of another domain, an address's byte or
