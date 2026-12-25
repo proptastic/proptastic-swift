@@ -9,12 +9,12 @@
 # its lowest and highest, on both toolchains and on a Mac. Actions and images are pinned to a
 # digest: a tag can be moved.
 #
-# Macs are few and slow to come, so a pull request takes one only for a job its change can move
-# (`changes`), and a push to main takes none, as its pull request has just run them. Every night,
-# at 04:37 UTC, main runs every job, so two changes that break a Mac only together show by
-# morning, as does a new runner image. By hand too, as a release does before its tag (RELEASING.md):
+# Macs are few and slow to come, so no pull request, merge queue entry or push takes one: those run
+# on Linux alone. Every night, at 04:37 UTC, main runs every job, so a change that breaks only a Mac
+# shows by morning, as does a new runner image. By hand too, on a branch whose change is to code a
+# Mac alone runs (XCTest, crashes), and on a release's commit before its tag (RELEASING.md):
 #
-#   gh workflow run ci.yml --ref main
+#   gh workflow run ci.yml --ref <branch>
 name: CI
 
 on:
@@ -82,8 +82,7 @@ jobs:
   # XCTest tests, under SwiftPM, on the newest macOS image. A runner image can't be pinned.
   macos:
     name: macos (xctest)
-    needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -98,11 +97,10 @@ jobs:
   #
   # Its checks are required, by the names its matrix gives. A matrix job skipped by an `if:` of its
   # own is never expanded, so those names would never report and the pull request would wait for
-  # good. So where the change can't move it, each still runs, on Linux, and does nothing.
+  # good. So on a pull request each still runs, on Linux, and does nothing but say so.
   apple:
     name: apple (${{ matrix.system }})
-    needs: changes
-    runs-on: ${{ needs.changes.outputs.library == 'true' && 'macos-26' || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -117,15 +115,16 @@ jobs:
           - system: visionOS
             destination: generic/platform=visionOS
     env:
+      FULL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
       PROPTASTIC_STRICT: "1"
     steps:
-      - if: needs.changes.outputs.library != 'true'
-        run: echo "Nothing here changes what the library builds from, so it isn't built."
-      - if: needs.changes.outputs.library == 'true'
+      - if: env.FULL != 'true'
+        run: echo "Nothing is built here. A Mac builds it every night, and before a release."
+      - if: env.FULL == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - if: needs.changes.outputs.library == 'true'
+      - if: env.FULL == 'true'
         run: xcodebuild -version
-      - if: needs.changes.outputs.library == 'true'
+      - if: env.FULL == 'true'
         run: >-
           xcodebuild -skipMacroValidation -skipPackagePluginValidation
           -derivedDataPath "$RUNNER_TEMP/derived" build -scheme proptastic-Package
@@ -187,98 +186,39 @@ jobs:
           END: ${{ matrix.end }}
 
   # The same ends on a Mac, with Xcode's toolchain, where SwiftPM may take a prebuilt swift-syntax
-  # in place of building it, and the macros' plugin runs as macOS runs it. Required, so where the
-  # change can't move it, it runs on Linux and does nothing, as `apple` does.
+  # in place of building it, and the macros' plugin runs as macOS runs it. Required, so on a
+  # pull request it runs on Linux and does nothing but say so, as `apple` does.
   syntax-macos:
     name: syntax (macOS, ${{ matrix.end }})
-    needs: changes
-    runs-on: ${{ needs.changes.outputs.tests == 'true' && 'macos-26' || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         end: [lowest, highest]
+    env:
+      FULL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     steps:
-      - if: needs.changes.outputs.tests != 'true'
-        run: echo "Nothing here changes the package or its tests, so they aren't run."
-      - if: needs.changes.outputs.tests == 'true'
+      - if: env.FULL != 'true'
+        run: echo "Nothing is tested here. A Mac tests it every night, and before a release."
+      - if: env.FULL == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - if: needs.changes.outputs.tests == 'true'
+      - if: env.FULL == 'true'
         run: swift --version
-      - if: needs.changes.outputs.tests == 'true'
+      - if: env.FULL == 'true'
         uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: just@1.59.0
-      - if: needs.changes.outputs.tests == 'true'
+      - if: env.FULL == 'true'
         run: just syntax "$END"
         env:
           END: ${{ matrix.end }}
-
-  # Which of the jobs on a Mac the change can move:
-  #   library  the library's builds: its sources, its manifest
-  #   tests    the tests there: the library, the tests, the recipes, swift-syntax's script
-  #   docs     what the docs' Swift prints: the docs, the library, the recipes
-  # This workflow moves them all, and the nightly and a run by hand run them all, as does a change
-  # whose paths can't all be listed. A push to main runs none: its pull request did, and the
-  # nightly will. The paths come from the API, so nothing is checked out.
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      library: ${{ steps.paths.outputs.library }}
-      tests: ${{ steps.paths.outputs.tests }}
-      docs: ${{ steps.paths.outputs.docs }}
-    steps:
-      - id: paths
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          NUMBER: ${{ github.event.pull_request.number }}
-          COUNT: ${{ github.event.pull_request.changed_files }}
-          BASE: ${{ github.event.merge_group.base_sha }}
-          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
-          LIBRARY: '^(Sources/.*|Package\.(swift|resolved)|\.github/workflows/ci\.yml)$'
-          TESTS: '^(Sources/.*|Tests/.*|Package\.(swift|resolved)|justfile|scripts/syntax-check\.sh|\.github/workflows/ci\.yml)$'
-          DOCS: '^(docs/.*|Sources/.*|contract/v1\.json|Package\.(swift|resolved)|justfile|scripts/lean-models\.sh|\.github/workflows/ci\.yml)$'
-        run: |
-          library=true
-          tests=true
-          docs=true
-          listed=false
-          case $EVENT in
-            pull_request)
-              gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files" --jq '.[].filename' > files.txt &&
-                [ "$(wc -l < files.txt)" -eq "$COUNT" ] && listed=true
-              ;;
-            merge_group)
-              # The comparison lists at most 300 files: one that long may be cut short.
-              gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD_SHA" --jq '.files[].filename' > files.txt &&
-                [ "$(wc -l < files.txt)" -lt 300 ] && listed=true
-              ;;
-          esac
-          if [ "$EVENT" = push ]; then
-            library=false tests=false docs=false
-            echo "A push to main leaves the Macs to the nightly."
-          elif [ "$listed" = true ]; then
-            grep -qE "$LIBRARY" files.txt || library=false
-            grep -qE "$TESTS" files.txt || tests=false
-            grep -qE "$DOCS" files.txt || docs=false
-            echo "The change touches:"
-            sed 's/^/  /' files.txt
-          else
-            echo "Every path counts here, so every job on a Mac runs."
-          fi
-          printf 'library=%s\ntests=%s\ndocs=%s\n' "$library" "$tests" "$docs" | tee -a "$GITHUB_OUTPUT"
 
   # The docs' Swift on a Mac, with Xcode's toolchain: every snippet built and run, and every
   # capture the same as Linux's, as they're held to one file (`just docs`).
   docs-macos:
     name: docs (macOS, Xcode ${{ matrix.xcode }})
-    needs: changes
-    if: needs.changes.outputs.docs == 'true'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-26
     timeout-minutes: 30
     strategy:
