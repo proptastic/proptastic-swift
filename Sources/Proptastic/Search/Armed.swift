@@ -46,20 +46,20 @@ extension Search {
     var keep: Int
     var answers: any Answers
 
-    /// The search `arming` arms for the property `id`, the test in `module`, under `settings`,
-    /// wired by `wiring`, an input that hangs written in `dir`: nil for another property, or once
-    /// the process has searched.
+    /// The search `arming` arms for the property whose files `kept` names, the test in `module`,
+    /// under `settings`, an input that hangs written among those files: nil for another property,
+    /// or once the process has searched.
     static func taken(
-      _ arming: Arming?, for id: String, in module: String, under settings: Settings,
-      hangsIn dir: URL
+      _ arming: Arming?, for kept: Kept, in module: String, under settings: Settings
     ) -> Armed? {
       let wiring = Wiring.current
+      let id = kept.line.id
       guard let arming, arming.property == id, wiring.first() else { return nil }
       let answers = wiring.answers()
       var plan = Plan(
         seed: (arming.seed ?? Seed(.random(in: .min ... .max))).value, budget: settings.budget,
         most: settings.tries, probes: wiring.probes(arming.covered(testing: module)))
-      plan.watched = wiring.watched(dir, arming.limit)
+      plan.watched = wiring.watched(kept.place.dir, arming.limit)
       plan.stopping = { answers.stopping }
       plan.progress = { progress in answers.say(["PROGRESS"] + progress.counts.map(String.init)) }
       return Armed(plan: plan, property: id, keep: settings.fuzzKeep, answers: answers)

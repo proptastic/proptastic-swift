@@ -112,12 +112,12 @@ func runningID() throws -> String {
     ])
     _ = await Search.Wiring.$current.withValue(wiring) {
       await reported { reporting in
-        let property = forAll(integers(UInt8.self))
-        await property.check(reporting: reporting, keeping: package.origin, launch: launch) {
-          byte in
+        let body = { @Sendable (_: UInt8) in
           timed.add(watched.overdue(.zero) == nil ? "no" : "yes")
           if timed.all.count >= 5 { throw Planted(description: "the fifth on") }
         }
+        await forAll(integers(UInt8.self)).check(
+          reporting: reporting, keeping: package.origin, launch: launch, body)
       }
     }
     #expect(given.all == ["proptastic \(Duration.milliseconds(250))"])
