@@ -91,6 +91,34 @@ private func zeros(_ count: Int) -> String {
     #expect(await kept.partsLeftOut() == [[]])
   }
 
+  /// Nor is a draw a domain stops counted, though the item reads the same in what it drew.
+  @Test func anItemWhoseRestStopsWhenRedrawnIsKept() async throws {
+    let seven = domain { source in
+      let byte = source.draw(bytes)
+      if byte != 7 { source.stop(because: "only 7") }
+      return byte
+    }
+    let kept = try await forAll(domain(bytes, seven) { first, second in [first, second] })
+      .redrawer("0/255 7/255", redraws: 4) { xs in #expect(xs[1] < 7) }
+    #expect(await kept.partsLeftOut() == [[]])
+  }
+
+  /// What's beside a part is drawn afresh from a stream of its own, keyed on the run's seed and
+  /// the part's place; the 0 after is the second byte's own simplest.
+  @Test func whatsBesideAPartIsDrawnFromItsOwnStream() async throws {
+    let seen = Given<UInt8>()
+    let noted = domain { source in
+      let byte = source.draw(bytes)
+      seen.tries.append(byte)
+      return byte
+    }
+    let one = try await forAll(domain(bytes, noted) { first, second in [first, second] })
+      .redrawer("0/255 7/255", redraws: 3) { xs in #expect(xs[1] < 7) }
+    seen.tries = []
+    #expect(await one.partsLeftOut() == [[[0]]])
+    #expect(seen.tries.filter { byte in byte != 7 } == [134, 191, 86, 0])
+  }
+
   @Test func aFreeDrawsPartsAreNotTried() async throws {
     let two = forAll(twoBytes, twoBytes)
     let second = try await two.redrawer("0/255 0/255 0/255 7/255", redraws: 4) { _, ys in
