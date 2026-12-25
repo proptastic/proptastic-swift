@@ -57,6 +57,17 @@ private func scenario(_ name: String, from: [Choice]) async throws -> Shrunk? {
 
 /// Which two numbers trade an amount, though they start at different minimums (decision 216).
 @Suite struct AmountsShrinkTests {
+  /// Only a number that is one choice trades: one of more than 64 bits is two, so its first
+  /// isn't the number.
+  @Test func aNumberThatIsntOneChoiceHasNoAmount() {
+    let source = Source.random(0x5eed)
+    let wide = source.draw(integers(UInt128.self).atMost(1 << 100))
+    #expect(source.mark > 1, "\(wide) is one choice")
+    #expect(source.amounts.isEmpty)
+    _ = source.draw(numbers(0))
+    #expect(source.amounts.count == 1)
+  }
+
   /// The contract's own shrinks, which every edition's test holds to.
   @Test func aShrinkIsEveryEditionsShrink() async throws {
     let shrinks = try contractSection("shrinks", "amounts", "shrinks")
