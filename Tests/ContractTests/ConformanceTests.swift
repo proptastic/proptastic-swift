@@ -58,6 +58,18 @@ import Testing
       let waits = lists(integers(Int32.self).atLeast(0).atMost(100)).ofSize(5)
       return await reported(forAll(waits).seed(1)) { waits in #expect(waits.reduce(0, +) < 9) }
     },
+    "C11": {
+      let adding = steps { Counter() }
+        .step("add", integers(Int.self)) { counter, amount in
+          try assume(amount > 0)
+          counter.value += amount
+        }
+        .invariant("stays below 2") { counter in counter.value < 2 }
+      let pinned = forAll(adding).example(step("add", 0), step("add", 1), step("add", 1)).seed(1)
+      let reports = Reports()
+      await pinned.check(reporting: Reporting { text in reports.add(text) })
+      return reports.all
+    },
   ]
 
   /// The entries of the contract's `conformance.<key>`.
@@ -118,6 +130,11 @@ private func reported<Value>(
   return reports.all
 }
 
+/// A counter, the state of scenario C11's steps, with no text of its own (E9).
+private struct Counter {
+  var value = 0
+}
+
 /// The reports a check made, kept across its tries.
 private final class Reports: @unchecked Sendable {
   private let lock = NSLock()
@@ -140,8 +157,24 @@ private func report(of issue: String) -> String {
 /// left out, and the rest each masked.
 private func masked(_ report: String) -> [String] {
   let facts = #/ *(?<key>rerun|failed at|saved): .*/#
-  let lines = report.split(separator: "\n", omittingEmptySubsequences: false)
-  return lines.filter { line in line.wholeMatch(of: facts) == nil }.map(masked(line:))
+  return unstacked(report).filter { line in line.wholeMatch(of: facts) == nil }.map(masked(line:))
+}
+
+/// `report`'s lines, each stacked fact's value, the lines indented under its key, put on the key's
+/// line, as a fact that fits is printed: so the masks see a fact one way, stacked or not.
+private func unstacked(_ report: String) -> [Substring] {
+  let stacked = #/(?<indent> *)(?<key>pin it|rerun|failed at|saved):/#
+  var lines: [Substring] = []
+  var stackedAt: Int?
+  for line in report.split(separator: "\n", omittingEmptySubsequences: false) {
+    if let at = stackedAt, line.prefix(while: { $0 == " " }).count > at, let last = lines.last {
+      lines[lines.count - 1] = last + " " + line.drop { $0 == " " }
+      continue
+    }
+    stackedAt = line.wholeMatch(of: stacked).map { match in match.output.indent.count }
+    lines.append(line)
+  }
+  return lines
 }
 
 /// `line` with the masks that rewrite a line applied, in the contract's order.
