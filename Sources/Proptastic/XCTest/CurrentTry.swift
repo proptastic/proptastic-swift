@@ -43,6 +43,14 @@ extension Tried {
     #endif
   }
 
+  /// Whether `issue` is Swift 6.4's echo of an `XCTAssert…` that failed: it says nothing, and its
+  /// place has no column, as XCTest's places have none. XCTest records the failure itself, where a
+  /// `PropertyTestCase` gives it to the try with its message.
+  static func echoes(_ issue: Issue) -> Bool {
+    guard case .unconditional = issue.kind else { return false }
+    return issue.comments.isEmpty && issue.sourceLocation?.column == 1
+  }
+
   /// Runs the try under XCTest: a failure a `PropertyTestCase` records fails it, and so does an
   /// issue Swift Testing records, which XCTest would never see, saying so.
   func runUnderXCTest() {
@@ -50,6 +58,7 @@ extension Tried {
       withKnownIssue(isIntermittent: true) {
         run()
       } matching: { issue in
+        if Self.echoes(issue) { return true }
         self.record(issue, adding: Self.lostUnderXCTest)
         return true
       }
