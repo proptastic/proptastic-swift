@@ -84,7 +84,10 @@ final class PropertyTestCaseTests: AssertingPropertyTestCase {
     }
     let said = try XCTUnwrap(issues.first)
     XCTAssertEqual(issues.count, 1)
-    XCTAssertTrue(said.hasPrefix("Expectation failed: (digit → 5) < 5\n" + Tried.lostUnderXCTest))
+    XCTAssertTrue(
+      said.hasPrefix("Expectation failed: (digit → 5) < 5\n" + (Tried.lostUnderXCTest ?? "")))
+    // from 6.4 it isn't lost, so nothing says it is
+    XCTAssertEqual(said.contains("are lost"), Tried.lostUnderXCTest != nil)
     XCTAssertTrue(said.contains("  shrunk counterexample: 5"))
   }
 
@@ -98,7 +101,8 @@ final class PropertyTestCaseTests: AssertingPropertyTestCase {
     }
     let said = try XCTUnwrap(issues.first)
     XCTAssertTrue(
-      said.hasPrefix("Expectation failed: (digit → 5) < 5\nsmall\n" + Tried.lostUnderXCTest))
+      said.hasPrefix("Expectation failed: (digit → 5) < 5\nsmall\n" + (Tried.lostUnderXCTest ?? ""))
+    )
   }
 
   /// Swift 6.4 echoes each XCTest failure as a Swift Testing issue that says nothing, at column 1:

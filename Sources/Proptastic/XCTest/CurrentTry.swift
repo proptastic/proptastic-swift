@@ -24,11 +24,16 @@ final class CurrentTry: @unchecked Sendable {
 }
 
 extension Tried {
-  /// What a Swift Testing issue under XCTest says beside its own words (S8): `#expect` and
-  /// `#require` there are lost, and the test would pass on a check nobody saw.
-  static let lostUnderXCTest =
-    "proptastic: under XCTest, #expect and #require inside check are lost and the test would "
-    + "pass: use an XCTAssert… or a throw there"
+  /// What a Swift Testing issue under XCTest says beside its own words (S8): up to Swift 6.3,
+  /// `#expect` and `#require` there are lost, and the test would pass on a check nobody saw. Nothing
+  /// from 6.4, whose Swift Testing gives XCTest the failure.
+  #if compiler(>=6.4)
+    static let lostUnderXCTest: String? = nil
+  #else
+    static let lostUnderXCTest: String? =
+      "proptastic: under XCTest, #expect and #require inside check are lost and the test would "
+      + "pass: use an XCTAssert… or a throw there"
+  #endif
 
   /// Runs `body` on the thread where an `XCTAssert…` that fails reaches `PropertyTestCase` while
   /// the try still runs. Apple's XCTest takes an issue raised on another thread as work for its
@@ -52,7 +57,7 @@ extension Tried {
   }
 
   /// Runs the try under XCTest: a failure a `PropertyTestCase` records fails it, and so does an
-  /// issue Swift Testing records, which XCTest would never see, saying so.
+  /// issue Swift Testing records, which XCTest would never see before Swift 6.4, saying so there.
   func runUnderXCTest() {
     CurrentTry.shared.around(self) {
       withKnownIssue(isIntermittent: true) {
