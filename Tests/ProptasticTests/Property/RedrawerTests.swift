@@ -62,6 +62,35 @@ private func zeros(_ count: Int) -> String {
     #expect(await three.partsLeftOut() == [[[0], [2]]])
   }
 
+  /// Two bytes added up show as one item, so neither is left out where the other mattered, and the
+  /// body isn't run to find that out (decision 217).
+  @Test func anItemMadeFromAPartThatMatteredIsKept() async throws {
+    let seen = Given<[UInt8]>()
+    let small = bytes.atMost(9)
+    let sums = lists(domain(small, small) { tens, ones in tens * 10 + ones }).ofSize(2)
+    let made = try await forAll(sums).redrawer("1/9 0/9 0/9 0/9", redraws: 4) { xs in
+      seen.tries.append(xs)
+      #expect(xs[0] < 10)
+    }
+    seen.tries = []
+    #expect(await made.partsLeftOut() == [[[1]]])
+    // The first item's simplest value passes, then its tens' does; its ones cost 5, the second
+    // item 5.
+    #expect(seen.tries.count == 12)
+  }
+
+  /// Draws a filter rejects aren't counted, and at least half have to be: what's beside the first
+  /// byte is redrawn four times, and only a 7 can be drawn there.
+  @Test func anItemWhoseRestCantBeRedrawnIsKept() async throws {
+    let seven = domain { source in
+      let drawn = source.draw(bytes)
+      return source.draw(bytes.atMost(0).filter { _ in drawn == 7 }) + drawn
+    }
+    let kept = try await forAll(domain(bytes, seven) { first, second in [first, second] })
+      .redrawer("0/255 7/255 0/0", redraws: 4) { xs in #expect(xs[1] < 7) }
+    #expect(await kept.partsLeftOut() == [[]])
+  }
+
   @Test func aFreeDrawsPartsAreNotTried() async throws {
     let two = forAll(twoBytes, twoBytes)
     let second = try await two.redrawer("0/255 0/255 0/255 7/255", redraws: 4) { _, ys in

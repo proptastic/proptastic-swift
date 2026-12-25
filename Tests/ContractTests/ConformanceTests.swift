@@ -70,6 +70,13 @@ import Testing
       await pinned.check(reporting: Reporting { text in reports.add(text) })
       return reports.all
     },
+    "C12": {
+      let part = integers(Int32.self).atLeast(0).atMost(5)
+      let versions = domain(part, part) { major, minor in "\(major).\(minor)" }
+      return await reported(forAll(lists(versions)).seed(1)) { versions in
+        #expect(versions.allSatisfy { version in version.hasPrefix("0") })
+      }
+    },
   ]
 
   /// The entries of the contract's `conformance.<key>`.

@@ -1,6 +1,9 @@
 /// Mixed into the run's seed for the streams a part is drawn afresh from.
 let partsKey: UInt64 = 0x7061_7274_735F_6F66
 
+/// Mixed into the run's seed for the streams what's beside a part is drawn afresh from.
+let besideKey: UInt64 = 0x6265_7369_6465_7331
+
 /// Mixed into the run's seed for the stream the parts are drawn afresh from together.
 let togetherKey: UInt64 = 0x746F_6765_7468_6572
 
@@ -38,6 +41,11 @@ enum PartChange: Equatable {
 /// of the value as the failure shows it, didn't matter, and the counterexample leaves it out:
 /// `[_, _, 0]`, `Trade(symbol: _, quantity: 2)`. Parts that each didn't matter alone are drawn
 /// afresh together once more, and are left out only if the failure holds for any of them at once.
+///
+/// What's left out has to be the part's alone (decision 217). `lists(versions)`, each version made
+/// from a major and a minor number, shows one item for both: where only the minor didn't matter,
+/// `[_]` would say any version fails. So everything beside the part is drawn afresh as well, and an
+/// item that changes then is kept.
 extension Redrawer {
   /// Each draw's parts that didn't matter, as ways into its value as the failure shows it. None
   /// inside the draws at `free`, which didn't matter at all: `fails for any:` names them, and
@@ -55,11 +63,14 @@ extension Redrawer {
     var found: [FoundPart] = []
     for span in partSpans(spans).filter({ span in !inFree(span) })
     where !found.contains(where: { part in part.holds(spans, span) }) {
-      let hole = Hole(
-        from: spans.from(span), to: spans.to(span), label: spans.label(span),
-        depth: spans.depth(span))
+      let hole = hole(spans, span)
       let stream = SplitMix64(seed: mixed(shrunk.seed.value ^ partsKey) &+ UInt64(span))
-      if let part = await freePart(hole, stream, forms) { found.append(part) }
+      let itsOwn = SplitMix64(seed: mixed(shrunk.seed.value ^ besideKey) &+ UInt64(span))
+      if let part = await freePart(hole, stream, forms),
+        ownsItsItem(part, beside(spans, span), itsOwn, forms)
+      {
+        found.append(part)
+      }
     }
     if found.count > 1, await !together(found) { found = [] }
     var ways = Array(repeating: [[Int]](), count: forms.count)
@@ -83,6 +94,48 @@ extension Redrawer {
     // A stable sort: parts as deep keep their order.
     let outermost = parts.sorted { one, other in spans.depth(one) < spans.depth(other) }
     return Array(outermost.prefix(mostParts))
+  }
+
+  /// The span `span` as a hole, drawn as its simplest value.
+  private func hole(_ spans: Spans, _ span: Int) -> Hole {
+    Hole(
+      from: spans.from(span), to: spans.to(span), label: spans.label(span),
+      depth: spans.depth(span))
+  }
+
+  /// What's beside `span` in its draw, in the order drawn: at each span it's inside, the other
+  /// spans that one holds.
+  private func beside(_ spans: Spans, _ span: Int) -> [Hole] {
+    let around = sequence(first: span) { inner in spans.parent(inner) }.dropFirst()
+    return (0..<spans.count).filter { other in
+      guard let outer = spans.parent(other) else { return false }
+      return around.contains(outer) && other != span && !around.contains(other)
+    }.map { other in hole(spans, other) }
+  }
+
+  /// Whether the item `part` changed is its alone: with everything `beside` it drawn afresh,
+  /// `redraws` times from `stream`, the item reads as in `forms` each time, at least half of them
+  /// drawn. The body isn't run: only what the draws make is asked.
+  private func ownsItsItem(
+    _ part: FoundPart, _ beside: [Hole], _ stream: SplitMix64, _ forms: [Spelled]
+  ) -> Bool {
+    var stream = stream
+    var counted = 0
+    let item = forms[part.draw].part(ArraySlice(part.way))
+    for _ in 0..<redraws {
+      let source = Source.holed(
+        choices,
+        beside.map { hole in
+          var afresh = hole
+          afresh.seed = stream.next()
+          return afresh
+        })
+      let values = values(source)
+      guard source.rejected == nil, source.refusal == nil else { continue }
+      guard shown(values[part.draw]).part(ArraySlice(part.way)) == item else { return false }
+      counted += 1
+    }
+    return counted >= fewest
   }
 
   /// The part at `hole`, if it didn't matter: drawn as its simplest value, then afresh `redraws`
