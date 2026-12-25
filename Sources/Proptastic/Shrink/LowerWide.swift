@@ -1,8 +1,8 @@
 /// Lowering a wide value as one number: a run of full 64-bit choices, the most significant first,
 /// where lowering one choice alone can't borrow from the one before, so `[1, 0]` reaches `[0, 2]`.
 extension Shrinker {
-  /// Each run of two or more full 64-bit choices lowered as one number: by halving, then by
-  /// stepping down a few.
+  /// Each run of two or more full 64-bit choices lowered as one number: by halving, then among the
+  /// numbers of its parity, then by stepping down a few (decision 215).
   func lowerWideEach() async -> Bool {
     var progress = false
     var at = 0
@@ -21,32 +21,58 @@ extension Shrinker {
     return 2 + (at + 2..<count).prefix { place in bound(place) == .max }.count
   }
 
-  /// The `length` choices from `at` lowered as one number: to 0, else by binary search, then by
-  /// stepping down a few at a time from the least failing value it found.
+  /// The `length` choices from `at` lowered as one number: to 0, else by halving, then among the
+  /// numbers of its parity, then by stepping down a few, each step halved again.
   private func lowerWide(_ at: Int, _ length: Int) async -> Bool {
     let value = current.choices[at..<at + length].map(\.value)
     let zero = [UInt64](repeating: 0, count: length)
     if value == zero { return false }
     if await attemptWide(at, zero) { return true }
-    var (low, high) = (zero, value)
+    var least = value
+    var lower: [UInt64]? = value
+    while let from = lower {
+      least = await halvedAlike(at, halved(at, from) { number in number })
+      lower = await steppedDown(at, least)
+    }
+    return least.lexicographicallyPrecedes(value)
+  }
+
+  /// The least number a binary search between 0 and `value` finds that fails, each tried as what
+  /// `written` makes of it.
+  private func halved(
+    _ at: Int, _ value: [UInt64], as written: ([UInt64]) -> [UInt64]
+  ) async -> [UInt64] {
+    var (low, high) = ([UInt64](repeating: 0, count: value.count), value)
     while moreThanOneApart(low, high) {
       let mid = midpoint(low, high)
-      if await attemptWide(at, mid) {
+      if await attemptWide(at, written(mid)) {
         high = mid
       } else {
         low = mid
       }
     }
-    var step: UInt64 = 1
-    while step <= stepsDown {
-      if let lower = less(high, step), await attemptWide(at, lower) {
-        high = lower
-        step = 1
-      } else {
-        step += 1
-      }
+    return high
+  }
+
+  /// `halved` among the odd numbers alone where `value` is odd, the even where it's even: a whole
+  /// number's choices step between the signs, so half of a positive number's midpoints are negative
+  /// ones, which pass, and the search goes up where it should go down.
+  private func halvedAlike(_ at: Int, _ value: [UInt64]) async -> [UInt64] {
+    let zero = [UInt64](repeating: 0, count: value.count)
+    let odd = value[value.count - 1] & 1
+    let one = twice(zero, 1)
+    var half = midpoint(zero, value)
+    // Nothing odd is below 1, so there's nothing left to halve.
+    if odd == 1, value != one, await attemptWide(at, one) { half = zero }
+    return twice(await halved(at, half) { number in twice(number, odd) }, odd)
+  }
+
+  /// The first number a step or a few below `value` that still fails, if one does.
+  private func steppedDown(_ at: Int, _ value: [UInt64]) async -> [UInt64]? {
+    for step in 1...stepsDown {
+      if let lower = less(value, step), await attemptWide(at, lower) { return lower }
     }
-    return high.lexicographicallyPrecedes(value)
+    return nil
   }
 
   /// The best with the choices from `at` written as `limbs`, if they're all still in it.
@@ -76,6 +102,18 @@ func midpoint(_ low: [UInt64], _ high: [UInt64]) -> [UInt64] {
     defer { above = limb & 1 }
     return (above << 63) | (limb >> 1)
   }
+}
+
+/// Twice `number`, and `odd`, 0 or 1, more; `number` is below half of what its limbs hold.
+func twice(_ number: [UInt64], _ odd: UInt64) -> [UInt64] {
+  var out = number
+  var carry = odd
+  for place in out.indices.reversed() {
+    let over = out[place] >> 63
+    out[place] = (out[place] << 1) | carry
+    carry = over
+  }
+  return out
 }
 
 /// `number` less `small`, if that isn't below 0.

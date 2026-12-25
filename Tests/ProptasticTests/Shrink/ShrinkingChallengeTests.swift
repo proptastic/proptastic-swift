@@ -249,6 +249,15 @@ private func apart(_ pair: [Int32]) -> Int32 { abs(pair[0] - pair[1]) }
     every("overflow", "[1, 18446744073709551615]", ends)
   }
 
+  /// Not one of the challenge's: a number of two choices, whose halving went up from each negative
+  /// number it tried, and spent every run stepping down two at a time (decision 215).
+  @Test func aBigNumberPastALimit() async {
+    let ends = await shrunk(
+      { source in source.draw(integers(Int128.self), in: .draw) },
+      failing: { number in number >= 1000 })
+    every("big number", "1000", ends)
+  }
+
   @Test func distinct() async {
     let numbers = lists(integers(Int32.self))
     let ends = await shrunk(

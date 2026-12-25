@@ -150,11 +150,38 @@ func flagged(_ values: [UInt64]) -> [Choice] {
     #expect(candidates.prefix(3) == [[0, 0], halfway, [0, 1 << 62]])
   }
 
+  /// Once 1 fails there's nothing odd below it, so the pass ends there.
+  @Test func theLeastOddNumberIsTriedAloneAndEndsTheSearch() async {
+    let candidates = await ran(bare(under(.max, [1, 3])), failing: [[0, 1]]) {
+      await $0.lowerWideEach()
+    }
+    #expect(candidates.last == [0, 1])
+  }
+
+  /// Halfway from 0 to 2^64 + 2 is 2^63 + 1, an odd number; the even one beside it is 2^63, which
+  /// fails, so the search goes down from there and not up.
+  @Test func halvingAgainKeepsTheSign() async {
+    let candidates = await ran(bare(under(.max, [1, 2])), failing: [[0, 1 << 63]]) {
+      await $0.lowerWideEach()
+    }
+    #expect(candidates.contains([0, 1 << 63]) && candidates.contains([0, 1 << 62]))
+    #expect(!candidates.contains([0, 3 << 62]))
+  }
+
+  /// From 2^64 + 2, halving never tries 7 or 8 less: the steps do, and stop there.
+  @Test func theStepsEndAtEightBelow() async {
+    let candidates = await ran(bare(under(.max, [1, 2]))) { await $0.lowerWideEach() }
+    let (seven, eight) = (UInt64.max - 4, UInt64.max - 5)
+    #expect(candidates.dropLast().last == [0, seven] && candidates.last == [0, eight])
+  }
+
   @Test func limbsHalveAndStepAsNumbersDo() {
     #expect(midpoint([0, 0], [1, 0]) == [0, 1 << 63])
     #expect(midpoint([0, 3], [0, 8]) == [0, 5])
     #expect(midpoint([.max, .max], [.max, .max]) == [.max, .max])
     #expect(midpoint([1, 1], [0, .max]) == [1, 0])
+    #expect(twice([0, 3], 0) == [0, 6])
+    #expect(twice([1, 1 << 63], 1) == [3, 1])
     #expect(less([1, 0], 1) == [0, .max])
     #expect(less([0, 7], 8) == nil)
     #expect(less([2, 7], 7) == [2, 0])
