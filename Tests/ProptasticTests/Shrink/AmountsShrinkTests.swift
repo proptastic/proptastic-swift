@@ -68,6 +68,15 @@ private func scenario(_ name: String, from: [Choice]) async throws -> Shrunk? {
     #expect(source.amounts.count == 1)
   }
 
+  @Test func aPartOfAnotherDomainHasNoAmount() {
+    let source = Source.random(0x5eed)
+    let port = integers(Int.self).atLeast(0).atMost(65_535)
+    _ = source.draw(port.withoutWidths())
+    #expect(source.amounts.isEmpty)
+    _ = source.draw(port)
+    #expect(source.amounts.count == 1)
+  }
+
   /// The contract's own shrinks, which every edition's test holds to.
   @Test func aShrinkIsEveryEditionsShrink() async throws {
     let shrinks = try contractSection("shrinks", "amounts", "shrinks")
