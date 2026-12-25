@@ -323,9 +323,9 @@ public struct Property<each Value> {
     var sources = Sources(run, every: every)
     sources.health.allowed = allowed
     guard let tried = await tried(&sources, from: Count(), run, body),
-      run.healthy(&sources.health),
+      run.healthy(&sources.health, after: tried),
       let count = await covered(&sources, tried, run, body),
-      await laterPasses(sources.ran, run, body)
+      await laterPasses(sources.ran, after: count.made, run, body)
     else { return }
     let ranOut = run.ranOut(count, sources)
     guard run.passed(count, sources, ranOut: ranOut) else { return }
@@ -353,7 +353,7 @@ public struct Property<each Value> {
         return nil
       }
       let trying = Trying.random(seed: run.seed, index: count.tried + count.discarded)
-      let attempt = Attempt(source: source, trying: trying, took: took)
+      let attempt = Attempt(source: source, trying: trying, took: took, count: count)
       guard let ending = await climbing(&sources, run, attempt, { try body(repeat each input) })
       else { return nil }
       switch ending {
@@ -433,6 +433,8 @@ struct Attempt {
   let trying: Trying
   /// How long drawing its values took.
   let took: Duration
+  /// The tries made before it.
+  let count: Count
 }
 
 /// How a random try ended: what discarded one, by its name, or what a failing one said.
@@ -457,12 +459,21 @@ struct Count {
   /// How many tries were discarded, by every cause.
   var discarded: Int { discards.values.reduce(0, +) }
 
+  /// The tries that passed, and those discarded.
+  var made: TriesMade { TriesMade(tries: tried, discarded: discarded) }
+
   /// Counts a try discarded `by` a cause: whether the run goes on, as it does until more than
   /// `discardsPerTry` were discarded for each of the `tries` asked for.
   mutating func discard(by cause: String, of tries: Int) -> Bool {
     discards[cause, default: 0] += 1
     return discarded <= tries * discardsPerTry
   }
+}
+
+/// How many tries passed, and how many were discarded, when a run ended.
+struct TriesMade: Equatable {
+  var tries: Int
+  var discarded: Int
 }
 
 /// The characters an id is made of, as a directory's name is.

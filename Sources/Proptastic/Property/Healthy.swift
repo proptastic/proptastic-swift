@@ -32,12 +32,13 @@ extension Run {
   func healthy(_ health: inout Health, after attempt: Attempt, _ ending: Ending) -> Bool {
     guard attempt.source.afresh else { return true }
     health.count(attempt.source, discarded: !ending.ran, took: attempt.took)
-    return !health.full || healthy(&health)
+    return !health.full || healthy(&health, after: attempt.count)
   }
 
   /// Judges the health checks, if they still wait to be, warning on stderr when drawing was slow:
-  /// whether the run goes on, as it doesn't past a check it fails, which is said.
-  func healthy(_ health: inout Health) -> Bool {
+  /// whether the run goes on, as it doesn't past a check it fails after the tries `count` says were
+  /// made, which is said.
+  func healthy(_ health: inout Health, after count: Count) -> Bool {
     guard health.waiting else { return true }
     let failed = health.judge()
     var facts: [Fact] = []
@@ -46,7 +47,9 @@ extension Run {
     if let slow = health.slow(slowly, facts: facts, width: width) { reporting.warn(slow) }
     guard !failed.isEmpty else { return true }
     let header = "\(shown) failed a health check (seed \(seed))"
-    reporting.say(painted(Health.failure(header, failed: failed, facts: facts, width: width)))
+    inconclusive(
+      .healthCheck, failed.map(\.key), after: count.made,
+      Health.failure(header, failed: failed, facts: facts, width: width))
     return false
   }
 }

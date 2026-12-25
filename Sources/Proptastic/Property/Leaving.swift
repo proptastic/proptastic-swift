@@ -143,6 +143,9 @@ struct Found {
   /// What it failed on where no try found it, `on its saved counterexample`; nil where one did.
   var failedOn: String?
 
+  /// The tries before it that passed, and those discarded.
+  var before: TriesMade { TriesMade(tries: tries - 1, discarded: discarded) }
+
   /// What heads it for an agent: how many tries found it, or what it failed on, and the seed.
   var verdict: String {
     let how = failedOn ?? "after \(counted(tries, "try", "tries"))"
@@ -299,7 +302,8 @@ extension Run {
       + [("durationMs", .number(milliseconds))] + HowSure.said(sources.drawn, of: unit)
       + unsure(sources.incomplete)
     if let following {
-      guard let followed = followed(following, random: sources.drawn) else { return false }
+      guard let followed = followed(following, random: sources.drawn, after: count)
+      else { return false }
       fields += followed
     }
     if let ranOut { reporting.warn(budgetLine(ranOut, count)) }

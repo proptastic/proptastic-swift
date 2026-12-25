@@ -71,7 +71,7 @@ private struct Odd: Encodable {
     #expect(counter.floor(seed: Seed(0x5eed), rerun: "swift test") == nil)
     let never = try following("Counter")
     #expect(
-      never.floor(seed: Seed(0x5eed), rerun: "swift test")?.hasSuffix(
+      never.floor(seed: Seed(0x5eed), rerun: "swift test")?.message.hasSuffix(
         "(seed 0x5eed), so following it said nothing of that step: widen the steps, or say why it "
           + "can't with .unreachable(\"Increment\", \"…\")\n  rerun: swift test") ?? false)
     try never.started(["i": 0])

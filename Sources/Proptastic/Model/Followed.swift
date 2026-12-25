@@ -24,22 +24,26 @@ extension Following {
   /// pass would claim. Each says how to see it again (decision 77): the seed its tries were drawn
   /// from, `seed`, and the rerun line, `rerun`, where the host's command is known. Nil when
   /// neither is so.
-  func floor(seed: Seed, rerun: String?) -> String? {
+  func floor(seed: Seed, rerun: String?) -> Unmet? {
     let name = session.hello.name
     let seeded = " (seed \(seed))"
     let again = rerun.map { line in "\n  rerun: " + line } ?? ""
     for outcome in session.hello.outcomes {
       let count = counts[outcome.name, default: 0]
       if let said = why(outcome.name), count > 0 {
-        return "model \(name)'s outcome \(outcome.name) came up "
-          + "\(counted(count, "time", "times"))\(seeded), but .unreachable said: \(said)\(again)"
+        return Unmet(
+          name: outcome.name,
+          message: "model \(name)'s outcome \(outcome.name) came up "
+            + "\(counted(count, "time", "times"))\(seeded), but .unreachable said: \(said)\(again)")
       }
       if why(outcome.name) == nil, count == 0 {
         let about = outcome.about.map { about in " (\(about))" } ?? ""
-        return "model \(name)'s outcome \(outcome.name)\(about) never came up in "
-          + "\(counted(tries, "try", "tries"))\(seeded), so following it said nothing of that "
-          + "case: widen the domains, or say why it can't with "
-          + ".unreachable(\(Escaping.quoted(outcome.name)), \"…\")\(again)"
+        return Unmet(
+          name: outcome.name,
+          message: "model \(name)'s outcome \(outcome.name)\(about) never came up in "
+            + "\(counted(tries, "try", "tries"))\(seeded), so following it said nothing of that "
+            + "case: widen the domains, or say why it can't with "
+            + ".unreachable(\(Escaping.quoted(outcome.name)), \"…\")\(again)")
       }
     }
     return nil
@@ -68,11 +72,11 @@ extension Following {
 
 extension Run {
   /// What a pass's event says of the model it's `following`, its claim told, painted where colour
-  /// is on, the `random` tries among those it passed; or nil, the run failed, when the model's
+  /// is on, the `random` tries among those `count` says it passed; or nil, the run failed, when the model's
   /// outcomes say the pass would claim more than the tries showed.
-  func followed(_ following: any Floor, random: Int) -> [(String, JSON)]? {
-    if let failure = following.floor(seed: seed, rerun: rerun(from: seed)) {
-      reporting.say(failure)
+  func followed(_ following: any Floor, random: Int, after count: Count) -> [(String, JSON)]? {
+    if let unmet = following.floor(seed: seed, rerun: rerun(from: seed)) {
+      inconclusive(.outcomes, [unmet.name], after: count.made, unmet.message)
       return nil
     }
     tell(following.claim(random: random, pointed: HowSure.pointed, explain: settings.explain))

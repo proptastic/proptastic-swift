@@ -236,7 +236,7 @@ extension SpecTraces: Floor {
 
   /// What the run fails with when an action never came up and isn't said to be unreachable, or
   /// came up though it's said to be, saying how to see it again.
-  func floor(seed: Seed, rerun: String?) -> String? {
+  func floor(seed: Seed, rerun: String?) -> Unmet? {
     actions.floor(steps.byAction, runs: runs, seed: seed, rerun: rerun)
   }
 

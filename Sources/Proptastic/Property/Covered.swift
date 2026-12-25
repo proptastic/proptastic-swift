@@ -21,10 +21,10 @@ extension Property {
       verdict = judge.look(run.labels, tries: count.tried)
     }
     guard verdict.tooRare.isEmpty else {
-      run.tooRare(verdict.tooRare, tries: count.tried)
+      run.tooRare(verdict.tooRare, after: count)
       return nil
     }
-    guard verdict.unsure.isEmpty || run.incomplete(verdict.unsure, tries: count.tried) else {
+    guard verdict.unsure.isEmpty || run.incomplete(verdict.unsure, after: count) else {
       return nil
     }
     sources.incomplete = verdict.unsure
@@ -33,9 +33,10 @@ extension Property {
 }
 
 extension Run {
-  /// Fails the run for `labels` surely too rare after `tries`, with no counterexample, as no one
+  /// Fails the run for `labels` surely too rare after the tries of `count`, with no counterexample, as no one
   /// input is wrong: a fact for each, the rerun line, what to do, then the `classify` table.
-  func tooRare(_ labels: [String], tries: Int) {
+  func tooRare(_ labels: [String], after count: Count) {
+    let tries = count.tried
     let rare = Set(labels)
     var facts = self.labels.required.filter { asked in rare.contains(asked.label) }.map { asked in
       let held = self.labels.count(asked.label)
@@ -45,14 +46,16 @@ extension Run {
     if let rerun = rerun(from: seed) { facts.append(Fact(key: "rerun", value: rerun)) }
     let header = "\(shown) covered too little in \(grouped(tries)) tries (seed \(seed))"
     let report = block(header, facts: facts, warnings: [Coverage.hint], width: width)
-    reporting.say(painted(report + "\n\n" + self.labels.table(tries: tries) + sizesTable))
+    let message = report + "\n\n" + self.labels.table(tries: tries) + sizesTable
+    inconclusive(.coverage, labels, after: count.made, message)
   }
 
-  /// Says `labels`, still unsure at the cap after `tries`, on the pass: what each held, which way
+  /// Says `labels`, still unsure at the cap after the tries of `count`, on the pass: what each held, which way
   /// it leans, the rerun line, what settles it and how to fail on it. Or, with
   /// `PROPTASTIC_INCOMPLETE=fail`, fails the property with the same facts and the `classify`
   /// table. Whether the run still passes.
-  func incomplete(_ labels: [Unsure], tries: Int) -> Bool {
+  func incomplete(_ labels: [Unsure], after count: Count) -> Bool {
+    let tries = count.tried
     let fails = settings.incompleteFails
     var facts = labels.flatMap { label in label.facts(certainty: settings.certainty) }
     if let rerun = rerun(from: seed) { facts.append(Fact(key: "rerun", value: rerun)) }
@@ -64,7 +67,8 @@ extension Run {
       tell(report)
       return true
     }
-    reporting.say(painted(report + "\n\n" + self.labels.table(tries: tries) + sizesTable))
+    let message = report + "\n\n" + self.labels.table(tries: tries) + sizesTable
+    inconclusive(.coverage, labels.map(\.label), after: count.made, message)
     return false
   }
 

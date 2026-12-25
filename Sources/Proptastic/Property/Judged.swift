@@ -21,18 +21,19 @@ extension Property {
     }
   }
 
-  /// Once the tries `ran` all passed, whether what `run` follows passes them too: if a run took a
+  /// Once the tries `ran`, which `made` counts, all passed, whether what `run` follows passes them too: if a run took a
   /// step that fails it, the examples, the saved counterexample and the tries run again, in order,
   /// judged as they run, and the first to fail fails the property.
   func laterPasses(
-    _ ran: [Found], _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
+    _ ran: [Found], after made: TriesMade, _ run: Run,
+    _ body: @escaping (repeat each Value) throws -> Void
   ) async -> Bool {
     switch judged(run) {
     case .passed: return true
     case .refused: return false
     case .failed:
       guard await examplesPass(run, body), await savedPasses(run, body) else { return false }
-      await again(ran, run, body)
+      await again(ran, after: made, run, body)
       return false
     }
   }
@@ -48,14 +49,16 @@ extension Property {
     switch judged(run) {
     case .passed: await failed(caught, run, body)
     case .refused: return
-    case .failed: await again(ran + [caught.found], run, body)
+    case .failed: await again(ran + [caught.found], after: caught.found.before, run, body)
     }
   }
 
   /// The tries `ran`, run again in order now each is judged as it runs: the first to fail fails
-  /// the property. Where none fails now, though one failed what was judged, it's flaky.
+  /// the property. Where none fails now, though one failed what was judged, it's flaky, after the
+  /// tries `made` counts.
   func again(
-    _ ran: [Found], _ run: Run, _ body: @escaping (repeat each Value) throws -> Void
+    _ ran: [Found], after made: TriesMade, _ run: Run,
+    _ body: @escaping (repeat each Value) throws -> Void
   ) async {
     for found in ran {
       let source = Source.replay(found.choices)
@@ -67,7 +70,8 @@ extension Property {
         return await failed(caught, run, body)
       }
     }
-    run.reporting.say(
+    run.inconclusive(
+      .flaky, [], after: made,
       "\(run.shown): a step its runs took failed once they all ran, but no run fails when run "
         + "again: " + flakyWarning)
   }

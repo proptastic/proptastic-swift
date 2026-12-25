@@ -32,7 +32,7 @@ extension SpecFollowing: Floor {
   /// came up though it's said to be, saying how to see it again (decision 77): the seed its runs
   /// were drawn from, `seed`, and the rerun line, `rerun`, where the host's command is known. Nil
   /// when neither is so.
-  func floor(seed: Seed, rerun: String?) -> String? {
+  func floor(seed: Seed, rerun: String?) -> Unmet? {
     actions.floor(taken, runs: runs, seed: seed, rerun: rerun)
   }
 
@@ -99,19 +99,24 @@ struct SpecActions {
   /// What the run fails with when an action never came up in `runs` and isn't said to be
   /// unreachable, or came up though it's said to be, with the steps `taken` of each, saying how to
   /// see it again: the `seed` and the `rerun` line. Nil when neither is so.
-  func floor(_ taken: [String: Int], runs: Int, seed: Seed, rerun: String?) -> String? {
+  func floor(_ taken: [String: Int], runs: Int, seed: Seed, rerun: String?) -> Unmet? {
     let seeded = " (seed \(seed))"
     let again = rerun.map { line in "\n  rerun: " + line } ?? ""
     for action in actions {
       let count = Self.count(action, taken)
       if let said = why(action), count > 0 {
-        return "spec \(spec)'s action \(action) came up \(counted(count, "time", "times"))"
-          + "\(seeded), but .unreachable said: \(said)\(again)"
+        return Unmet(
+          name: action,
+          message: "spec \(spec)'s action \(action) came up \(counted(count, "time", "times"))"
+            + "\(seeded), but .unreachable said: \(said)\(again)")
       }
       if why(action) == nil, count == 0 {
-        return "spec \(spec)'s action \(action) never came up in \(counted(runs, "run", "runs"))"
-          + "\(seeded), so following it said nothing of that step: widen the steps, or say why it "
-          + "can't with .unreachable(\(Escaping.quoted(action)), \"…\")\(again)"
+        return Unmet(
+          name: action,
+          message:
+            "spec \(spec)'s action \(action) never came up in \(counted(runs, "run", "runs"))"
+            + "\(seeded), so following it said nothing of that step: widen the steps, or say why it "
+            + "can't with .unreachable(\(Escaping.quoted(action)), \"…\")\(again)")
       }
     }
     return nil
@@ -144,7 +149,7 @@ protocol Floor: AnyObject {
 
   /// What the run fails with when the tries said less than a pass would claim, saying how to see
   /// it again from `seed` and the `rerun` line; nil when they didn't.
-  func floor(seed: Seed, rerun: String?) -> String?
+  func floor(seed: Seed, rerun: String?) -> Unmet?
 
   /// What a pass's event says of what was followed.
   var said: [(String, JSON)] { get }
