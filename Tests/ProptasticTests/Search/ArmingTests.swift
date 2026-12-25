@@ -29,6 +29,14 @@ import Testing
     #expect(armed?.covered(testing: "ReaderTests") == ["Reader", "Codec"])
   }
 
+  @Test func howLongAnInputMayRunIsReadInMilliseconds() throws {
+    let armed = { (said: String) in
+      try Arming.read(["PROPTASTIC_FUZZ": "a", "PROPTASTIC_FUZZ_INPUT_LIMIT": said])
+    }
+    #expect(try armed("250")?.limit == .milliseconds(250))
+    #expect(try armed(" ")?.limit == .seconds(1))
+  }
+
   @Test func aSeedThatIsntOneIsRefusedAsASeedIs() {
     let refusal = Seed.refusal(of: "12345", where: "PROPTASTIC_FUZZ_SEED")
     #expect(throws: SettingError(refusal)) {

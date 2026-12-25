@@ -95,6 +95,36 @@ func runningID() throws -> String {
     }
   }
 
+  /// An armed search is watched with the limit `fuzz` gives and proptastic's directory, and
+  /// neither its shrinking nor what comes after is timed.
+  @Test func anArmedSearchsInputsAreWatchedUntilItEnds() async throws {
+    let watched = Search.Watched()
+    let given = Seen()
+    var wiring = wiring
+    wiring.watched = { dir, limit in
+      given.add("\(dir.lastPathComponent) \(limit)")
+      return watched
+    }
+    let timed = Seen()
+    let launch = Launch(environment: [
+      "PROPTASTIC_FUZZ": try runningID(), "PROPTASTIC_TRIES": "50",
+      "PROPTASTIC_FUZZ_INPUT_LIMIT": "250",
+    ])
+    _ = await Search.Wiring.$current.withValue(wiring) {
+      await reported { reporting in
+        let body = { @Sendable (_: UInt8) in
+          timed.add(watched.overdue(.zero) == nil ? "no" : "yes")
+          if timed.all.count >= 5 { throw Planted(description: "the fifth on") }
+        }
+        await forAll(integers(UInt8.self)).check(
+          reporting: reporting, keeping: package.origin, launch: launch, body)
+      }
+    }
+    #expect(given.all == ["proptastic \(Duration.milliseconds(250))"])
+    #expect(timed.all.prefix(5).allSatisfy { $0 == "yes" })
+    #expect(timed.all.count > 5 && timed.all.dropFirst(5).allSatisfy { $0 == "no" })
+  }
+
   @Test func aFailureASearchFindsIsShrunkSavedAndCountedAsASearch() async throws {
     let issues = try await checked(["PROPTASTIC_TRIES": "20000"]) { bytes in
       try readHeader(bytes, probes)

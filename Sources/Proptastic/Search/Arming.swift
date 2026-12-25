@@ -11,6 +11,8 @@ extension Search {
     /// `PROPTASTIC_FUZZ_COVER`: the modules whose branches count, a comma between each; else the
     /// test's own module and, where its name ends `Tests`, the module it tests.
     var modules: Set<String>?
+    /// `PROPTASTIC_FUZZ_INPUT_LIMIT`, in milliseconds: how long an input may run before it hangs.
+    var limit = Watched.limit
 
     /// The variable that arms a search.
     static let variable = "PROPTASTIC_FUZZ"
@@ -18,6 +20,9 @@ extension Search {
     static let seedVariable = "PROPTASTIC_FUZZ_SEED"
     /// The variable that names the modules covered.
     static let coverVariable = "PROPTASTIC_FUZZ_COVER"
+
+    /// The variable that says how long an input may run.
+    static let limitVariable = "PROPTASTIC_FUZZ_INPUT_LIMIT"
 
     /// The search `environment` arms, with its seed and modules; nil when none is, a blank
     /// variable counting as not set. A seed that isn't one is refused, as `PROPTASTIC_SEED`'s is.
@@ -35,6 +40,8 @@ extension Search {
         arming.seed = parsed
       }
       arming.modules = said(coverVariable).map(modules(in:))
+      arming.limit =
+        said(limitVariable).flatMap(Int.init).map(Duration.milliseconds) ?? arming.limit
       return arming
     }
 
