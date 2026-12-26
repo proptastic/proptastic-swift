@@ -10,7 +10,7 @@ import Testing
         Failing(
           name: "bounds", test: "ConceptsTests.ErrorsTests/aQuantityIsPositive()", seed: "0x5eed"),
         Failing(
-          name: "allow", test: "ConceptsTests.ErrorsTests/aListIsAllowedToBeLong()",
+          name: "allow", test: "ConceptsTests.ErrorsTests/sortingKeepsTheLength()",
           seed: "0x5eed"),
         Failing(name: "regex", test: "ConceptsTests.ErrorsTests/aCodeIsNotAWord()", seed: "0x5eed"),
         Failing(

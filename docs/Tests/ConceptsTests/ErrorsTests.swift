@@ -28,10 +28,10 @@ struct ErrorsTests {
   // end snippet
 
   // snippet: error-allow
-  @Test func aListIsAllowedToBeLong() async {
+  @Test func sortingKeepsTheLength() async {
     await forAll(lists(integers()))
       .allow("size", "long lists are the point")
-      .check { xs in #expect(xs.count < Int.max) }
+      .check { xs in #expect(xs.sorted().count == xs.count) }
   }
   // end snippet
 
