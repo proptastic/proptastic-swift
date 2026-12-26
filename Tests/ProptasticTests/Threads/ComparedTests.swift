@@ -147,7 +147,9 @@ func done(_ thread: Int, _ times: ClosedRange<Int>) -> Call {
           they saw:          thread 1: add()
           one at a time:     add(), and the state ends as count 1
           the threads left:  count 0
-          no two of the threads' steps overlapped
+          no two of the threads' steps overlapped, yet run again in that order they ended otherwise: they
+          use something outside their state, such as what every run shares, a clock, a random number or the
+          thread they run on
         """)
   }
 
