@@ -164,7 +164,7 @@ import Testing
 
   /// `levels` ways back into `Sum`, then what `look` says.
   func inside<T>(_ levels: Int, _ look: (ByType) -> T) -> T {
-    let byType = ByType(given: [:])
+    let byType = ByType(given: [:], from: Source.spanned([]))
     let backs = (0...levels).map { _ in byType.enter(Sum.self) }
     #expect(byType.deep == levels)
     let seen = look(byType)
@@ -187,7 +187,7 @@ import Testing
   }
 
   @Test func aTypeBeingDrawnFurtherOutCountsAsMuchAsTheInnermost() {
-    let byType = ByType(given: [:])
+    let byType = ByType(given: [:], from: Source.spanned([]))
     #expect(!byType.enter(Sum.self))
     #expect(byType.enter(Sum.self))
     #expect(!byType.enter(Plain.self))
@@ -202,7 +202,7 @@ import Testing
   }
 
   @Test func aTypeMetAgainIsAWayBackOnlyWhileItsDrawn() {
-    let byType = ByType(given: [:])
+    let byType = ByType(given: [:], from: Source.spanned([]))
     #expect(!byType.enter(Sum.self))
     #expect(!byType.enter(UInt8.self))
     #expect(byType.enter(Sum.self))
