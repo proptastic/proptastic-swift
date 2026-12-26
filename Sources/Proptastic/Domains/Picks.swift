@@ -29,6 +29,18 @@ public struct Elements<T>: Domain, Refusing {
   }
 }
 
+/// The enum's cases among its values, a value of another type being one.
+extension Elements: Casing {
+  var cases: Int { Set(values.map(caseName)).count }
+}
+
+/// The name of the enum's case `value` is; empty where it isn't an enum's.
+private func caseName(_ value: Any) -> String {
+  let mirror = Mirror(reflecting: value)
+  guard mirror.displayStyle == .enum else { return "" }
+  return mirror.children.first?.label ?? "\(value)"
+}
+
 extension Elements where T: Equatable {
   /// These values without `values`, every copy of each, so none is drawn and a shrink never lands
   /// on one: `elements("buy", "sell", "hold").excluding("hold")`. With none left, its property
@@ -59,12 +71,14 @@ public struct OneOf<Value>: Domain, Refusing {
     let weight: UInt64
     let draw: (Source) -> Value
     let refusal: String?
+    let cases: Int
 
     init(_ part: any IntoDomain<Value>) {
       let domain = part.asDomain
       weight = (domain as? any Weighing)?.weight ?? 1
       draw = { source in source.draw(domain) }
       refusal = Proptastic.refusal(of: domain)
+      cases = Proptastic.cases(of: domain)
     }
   }
 
@@ -86,6 +100,11 @@ public struct OneOf<Value>: Domain, Refusing {
     }
     return parts[at].draw(source)
   }
+}
+
+/// Its parts' cases, added up.
+extension OneOf: Casing {
+  var cases: Int { parts.reduce(0) { total, part in total + part.cases } }
 }
 
 /// `domain`, weighing `weight` in a `oneOf`: `oneOf(weighted(3, elements(Side.buy)),
@@ -121,4 +140,9 @@ public struct Weighted<D: Domain>: Domain, Refusing, Weighing {
 /// A domain that weighs other than 1 in a `oneOf`.
 protocol Weighing {
   var weight: UInt64 { get }
+}
+
+/// Its domain's cases.
+extension Weighted: Casing {
+  var cases: Int { Proptastic.cases(of: domain) }
 }

@@ -73,6 +73,15 @@ func replayed<D: IntoDomain>(_ domain: D, _ text: String) throws -> (
 }
 
 @Suite struct ArbitraryUseTests {
+  /// Its own cases, not those of an enum a case or a field holds; a struct is one.
+  @Test func anEnumIsAsManyCasesAsItDeclares() {
+    #expect(cases(of: any(Side.self)) == 2)
+    #expect(cases(of: any(Expression.self)) == 3)
+    #expect(cases(of: any(Expression.self).filter { _ in true }) == 3)
+    #expect(cases(of: any(Trade.self)) == 1)
+    #expect(cases(of: any(UInt8.self)) == 1)
+  }
+
   @Test func anEnumIsOneOfItsCasesTheFirstTheSimplest() throws {
     #expect(try replayed(any(Side.self), "") == (.buy, "0/1"))
     #expect(try replayed(any(Side.self), "1") == (.sell, "1/1"))

@@ -263,3 +263,18 @@ public struct Made<Value>: Domain, Refusing {
     body(source)
   }
 }
+
+/// Its domain's cases.
+extension Edges: Casing {
+  var cases: Int { Proptastic.cases(of: domain) }
+}
+
+/// Its domain's cases.
+extension Excluding: Casing {
+  var cases: Int { Proptastic.cases(of: domain) }
+}
+
+/// Its domain's cases.
+extension Filter: Casing {
+  var cases: Int { Proptastic.cases(of: domain) }
+}

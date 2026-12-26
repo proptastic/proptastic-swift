@@ -140,12 +140,22 @@ public struct Parts {
   private(set) var reached: Set<ObjectIdentifier> = []
   /// Each field drawn, by its key path.
   private(set) var fields: Set<AnyKeyPath> = []
+  /// How many cases the type asked has, if it's an enum by `@Arbitrary`; else 1.
+  private(set) var ownCases = 1
 
   /// Adds `type`, and the types it holds, unless it's here already.
   public mutating func holds<T: Arbitrary>(_ type: T.Type) {
     if reached.insert(ObjectIdentifier(type)).inserted {
+      let own = ownCases
       T.holds(&self)
+      ownCases = own
     }
+  }
+
+  /// Says the type is an enum of `count` cases: what `@Arbitrary` writes.
+  @_documentation(visibility: internal)
+  public mutating func cases(_ count: Int) {
+    ownCases = count
   }
 
   /// Adds the field at `field`, and its type.

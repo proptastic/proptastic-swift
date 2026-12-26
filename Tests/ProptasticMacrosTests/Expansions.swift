@@ -96,6 +96,7 @@ let expressionExpanded = #"""
             ])
       }
       static func holds(_ parts: inout Proptastic.Parts) {
+        parts.cases(4)
         parts.holds(UInt8.self)
         parts.holds(Expression.self)
       }

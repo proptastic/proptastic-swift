@@ -58,3 +58,8 @@ extension Source {
       Note(kind: ObjectIdentifier(type(of: boxed)), shown: shown(boxed).flat, source: source))
   }
 }
+
+/// Its domain's cases.
+extension WrittenAs: Casing {
+  var cases: Int { Proptastic.cases(of: domain) }
+}

@@ -8,6 +8,14 @@ struct Score {
   var value = 0
 }
 
+/// A step of any kind on an account.
+private enum Move: Equatable {
+  case pay(Int)
+  case refund(cents: Int)
+  case close
+  case open
+}
+
 /// Steps adding to a score, `count` of them, each try's start counted in `started`.
 func counting(_ count: Int, _ started: Seen) -> Steps<Score> {
   var adding = steps {
@@ -65,17 +73,50 @@ final class Runs: @unchecked Sendable {
     #expect(made.manifest == 1_000)
   }
 
-  /// A step as a record, whatever records the domain draws, is one step to pick.
-  @Test func stepsAsRecordsMakeAThousand() async throws {
-    let made = try await tries { started in
+  /// How many tries a stateful test makes whose steps are the values of `domain`.
+  func triesOf<D: IntoDomain>(_ domain: D) async throws -> Int {
+    try await tries { started in
       let start = {
         started.add("start")
         return Score()
       }
-      let records = steps(start, integers(Int.self).atLeast(0).atMost(3)) { score, amount in
-        score.value += amount
-      }
-      return forAll(records)
+      return forAll(steps(start, domain) { score, _ in score.value += 1 })
+    }.started
+  }
+
+  @Test func aValueThatIsntOneOfSeveralCasesIsOneStep() async throws {
+    #expect(try await triesOf(integers(Int.self).atLeast(0).atMost(3)) == 1_000)
+    #expect(try await triesOf(elements("a", "b", "c", "d")) == 1_000)
+  }
+
+  @Test func aOneOfAddsUpItsParts() async throws {
+    let small = integers(Int.self).atLeast(0).atMost(3)
+    let doubled = small.map { number in number * 2 }
+    #expect(try await triesOf(oneOf(small, weighted(3, doubled), oneOf(small, small))) == 2_000)
+  }
+
+  @Test func elementsCountTheCasesAmongThem() async throws {
+    let moves: [Move] = [.pay(1), .pay(2), .refund(cents: 1), .refund(cents: 2), .close, .open]
+    #expect(try await triesOf(elements(moves)) == 2_000)
+    #expect(cases(of: elements(moves).excluding(.close, .open)) == 2)
+  }
+
+  @Test func aDomainMadeFromOneOfSeveralCasesKeepsItsCount() {
+    let moves = elements(Move.pay(1), .refund(cents: 1), .close)
+    #expect(cases(of: moves.named("move")) == 3)
+    #expect(cases(of: moves.filter { _ in true }) == 3)
+    #expect(cases(of: oneOf(moves).excluding(.close)) == 3)
+    #expect(cases(of: moves.writtenAs { _ in "" }) == 3)
+    #expect(cases(of: moves.edges(.close)) == 3)
+    #expect(cases(of: weighted(2, moves)) == 3)
+    #expect(cases(of: moves.map { _ in 0 }) == 1)
+  }
+
+  /// A named step is one, whatever its argument.
+  @Test func aNamedStepOfSeveralCasesIsOneStep() async throws {
+    let moves = elements(Move.pay(1), .refund(cents: 1), .close)
+    let made = try await tries { started in
+      forAll(counting(0, started).step("move", moves) { score, _ in score.value += 1 })
     }
     #expect(made.started == 1_000)
   }

@@ -354,7 +354,7 @@ let triesByDefault = 100
 /// steps there are to pick from.
 let triesForEachStep = 500
 
-/// The fewest tries a stateful property makes unless it says: steps as records are one step.
+/// The fewest tries a stateful property makes unless it says, however few its steps.
 let statefulTriesAtLeast = 1_000
 
 /// The tries a stateful property with `steps` steps to pick from makes unless it says: 500 for
