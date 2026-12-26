@@ -48,12 +48,31 @@ import Testing
     #expect(try spans(any(Coin.self), "1") == "draw[0,1){variant[0,1)}")
   }
 
+  /// Each ends its own span, so what's drawn after it isn't inside.
+  @Test func whatIsDrawnAfterIsOutside() throws {
+    #expect(
+      try spans(thenAFlag(any(Line.self)), "7 1 1")
+        == "draw[0,3){record[0,2){field[0,1) field[1,2)}}")
+    #expect(try spans(thenAFlag(any(Coin.self)), "1 1") == "draw[0,2){variant[0,1)}")
+    #expect(
+      try spans(thenAFlag(any([UInt8].self)), "1 7 0 1") == "draw[0,4){list[0,3){element[0,2)}}")
+    #expect(try spans(thenAFlag(any(UInt8?.self)), "1 7 1") == "draw[0,3){optional[0,2)}")
+  }
+
   /// The sizes a run counts, by the kind of each.
   @Test func collectionsAreCountedAsTheirWordsAre() throws {
     let counted = { (source: Source) in source.measured.drawn.map(\.size) }
     let source = Source.spanned(try Choices(parsing: "1 7 1 9 0").choices)
     _ = source.draw(any([UInt8].self), in: .draw)
     #expect(counted(source) == [2])
+  }
+}
+
+/// `values`, each with a flag drawn after it.
+private func thenAFlag<D: IntoDomain>(_ values: D) -> Made<Bool> {
+  domain { source in
+    _ = source.draw(values)
+    return source.draw(booleans())
   }
 }
 
