@@ -52,6 +52,19 @@ private func bit<T: FixedWidthInteger>(_ type: T.Type) -> Integers<T> {
 /// A part of a value that didn't matter is left out of the counterexample (decision 192), and a
 /// named draw is said by an earlier one it follows (decision 193). The pin line keeps every value.
 @Suite struct PartsAndRelationsTests {
+  /// A value drawn by its type leaves out a part that didn't matter, as one drawn by hand does.
+  @Test func aPartOfAValueDrawnByTypeIsLeftOut() async throws {
+    let gift = try await failure(forAll(any([Line].self))) { lines in
+      #expect(lines.allSatisfy { line in !line.gift })
+    }
+    #expect(counterexample(gift) == "[Line(quantity: _, gift: true)]")
+    #expect(pin(gift) == ".example([Line(quantity: 0 as UInt8, gift: true)])")
+    let many = try await failure(forAll(any(Ticket.self))) { ticket in
+      #expect(ticket.lines.allSatisfy { line in line.quantity < 10 })
+    }
+    #expect(counterexample(many) == "Ticket(lines: [Line(quantity: 10, gift: _)])")
+  }
+
   @Test func anEqualDrawIsSaidByTheEarlier() async throws {
     let said = try await failure(ab) { first, second in #expect(first != second) }
     #expect(counterexample(said) == "a = 0, b = a")

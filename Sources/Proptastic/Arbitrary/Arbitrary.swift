@@ -55,7 +55,7 @@ public struct Arbitraries<T: Arbitrary>: Domain, Refusing {
 
   /// A value of `T`, its fields drawn by type unless given a domain of their own.
   public func draw(_ source: Source) -> T {
-    ByType(given: given).draw(T.self, from: source)
+    ByType(given: given, from: source).draw(T.self, from: source)
   }
 
   /// This domain with `field` drawn from `domain`, wherever its type is drawn, however deep:

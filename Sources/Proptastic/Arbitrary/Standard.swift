@@ -68,6 +68,8 @@ extension Optional: Arbitrary where Wrapped: Arbitrary {
     if byType.tooDeep(Wrapped.self) {
       return nil
     }
+    let optional = source.open(.optional)
+    defer { source.close(optional) }
     return source.flag(0.75) ? byType.draw(Wrapped.self, from: source) : nil
   }
 
@@ -82,7 +84,7 @@ extension Array: Arbitrary where Element: Arbitrary {
   /// fewer the deeper it is in a type that holds itself.
   public static func arbitrary(from source: Source, byType: ByType) -> [Element] {
     var drawn: [Element] = []
-    gathered(source, more: byType.more(Element.holds)) {
+    gathered(source, .list, more: byType.more(Element.holds)) {
       drawn.append(byType.draw(Element.self, from: source))
       return drawn.count
     }
@@ -100,7 +102,7 @@ extension Set: Arbitrary where Element: Arbitrary {
   /// dropped, at most 100; fewer the deeper it is in a type that holds itself.
   public static func arbitrary(from source: Source, byType: ByType) -> Set<Element> {
     var drawn: Set<Element> = []
-    gathered(source, more: byType.more(Element.holds)) {
+    gathered(source, .set, more: byType.more(Element.holds)) {
       drawn.insert(byType.draw(Element.self, from: source))
       return drawn.count
     }
@@ -119,7 +121,7 @@ extension Dictionary: Arbitrary where Key: Arbitrary, Value: Arbitrary {
   /// that holds itself.
   public static func arbitrary(from source: Source, byType: ByType) -> [Key: Value] {
     var drawn: [Key: Value] = [:]
-    gathered(source, more: byType.more { parts in holds(&parts) }) {
+    gathered(source, .map, more: byType.more { parts in holds(&parts) }) {
       let key = byType.draw(Key.self, from: source)
       let value = byType.draw(Value.self, from: source)
       drawn[key] = drawn[key] ?? value
@@ -135,11 +137,34 @@ extension Dictionary: Arbitrary where Key: Arbitrary, Value: Arbitrary {
   }
 }
 
+/// The labels of a collection's span and of each element's, and its kind in the sizes counted.
+private struct Gathered {
+  let whole: Label
+  let each: Label
+  let kind: SizedKind
+
+  static let list = Gathered(whole: .list, each: .element, kind: .list)
+  static let set = Gathered(whole: .set, each: .element, kind: .set)
+  static let map = Gathered(whole: .map, each: .entry, kind: .map)
+}
+
 /// Elements by `add`, each after a flag of 1 with chance `more`, until a flag of 0 or `add` says
-/// there are 100.
-private func gathered(_ source: Source, more: Double, _ add: () -> Int) {
+/// there are 100: in `what`'s span, each element in its own from its flag, as `lists(…)` marks them.
+private func gathered(
+  _ source: Source, _ what: Gathered, more: Double, _ add: () -> Int
+) {
+  let whole = source.open(what.whole)
+  let itself = source.measured.sizing()
   var count = 0
-  while count < maxSize && source.flag(more) {
+  defer {
+    source.measured.sized(itself, what.kind, count)
+    source.close(whole)
+  }
+  while count < maxSize {
+    let flag = source.mark
+    guard source.flag(more) else { break }
+    let each = source.open(what.each, from: flag)
     count = add()
+    source.close(each)
   }
 }
