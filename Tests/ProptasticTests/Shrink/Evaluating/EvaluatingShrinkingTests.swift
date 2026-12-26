@@ -189,10 +189,10 @@ private final class DeepStack: TaskExecutor {
 private func measure<Program: Benchmark>(
   _ program: Program, _ way: Program.Way, _ least: Int
 ) async throws {
-  let reached = try await withTaskExecutorPreference(DeepStack()) {
+  let ended: Int = try await withTaskExecutorPreference(DeepStack()) {
     try await reached(program, way)
   }
-  #expect(measuring != nil || reached >= least, "\(reached) ended at a smallest failure")
+  #expect(measuring != nil || ended >= least, "\(ended) ended at a smallest failure")
 }
 
 /// How many of the everyday run's tasks ended at a smallest failure; none measuring, which prints
