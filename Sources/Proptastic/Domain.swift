@@ -51,3 +51,16 @@ protocol PlainChoosing<Value>: Domain {
 func plainChoices<D: Domain>(of domain: D, _ value: D.Value) -> [UInt64]? {
   (domain as? any PlainChoosing<D.Value>)?.plainChoices(of: value)
 }
+
+/// A domain that picks between several cases, which steps given as values count one each for their
+/// tries (decision 185).
+protocol Casing {
+  /// How many cases it picks between.
+  var cases: Int { get }
+}
+
+/// How many cases `domain` picks between: an `@Arbitrary` enum's, `oneOf`'s parts' added up, those
+/// among `elements`, and otherwise one.
+func cases(of domain: some IntoDomain) -> Int {
+  (domain.asDomain as? any Casing)?.cases ?? 1
+}

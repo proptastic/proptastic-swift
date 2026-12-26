@@ -42,10 +42,11 @@ struct Cases {
     return "byType.oneOf(Self.self, from: source, [\n\(each)])"
   }
 
-  /// Each type a case holds, once.
+  /// How many cases there are, then each type a case holds, once.
   var holds: [String] {
     var seen: Set<String> = []
-    return cases.flatMap(\.values).map(\.type).filter { type in seen.insert(type).inserted }
+    return ["parts.cases(\(cases.count))"]
+      + cases.flatMap(\.values).map(\.type).filter { type in seen.insert(type).inserted }
       .map { type in "parts.holds(\(type).self)" }
   }
 

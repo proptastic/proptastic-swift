@@ -103,3 +103,12 @@ public struct Arbitraries<T: Arbitrary>: Domain, Refusing {
     return "\(written), of type \(F.self), that \(S.self) doesn't draw by type."
   }
 }
+
+/// An `@Arbitrary` enum's cases; any other type is one.
+extension Arbitraries: Casing {
+  var cases: Int {
+    var parts = Parts()
+    T.holds(&parts)
+    return parts.ownCases
+  }
+}

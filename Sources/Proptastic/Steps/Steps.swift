@@ -35,6 +35,7 @@ public func steps<S, D: IntoDomain>(
 ) -> Steps<S> {
   var records = Steps(start: start).adding(StepName(records: "step"), steps, take: take)
   records.records = true
+  records.kinds[0].cases = cases(of: steps)
   return records
 }
 
@@ -202,6 +203,8 @@ struct Kind<S> {
   /// Whether it awaits.
   let awaits: Bool
   var when: ((S) -> Bool)?
+  /// How many steps it counts as for the tries: 1, or the cases steps given as values pick between.
+  var cases = 1
 
   /// The step at `index`, named and pinned as `name` says, that draws its arguments from
   /// `arguments`, each in a span of its own, and takes them as `take` does, each handle among them

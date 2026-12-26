@@ -74,3 +74,8 @@ func labelRefusal(_ label: String) -> String? {
   }
   return nil
 }
+
+/// Its domain's cases.
+extension Named: Casing {
+  var cases: Int { Proptastic.cases(of: domain) }
+}
