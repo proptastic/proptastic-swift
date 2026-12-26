@@ -55,6 +55,8 @@ final class Linearizer<S> {
   /// The most it takes, `searchBudget` but in its own tests.
   var budget = searchBudget
   private var closest: Closest?
+  /// Whether the order that got furthest stopped at an invariant, its steps ending as they did.
+  var brokeAnInvariant: Bool { closest?.invariant != nil }
   /// Every order the search tried and where it stopped, in the order it tried them, each once.
   private(set) var tried: [OrderTried] = []
 

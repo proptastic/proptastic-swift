@@ -20,7 +20,15 @@ func overlap<S>(_ linearizer: Linearizer<S>, focus: Int?) -> String {
   if let pair = firstEither(pairs, across) {
     return sentence(linearizer, pair, "ended while it ran")
   }
-  return "no two of the threads' steps overlapped"
+  let none = "no two of the threads' steps overlapped"
+  // The threads' invariants are checked only once every step is done, so one broken partway needs
+  // nothing else to have differed.
+  if linearizer.brokeAnInvariant { return none }
+  // They ran in one of the orders tried, so what differed the second time isn't the order.
+  return """
+    \(none), yet run again in that order they ended otherwise: they use something outside their \
+    state, such as what every run shares, a clock, a random number or the thread they run on
+    """
 }
 
 /// The first of `pairs`, either way round, that `test` holds of.
@@ -51,12 +59,27 @@ private func numbered<S>(_ linearizer: Linearizer<S>, _ index: Int, _ shown: Str
   return own == 1 ? shown : "\(shown) (step \(call.number))"
 }
 
-/// `sentence` two spaces in, broken before its last `and ended` when it's too wide.
+/// `sentence` two spaces in: broken before its last `and ended` when it's too wide, or between
+/// words where it has none.
 func wrapped(_ sentence: String, width: Int) -> [String] {
-  guard 2 + sentence.unicodeScalars.count > width,
-    let and = sentence.range(of: " and ended ", options: .backwards)
-  else { return ["  " + sentence] }
+  if 2 + sentence.unicodeScalars.count <= width { return ["  " + sentence] }
+  guard let and = sentence.range(of: " and ended ", options: .backwards) else {
+    return folded(sentence, width: width)
+  }
   return [
     "  " + sentence[..<and.lowerBound], "  " + sentence[sentence.index(after: and.lowerBound)...],
   ]
+}
+
+/// `sentence` in lines of at most `width`, two spaces in; a word wider than that has its own.
+private func folded(_ sentence: String, width: Int) -> [String] {
+  var lines: [String] = []
+  for word in sentence.split(separator: " ") {
+    if let line = lines.last, line.unicodeScalars.count + 1 + word.unicodeScalars.count <= width {
+      lines[lines.count - 1] = "\(line) \(word)"
+    } else {
+      lines.append("  \(word)")
+    }
+  }
+  return lines
 }

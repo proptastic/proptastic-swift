@@ -324,7 +324,9 @@ final class Cached: @unchecked Sendable {
           they saw:       thread 1: add() → 1, add() → 2
                           thread 2: add() → 2
           one at a time:  add() → 1, then add() → 2, then add() → 3
-          no two of the threads' steps overlapped
+          no two of the threads' steps overlapped, yet run again in that order they ended otherwise: they
+          use something outside their state, such as what every run shares, a clock, a random number or the
+          thread they run on
 
         """), "\(failure)")
     #expect(failure.contains("\n       → 2\n"), "\(failure)")
@@ -364,7 +366,9 @@ final class Tallied: @unchecked Sendable, Equatable, CustomStringConvertible {
                              thread 2: add()
           one at a time:     add(), then add(), then add(), and the state ends as Tallied(3)
           the threads left:  Tallied(2)
-          no two of the threads' steps overlapped
+          no two of the threads' steps overlapped, yet run again in that order they ended otherwise: they
+          use something outside their state, such as what every run shares, a clock, a random number or the
+          thread they run on
 
         """), "\(failure)")
   }

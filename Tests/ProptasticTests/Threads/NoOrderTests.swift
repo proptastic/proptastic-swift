@@ -14,6 +14,13 @@ func overlapped(_ times: [ClosedRange<Int>], focus: Int? = nil) throws -> String
   return overlap(try linearizer(calls), focus: focus)
 }
 
+/// The sentence where no two steps overlapped, whole.
+let noneOverlapped = """
+  no two of the threads' steps overlapped, yet run again in that order they ended otherwise: they \
+  use something outside their state, such as what every run shares, a clock, a random number or \
+  the thread they run on
+  """
+
 @Suite struct NoOrderTests {
   @Test func theOverlapNamedIsOneStepInsideAnotherElseOneAcrossIt() throws {
     #expect(
@@ -31,13 +38,13 @@ func overlapped(_ times: [ClosedRange<Int>], focus: Int? = nil) throws -> String
     #expect(
       try overlapped([1...3, 0...2])
         == "thread 2's add() → 1 began before thread 1's add() and ended while it ran")
-    #expect(try overlapped([0...1, 2...3]) == "no two of the threads' steps overlapped")
-    #expect(try overlapped([0...1, 2...3], focus: 1) == "no two of the threads' steps overlapped")
-    #expect(try overlapped([0...5, 0...2]) == "no two of the threads' steps overlapped")
+    #expect(try overlapped([0...1, 2...3]) == noneOverlapped)
+    #expect(try overlapped([0...1, 2...3], focus: 1) == noneOverlapped)
+    #expect(try overlapped([0...5, 0...2]) == noneOverlapped)
     #expect(
       try overlapped([0...5, 1...5])
         == "thread 1's add() → 1 began before thread 2's add() and ended while it ran")
-    #expect(try overlapped([0...2, 2...3]) == "no two of the threads' steps overlapped")
+    #expect(try overlapped([0...2, 2...3]) == noneOverlapped)
     #expect(
       try overlapped([1...8, 2...3, 0...9])
         == "thread 1's add() → 1 began before thread 2's add() and ended after it")
@@ -144,6 +151,28 @@ func overlapped(_ times: [ClosedRange<Int>], focus: Int? = nil) throws -> String
       wrapped(sentence, width: exact - 1) == [
         "  thread 1's a began before thread 2's b", "  and ended after it",
       ])
-    #expect(wrapped("no two overlapped", width: 5) == ["  no two overlapped"])
+    #expect(wrapped("no two overlapped", width: 5) == ["  no", "  two", "  overlapped"])
+  }
+
+  @Test func anInvariantBrokenPartwayNeedsNothingOutsideTheState() throws {
+    let steps = adds().invariant("not one") { tally in tally.total != 1 }
+    let search = try linearizer([call(0, 0...1, 1), call(1, 2...3, 2)], steps: steps)
+    let closest = try search.check()
+    #expect(closest?.got == "broke invariant \"not one\"")
+    let said = noOrder(search, focus: closest?.call, width: 100)
+    #expect(said.hasSuffix("\n  no two of the threads' steps overlapped"), "\(said)")
+  }
+
+  @Test func aSentenceWithNoAndToBreakAtFoldsBetweenWords() {
+    let exact = noneOverlapped.count + 2
+    #expect(wrapped(noneOverlapped, width: exact) == ["  " + noneOverlapped])
+    #expect(wrapped(noneOverlapped, width: exact - 1).count == 2)
+    #expect(
+      wrapped(noneOverlapped, width: 82) == [
+        "  no two of the threads' steps overlapped, yet run again in that order they ended",
+        "  otherwise: they use something outside their state, such as what every run",
+        "  shares, a clock, a random number or the thread they run on",
+      ])
+    #expect(wrapped("a b c", width: 5) == ["  a b", "  c"])
   }
 }
