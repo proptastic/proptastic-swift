@@ -201,7 +201,7 @@ private func told<S>(_ stateful: StatefulProperty<S>, launch: Launch = [:]) asyn
         key: "ProptasticTests.InEveryStateTests/"
           + "aTryAfterACorpusEntryIsTheSearchsThoughItsDrawIsDiscarded()",
         shape: String(reflecting: Steps<Cell>.self))
-      try? kept.add(Choices([]), input: "no steps")
+      _ = try? kept.add(Choices([]), input: "no steps")
       // More draws are turned down than runs made: nine of the ten there are.
       let nines = domain { (source: Source) -> Int in
         let number = source.draw(integers(Int.self).atLeast(0).atMost(9))
