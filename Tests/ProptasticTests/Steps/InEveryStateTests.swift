@@ -193,6 +193,35 @@ private func told<S>(_ stateful: StatefulProperty<S>, launch: Launch = [:]) asyn
     #expect(lines.all.allSatisfy { line in line.contains(" passed in every state: 4,") })
   }
 
+  @Test func aTryAfterACorpusEntryIsTheSearchsThoughItsDrawIsDiscarded() async throws {
+    let lines = Seen()
+    let tries = try await named { package, look in
+      let kept = Corpus(
+        root: package.root.appendingPathComponent(".proptastic/corpus"),
+        key: "ProptasticTests.InEveryStateTests/"
+          + "aTryAfterACorpusEntryIsTheSearchsThoughItsDrawIsDiscarded()",
+        shape: String(reflecting: Steps<Cell>.self))
+      _ = try? kept.add(Choices([]), input: "no steps")
+      // More draws are turned down than runs made: nine of the ten there are.
+      let nines = domain { (source: Source) -> Int in
+        let number = source.draw(integers(Int.self).atLeast(0).atMost(9))
+        if number < 9 { source.reject(by: "a filter") }
+        return number
+      }
+      let sets = steps { Cell() }.step("set", nines) { cell, number in cell.number = number }
+        .invariant("looks") { _ in
+          look()
+          return true
+        }
+      await forAll(sets).inEveryState(\.number).seed(1).check(
+        reporting: Reporting(say: { _ in }, tell: lines.add), keeping: package.origin, launch: [:])
+    }
+    let none = Trying.choices(Choices([]))
+    #expect(tries.prefix(3) == [.random(seed: Seed(1), index: 0), none, none])
+    #expect(lines.all.count == 1)
+    #expect(lines.all.allSatisfy { line in line.contains(" passed in every state: 2,") })
+  }
+
   @Test func howOftenALabelCameUpIsExact() async {
     // Two of the four runs look: too few to be sure of, were they drawn at random.
     let look = steps { Cell() }.step("look") { _ in require(10, true, "looked") }
