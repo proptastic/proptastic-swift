@@ -18,8 +18,8 @@ enum BufferStep: CaseIterable, Arbitrary {
   }
 }
 
-/// A quarter of the runs leave some steps out, so a buffer only `put` fills comes to be full (decision
-/// 222).
+/// A quarter of the runs leave some steps out, so a buffer only `put` fills comes to be full
+/// (decision 222).
 @Suite struct SwarmTests {
   /// A source at random from `seed`, its run of steps started.
   private func started(_ seed: Int) -> Source {
@@ -169,5 +169,18 @@ enum BufferStep: CaseIterable, Arbitrary {
     #expect(fills(derived) { drawn in drawn.arguments[0] as? BufferStep ?? .size })
     let listed = steps({ 0 }, elements(BufferStep.allCases), take: { _, _ in })
     #expect(fills(listed) { drawn in drawn.arguments[0] as? BufferStep ?? .size })
+  }
+
+  /// Only steps are left out: a named step's argument is drawn from all its values in every run.
+  @Test func aNamedStepsArgumentsAreDrawnFromAll() {
+    let named = steps { 0 }.step("put", elements(["a", "b"])) { _, _ in }.step("take") { _ in }
+    let domain = StepsDomain(steps: named)
+    let long = (0..<20_000).map { seed in
+      domain.draw(.random(UInt64(seed))).steps.filter { step in step.kind == 0 }
+        .compactMap { step in step.arguments[0] as? String }
+    }.filter { items in items.count >= 10 }
+    let alike = long.count { items in Set(items).count == 1 }
+    // Ten draws of two values come out alike once in 512; were one left out, once in six or so.
+    #expect(long.count > 200 && alike * 50 < long.count, "\(alike) of \(long.count)")
   }
 }
