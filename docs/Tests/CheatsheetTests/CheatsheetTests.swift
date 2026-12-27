@@ -76,16 +76,16 @@ struct Trade {
     let trades = domain(codes, counts, into: Trade.init)
     let typed = any(Order.self).with(\Order.quantity, counts)
     let lengths = integers().atLeast(0).atMost(5)
-    let sized = lengths.flatMap { size in lists(sides).ofSize(size) }
+    let picked = lengths.flatMap { size in lists(sides).ofSize(size) }
     // end snippet
     let collections = forAll(prices, baskets, tags, stock, notes, mixed).tries(50)
     await collections.check { price, basket, tag, held, _, _ in
       let codes = tag.union(held.keys)
       #expect(price >= 0 && !basket.isEmpty && codes.allSatisfy { code in code.count == 3 })
     }
-    await forAll(trades, typed, sized, small).tries(50).check { trade, typed, sized, small in
+    await forAll(trades, typed, picked, small).tries(50).check { trade, typed, picked, small in
       #expect((1...1_000).contains(trade.quantity) && trade.code.count == 3)
-      #expect((1...1_000).contains(typed.quantity) && sized.count <= 5 && small < 100)
+      #expect((1...1_000).contains(typed.quantity) && picked.count <= 5 && small < 100)
     }
   }
 
