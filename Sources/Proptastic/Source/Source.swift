@@ -64,6 +64,8 @@ public final class Source {
   var encodings: [Int: Whole] = [:]
   /// Each whole number that can trade an amount, by its choice's place: with which others.
   var amounts: [Int: Amount] = [:]
+  /// Which steps a run being drawn picks from.
+  var swarm = Swarm()
 
   /// Whether its choices are drawn afresh, not read back: what a pass may say how sure it is from.
   var afresh: Bool {
@@ -420,7 +422,7 @@ public final class Source {
     return min(choices[next].value, bound)
   }
 
-  private func record(_ value: UInt64, _ bound: UInt64) -> UInt64 {
+  func record(_ value: UInt64, _ bound: UInt64) -> UInt64 {
     let choice = Choice(value: value, bound: bound)
     drawn.append(choice)
     noted?.add(choice)

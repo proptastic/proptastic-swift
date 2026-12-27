@@ -20,8 +20,8 @@ struct Ended {
   let signalled: Bool
 }
 
-/// The test binary, run for the running test alone, with `environment` on top of this process's:
-/// waited for on a thread of proptastic's own, as a wait for a process mustn't block a thread of
+/// The test binary, run for the running test alone, with `environment` on top of this process's
+/// but for its settings of proptastic: waited for on a thread of proptastic's own, as a wait for a process mustn't block a thread of
 /// Swift's cooperative pool.
 func runAgain(_ environment: [String: String]) async throws -> Ended {
   let id = String(describing: try #require(Test.current).id)
@@ -33,9 +33,11 @@ private func ran(_ environment: [String: String], id: String) throws -> Ended {
   let process = Process()
   process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
   process.arguments = childArguments(Array(CommandLine.arguments.dropFirst()), id: id)
-  process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, given in
-    given
+  // Not this process's settings: mutastic, for one, turns replay off, and a crash is shrunk by it.
+  let inherited = ProcessInfo.processInfo.environment.filter { name, _ in
+    !name.hasPrefix("PROPTASTIC_") || name.hasPrefix("PROPTASTIC_TEST_")
   }
+  process.environment = inherited.merging(environment) { _, given in given }
   let output = Pipe()
   process.standardOutput = output
   process.standardError = output

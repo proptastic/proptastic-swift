@@ -40,6 +40,10 @@ env:
   # The tests that ask the contract's model draw 130,000 numbers, seconds for every mutant they
   # reach. The unit tests hold the same code, so here those are skipped.
   PROPTASTIC_TEST_SERVE: "off"
+  # A failure one mutant's run saves would be tried first in every later run, and a test that holds
+  # a failure to its smallest input would then fail with no mutant in. mutastic sets this itself
+  # from 1.5.6.
+  PROPTASTIC_REPLAY: "false"
 
 # A pull request's new push cancels the run for its last one, which no one will read. A merge
 # queue entry has a group of its own, so it is never cancelled nor kept waiting. A branch's nightly

@@ -5,7 +5,7 @@
     did     i = 0
     differs i 4 → 0
   
-  theCounterFollowsItsSpec() failed after 3 tries (seed 0x5eed)
+  theCounterFollowsItsSpec() failed after 8 tries (seed 0x5eed)
     shrunk steps:
       1. increment()
       2. increment()

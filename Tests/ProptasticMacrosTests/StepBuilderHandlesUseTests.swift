@@ -60,7 +60,7 @@ func books() -> AccountsSteps<Books> {
         """
         invariant "never overdrawn" broke after step 3: transfer(account1, account2, 1)
 
-        aFailurePinsEachHandleByItsReference() failed after 6 tries (seed 0x5eed)
+        aFailurePinsEachHandleByItsReference() failed after 5 tries (seed 0x5eed)
           shrunk steps:
             1. let account1 = open()
             2. let account2 = open()

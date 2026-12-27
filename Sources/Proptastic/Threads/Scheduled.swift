@@ -95,6 +95,7 @@ extension Steps where S: AnyObject & Sendable {
   {
     _ = source.open(.draw)
     _ = source.open(.steps)
+    source.startSwarm()
     var parts = RunParts<S>(count: run.threads.count)
     var drawing: Drew<S>
     repeat {

@@ -78,7 +78,7 @@ struct TooMuch: Error, CustomStringConvertible {
       try await failure(forAll(twice)) == """
         invariant "at most a dollar" broke after step 2: pay(60)
 
-        aBugThatNeedsTwoStepsKeepsBoth() failed after 4 tries (seed 0x5eed)
+        aBugThatNeedsTwoStepsKeepsBoth() failed after 16 tries (seed 0x5eed)
           shrunk steps:
             1. pay(41)
             2. pay(60)

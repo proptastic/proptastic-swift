@@ -46,7 +46,7 @@ private func followed(
         "followed spec Counter sha256:989bea44 on 20 runs (TLC: 10 states, "))
     #expect(lines[0].contains(" of 19 edges reached) · actions Increment "))
     #expect(lines[0].contains(" · Reset "))
-    #expect(lines[0].hasSuffix(" · left the model 0%"))
+    #expect(lines[0].hasSuffix(" · left the model 3%"))
     #expect(
       lines[1]
         == "  how sure: 0 of 20 runs failed, so under 14% of runs drawn this way fail it (95% "

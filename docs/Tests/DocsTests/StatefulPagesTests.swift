@@ -9,7 +9,7 @@ import Testing
         stateful("by-hand", "theBankKeepsItsBooks()"),
         stateful("pinned", "theBankKeepsItsBooksPinned()"),
         // Java's and Rust's seed for the same run, which finds it.
-        stateful("as-values", "everyOperationKeepsTheBooks()", seed: "0x5eed"),
+        stateful("as-values", "everyOperationKeepsTheBooks()", seed: "0x2"),
         stateful("from-state", "aWithdrawalThePurseCoversIsPaid()"),
         stateful("built", "theBuiltBankKeepsItsBooks()"),
         stateful("built-pinned", "theBuiltBankKeepsItsBooksPinned()"),

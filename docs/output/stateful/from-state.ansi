@@ -3,7 +3,7 @@
   a covered withdrawal is paid
   step 2 failed: withdraw(1)
   
-  [1maWithdrawalThePurseCoversIsPaid()[0m [1;31mfailed[0m after 1 try (seed [36m0x1[0m)
+  [1maWithdrawalThePurseCoversIsPaid()[0m [1;31mfailed[0m after 4 tries (seed [36m0x1[0m)
     shrunk steps:
       1. deposit(1)
       2. withdraw(1)

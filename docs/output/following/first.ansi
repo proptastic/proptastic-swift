@@ -1,7 +1,7 @@
 ✘ Test theCounterFollowsItsModel() recorded an issue at FollowingTests.swift:48:1: Issue recorded
 ↳ invariant "get() is the model's i" broke after step 4: increment()
   
-  [1mtheCounterFollowsItsModel()[0m [1;31mfailed[0m after 2 tries (seed [36m0x5eed[0m)
+  [1mtheCounterFollowsItsModel()[0m [1;31mfailed[0m after 7 tries (seed [36m0x5eed[0m)
     shrunk steps:
       1. increment()
       2. increment()

@@ -97,11 +97,11 @@ struct RunParts<S> {
     let step = source.open(.step, from: flag)
     defer { source.close(step) }
     let part = Int(source.choice(UInt64(parts.count - 1)))
-    let pick = Int(source.choice(UInt64(steps.kinds.count - 1)))
+    let pick = source.step(of: steps.kinds.count)
     let kind = steps.kinds[pick]
     let skipped = drawing.map { drawing in !kind.allows(drawing.state) } == true
     guard !skipped || part == 0 else { return .left }
-    let drawn = skipped ? steps.skipped(pick) : kind.draw(source, drawing)
+    let drawn = skipped ? steps.skipped(pick) : kind.drawn(from: source, drawing)
     guard parts[part].count < longestPart else { return .left }
     parts[part].append(drawn)
     return .kept(drawn, part: part)
@@ -117,6 +117,7 @@ struct ThreadsDomain<S>: Domain {
   func draw(_ source: Source) -> Threaded<S> {
     let span = source.open(.steps)
     defer { source.close(span) }
+    source.startSwarm()
     var parts = RunParts<S>(count: count)
     while true {
       if case .stopped = parts.drawn(steps, from: source, on: nil) { break }

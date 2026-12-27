@@ -6,7 +6,7 @@
     the threads left:  count 1
     thread 1's increment() began before thread 2's increment() and ended after it
   
-  aLostUpdateIsFound() failed after 2 tries (seed 0x1)
+  aLostUpdateIsFound() failed after 3 tries (seed 0x1)
     shrunk steps:
       thread 1                                               thread 2
       1. increment()
