@@ -112,6 +112,23 @@ enum BufferStep: CaseIterable, Arbitrary {
     #expect(after == 0)
   }
 
+  @Test func aStepOfOneCaseLeavesNoneOfWhatItHoldsOut() {
+    let inside = narrowed(of: 2) { source in
+      source.drawingStep(cases: 1) { source.pick(among: 2) { _ in 1 } }
+    }
+    #expect(inside == 0)
+  }
+
+  @Test func aPickOfOneCaseIsntTheSteps() {
+    let afterIt = narrowed(of: 2) { source in
+      source.drawingStep(cases: 2) {
+        _ = source.pick(among: 1) { _ in 1 }
+        return source.pick(among: 2) { _ in 1 }
+      }
+    }
+    #expect(afterIt > 0)
+  }
+
   @Test func casesThatChangeFromStepToStepArePickedFromAll() {
     for seed in 0..<200 {
       let source = started(seed)
@@ -124,11 +141,19 @@ enum BufferStep: CaseIterable, Arbitrary {
   }
 
   @Test func casesTooHeavyToCountArePickedFromAll() {
-    let heavy = UInt64(Int32.max) + 1
+    let heavy: UInt64 = (1 << 32) + 1
     let few = narrowed(of: 2) { source in
       source.drawingStep(cases: 2) { source.pick(among: 2) { _ in heavy } } < heavy ? 0 : 1
     }
     #expect(few == 0)
+  }
+
+  @Test func casesAsHeavyAsCanBeCountedAreLeftOut() {
+    let most = UInt64(Int32.max)
+    let few = narrowed(of: 2) { source in
+      source.drawingStep(cases: 2) { source.pick(among: 2) { _ in most } } < most ? 0 : 1
+    }
+    #expect(few > 0)
   }
 
   /// Whether `steps`, taken in order, put 9 more than are taken.
