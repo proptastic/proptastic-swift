@@ -29,6 +29,7 @@ extension Steps {
       try holding(state, after: taken)
     }
     try watched(state, after: taken) { (watching) throws(Left) in try watching.end() }
+    ending?(state, taken)
   }
 
   /// Takes `drawn` on `state`, with `pool` the task's: the handles it kept, or nil when it wasn't

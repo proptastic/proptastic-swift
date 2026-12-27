@@ -221,6 +221,9 @@ public final class Source {
   /// candidate's choices as every edition's try left them (decision 183).
   var drew: Typed { typedUntilRejected ?? typed }
 
+  /// The choices of `drew`: what a search that goes on from them reads after each run.
+  var taken: [Choice] { typedUntilRejected?.choices ?? drawn }
+
   /// Stops the run, `reason` saying why, as a domain's refusal would: what a domain says when
   /// it finds a bug in itself, rather than hand the property a value it never asked for. The first
   /// said is kept.

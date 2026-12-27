@@ -1,0 +1,6 @@
+✘ Test oneLightIsAlwaysRedByTheNorthAlone() recorded an issue at EveryStateTests.swift:83:1: Issue recorded
+↳ oneLightIsAlwaysRedByTheNorthAlone() failed: two runs reach one state, then go on differently
+      state: red
+    one run: no steps, then north() → green
+    another: east(), then north() → red
+    [33m! the next step depends on something .inEveryState { … } leaves out: add it[0m

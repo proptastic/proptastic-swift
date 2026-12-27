@@ -1,0 +1,13 @@
+✘ Test oneHastyLightIsAlwaysRed() recorded an issue at EveryStateTests.swift:70:1: Issue recorded
+↳ invariant "one light is red" broke after step 3: east()
+  
+  oneHastyLightIsAlwaysRed() failed after 10 tries (seed 0x5eed)
+    shrunk steps:
+      1. north()
+      2. north()
+      3. east()
+    pin it:
+      .example(step("north"), step("north"), step("east"))
+      // typed pins come from @StepBuilder
+    rerun:
+      PROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.EveryStateFailingTests/oneHastyLightIsAlwaysRed\('

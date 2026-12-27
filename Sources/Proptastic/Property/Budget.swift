@@ -40,6 +40,8 @@ struct Stopwatch: Sendable {
 struct RanOut: Equatable {
   let budget: Duration
   let limit: Int
+  /// How many states were visited, where every state was to be; else nil.
+  var states: Int?
 }
 
 extension Run {
@@ -55,13 +57,17 @@ extension Run {
   func ranOut(_ count: Count, _ sources: Sources) -> RanOut? {
     guard count.tried < sources.limit, sources.more(after: count), let budget = settings.budget
     else { return nil }
-    return RanOut(budget: budget, limit: sources.limit)
+    return RanOut(budget: budget, limit: sources.limit, states: sources.states?.visited)
   }
 
   /// `proptastic: fee() passed 40 of 100 tries before its budget of 2s ran out`: the tries
   /// `count` says passed, of those it was allowed.
   func budgetLine(_ ranOut: RanOut, _ count: Count) -> String {
-    "proptastic: \(shown) passed \(grouped(count.tried)) of "
+    if let states = ranOut.states {
+      return "proptastic: \(shown) passed in \(counted(states, "state", "states")) so far, before "
+        + "its budget of \(Budget.said(ranOut.budget)) ran out"
+    }
+    return "proptastic: \(shown) passed \(grouped(count.tried)) of "
       + "\(counted(ranOut.limit, "try", "tries")) before its budget of "
       + "\(Budget.said(ranOut.budget)) ran out"
   }
