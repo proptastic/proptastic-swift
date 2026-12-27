@@ -1,0 +1,7 @@
+✘ Test aFailedSaveKeepsTheOldList() recorded an issue at FailingWritesTests.swift:165:1: Issue recorded
+↳ Expectation failed: (disk.lines(of: "watchlist") → []) == ((failed ? old : updated) → ["AAPL"])
+  
+  aFailedSaveKeepsTheOldList() failed after 2 tries (seed 0x5eed)
+    shrunk counterexample: old = [_], updated = [_], worked = 1
+                   pin it: .example(/* old */ ["AAPL"], /* updated */ ["AAPL"], /* worked */ 1)
+                    rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'DomainsTests.FailingWritesFailingTests/aFailedSaveKeepsTheOldList\('

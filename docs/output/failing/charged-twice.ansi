@@ -1,0 +1,8 @@
+✘ Test anOrderIsChargedOnce() recorded an issue at FailingWritesTests.swift:184:1: Issue recorded
+↳ Expectation failed: (bank.total → 2) == (cents → 1)
+  
+  [1manOrderIsChargedOnce()[0m [1;31mfailed[0m after 1 try (seed [36m0x5eed[0m)
+    [2mshrunk counterexample:[0m [1mcents = 1, fails = 1, charged = true[0m
+            [2mfails for any:[0m [1mcents[0m
+                   [2mpin it:[0m [36m.example(/* cents */ 1, /* fails */ 1, /* charged */ true)[0m
+                    [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'DomainsTests.FailingWritesFailingTests/anOrderIsChargedOnce\('[0m
