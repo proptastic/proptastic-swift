@@ -208,4 +208,30 @@ enum BufferStep: CaseIterable, Arbitrary {
     // Ten draws of two values come out alike once in 512; were one left out, once in six or so.
     #expect(long.count > 200 && alike * 50 < long.count, "\(alike) of \(long.count)")
   }
+
+  /// How many of 2,000 runs on threads, each drawn by `draw`, take six steps or more, all alike:
+  /// picked from all six kinds, such a run comes up about once in 8,000.
+  private func alike(_ draw: (Steps<Tally>, Source) -> Threaded<Tally>) -> Int {
+    var six = steps { Tally() }
+    for name in ["a", "b", "c", "d", "e", "f"] { six = six.step(name) { _ in } }
+    return (0..<2_000).count { seed in
+      let run = draw(six, .random(UInt64(seed)))
+      let kinds = ([run.first] + run.threads).joined().map(\.kind)
+      return kinds.count >= 6 && Set(kinds).count == 1
+    }
+  }
+
+  @Test func aRunOnThreadsLeavesStepsOutToo() {
+    let few = alike { steps, source in ThreadsDomain(steps: steps, count: 2).draw(source) }
+    #expect(few > 5, "\(few)")
+  }
+
+  @Test func soDoesOneDrawnAsItsFirstStepsAreTaken() {
+    let few = alike { steps, source in
+      let run = Threaded<Tally>(lent: source, count: 2)
+      _ = steps.scheduled(run, Explorer(bound: 0))
+      return run
+    }
+    #expect(few > 5, "\(few)")
+  }
 }
