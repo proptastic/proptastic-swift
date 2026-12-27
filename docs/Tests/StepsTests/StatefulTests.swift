@@ -126,8 +126,8 @@ struct StatefulTests {
   @Test func theBankKeepsItsBooksPinned() async {
     await forAll(theBank())
       .example(
-        step("deposit", "alice", 1),
-        step("transfer", "alice", "bob", 1),
+        step("deposit", "bob", 1),
+        step("transfer", "bob", "alice", 1),
         step("withdraw", "alice", 1)
       )
       .tries(0)
@@ -156,8 +156,8 @@ struct StatefulTests {
     await forAll(theBuiltBank())
       .example(
         // pasted from the failure, as it printed it
-        BankingStep.deposit(to: "alice", amount: 1),
-        BankingStep.transfer(from: "alice", to: "bob", amount: 1),
+        BankingStep.deposit(to: "bob", amount: 1),
+        BankingStep.transfer(from: "bob", to: "alice", amount: 1),
         BankingStep.withdraw(from: "alice", amount: 1),
       )
       .tries(0)

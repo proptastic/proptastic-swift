@@ -106,8 +106,8 @@ Your build runs your properties with nothing else: `swift test`, or Xcode's test
 ## One library, one command
 
 proptastic is a library your tests call, with an edition for each language, and a command,
-`proptastic`, which runs any of them through the project's own build. From its 1.2.1, it runs a
-Swift package's properties on SwiftPM, and an Xcode project's with `xcodebuild`:
+`proptastic`, which runs any of them through the project's own build. It runs a Swift
+package's properties on SwiftPM, and an Xcode project's with `xcodebuild`:
 
 ```sh
 proptastic run                      # run the properties, with the settings asked for
@@ -126,9 +126,8 @@ Its source is [proptastic-rs](https://github.com/proptastic/proptastic-rs).
 The library is the two lines of `Package.swift` above, and SwiftPM or Xcode fetches it with the
 rest of your dependencies. Its
 [API reference on the Swift Package Index](https://swiftpackageindex.com/proptastic/proptastic-swift/documentation)
-documents every public declaration: main's until 1.3.0, the first release the index builds it for,
-then each release's. On macOS or Linux, the command's installer puts its latest release in
-`~/.proptastic` and links `proptastic` into `~/.local/bin`:
+documents every public declaration, for each release from 1.3.0. On macOS or Linux, the command's
+installer puts its latest release in `~/.proptastic` and links `proptastic` into `~/.local/bin`:
 
 ```sh
 curl -fsSL https://proptastic.io/install.sh | sh
@@ -140,19 +139,18 @@ On Windows, in PowerShell:
 irm https://proptastic.io/install.ps1 | iex
 ```
 
-Each checks the download against the release's `SHA256SUMS`. Run it again to update; remove the
-two directories to uninstall. [Install](https://docs.proptastic.io/getting-started/install/) has
-the details.
+Each checks the download against the release's `SHA256SUMS`. Run it again to update. To uninstall,
+delete `~/.proptastic` and the link `~/.local/bin/proptastic`; on Windows, delete
+`%USERPROFILE%\.proptastic` and take its `bin` folder out of your user `Path`.
+[Install](https://docs.proptastic.io/getting-started/install/) has the details.
 
 ## Status
 
 The Swift edition runs under Swift Testing or XCTest, on SwiftPM or Xcode, with Swift 6.2 or
 later, on the platforms below. It checks properties of values, of steps and of threads,
 shrinks what fails, tries a saved counterexample first, and prints a failure for people and one
-for coding agents. Its first release, 1.2.0, has what the Java and Rust editions' 1.2.0 have but
-`zones()`, `bytes().inBase64()`, `.inHex()` and `.nonCanonical()`, which come in 1.3.0; from
-1.3.0 the three editions release together. [CHANGELOG.md](CHANGELOG.md) says what each release
-changed, and the changes waiting for the next are in [changes/](changes/).
+for coding agents. [CHANGELOG.md](CHANGELOG.md) says what each release changed, and the changes
+waiting for the next are in [changes/](changes/).
 [Compatibility](https://docs.proptastic.io/reference/compatibility/) says what each release keeps
 from the one before: your tests, your pins, what a seed draws, the files and the command line.
 
