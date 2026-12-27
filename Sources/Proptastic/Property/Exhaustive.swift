@@ -89,7 +89,7 @@ extension Property {
   /// there are too many values to run them all, which is said.
   func sources(_ run: Run) -> Sources? {
     var every: [Choices]?
-    if exhaustive, places == nil {
+    if exhaustive {
       every = self.every(most: mostValues)
       guard every != nil else {
         run.reporting.say(tooManyValues(run.shown))

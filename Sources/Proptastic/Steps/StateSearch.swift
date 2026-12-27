@@ -225,7 +225,7 @@ struct StateSearch {
   }
 
   /// Every state's first other run, then every state's second, and so on.
-  private var toCompare: [(place: Int, which: Int)] {
+  var toCompare: [(place: Int, which: Int)] {
     let all = states.indices.flatMap { place in
       states[place].others.indices.map { which in (place: place, which: which) }
     }
@@ -304,8 +304,8 @@ struct StateSearch {
   private func how(_ before: [String], _ after: Went?) -> String {
     guard let after else { return "has no such step to take" }
     guard let to = after.to else { return "a step whose draw is discarded" }
-    guard after.taken.count > before.count else { return "skips that step" }
-    return "\(after.taken[after.taken.count - 1]) → \(places.text(to))"
+    guard let step = after.taken.dropFirst(before.count).first else { return "skips that step" }
+    return "\(step) → \(places.text(to))"
   }
 
   /// How many steps the furthest state is from the start: `7 steps`.

@@ -16,7 +16,7 @@ final class Places {
 
   /// Forgets every state.
   func forget() {
-    (places, states, last) = ([:], [], nil)
+    (places, states) = ([:], [])
   }
 
   /// The place of the state the last run ended at, a new one for a state not seen before; nil when

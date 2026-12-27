@@ -26,7 +26,14 @@ private func switches(_ count: Int) -> Steps<Cell> {
 private func searched<S>(
   _ steps: Steps<S>, most: Int = mostValues, _ state: @escaping (S) -> some Hashable
 ) throws -> StateSearch {
-  let places = Places()
+  try searched(steps, in: Places(), most: most, state)
+}
+
+/// Every run a search of `steps` asks for, made, its states kept in `places`.
+private func searched<S>(
+  _ steps: Steps<S>, in places: Places, most: Int = mostValues,
+  _ state: @escaping (S) -> some Hashable
+) throws -> StateSearch {
   var ending = steps
   ending.ending = { ended, taken in places.ended(at: AnyHashable(state(ended)), after: taken) }
   var search = StateSearch(places, most: most)
@@ -146,7 +153,100 @@ private func told<S>(_ stateful: StatefulProperty<S>, launch: Launch = [:]) asyn
     }
     #expect(issues.all == [])
     #expect(lines.all.count == 1)
-    #expect(lines.all.allSatisfy { line in line.contains(" so far, before its budget of 2s ran") })
+    #expect(
+      lines.all.allSatisfy { line in
+        line.contains(" passed in 1 state so far, before its budget of 2s ran out")
+      })
+  }
+
+  @Test func aBudgetSpentOnTheLastRunDidntRunOutBeforeIt() async {
+    let (looks, issues, warned, lines) = (SharedCount(), Seen(), Seen(), Seen())
+    // Two runs of no steps, one that looks, and one that looks again after it, the third look.
+    let look = steps { Cell() }.step("look") { _ in looks.count += 1 }
+    let stopwatch = Stopwatch { { looks.count < 3 ? .zero : .seconds(10) } }
+    await Stopwatch.$current.withValue(stopwatch) {
+      await forAll(look).inEveryState(\.number).check(
+        reporting: Reporting(say: issues.add, tell: lines.add, warn: warned.add),
+        launch: ["PROPTASTIC_BUDGET": "2s"])
+    }
+    #expect(looks.count == 3)
+    #expect((issues.all + warned.all) == [])
+    #expect(lines.all.count == 1)
+  }
+
+  @Test func aCorpusEntryRunsFirstAndIsNoneOfTheSearchs() async throws {
+    let package = try Package()
+    let kept = Corpus(
+      root: package.root.appendingPathComponent(".proptastic/corpus"),
+      key: "ProptasticTests.InEveryStateTests/aCorpusEntryRunsFirstAndIsNoneOfTheSearchs()",
+      shape: String(reflecting: Steps<Cell>.self))
+    try kept.add(try Choices(parsing: "1/1 0/0 1/1 1/1 0/1"), input: "set(1, true)")
+    let (ends, lines) = (Seen(), Seen())
+    let property = forAll(switches(2)).inEveryState { cell in
+      ends.add("\(cell.number)")
+      return cell.number
+    }
+    await property.check(
+      reporting: Reporting(say: { _ in }, tell: lines.add), keeping: package.origin)
+    #expect(ends.all.prefix(4) == ["2", "0", "0", "0"])
+    #expect(lines.all.count == 1)
+    #expect(lines.all.allSatisfy { line in line.contains(" passed in every state: 4,") })
+  }
+
+  @Test func aFailureInTheLongestRunIsSaidBeforeTheLimitItReached() async throws {
+    let count = steps { Cell() }
+      .step("add", booleans()) { cell, on in
+        cell.flag = on && cell.number == 49
+        cell.number += 1
+      }
+      .invariant("keeps going") { cell in !cell.flag }
+    let failed = try #require(await told(forAll(count).inEveryState(\.number)).issues.first)
+    #expect(failed.contains("broke after step 50: add(true)"))
+  }
+
+  @Test func aSearchThatRunsOutBetweenStatesStopsThere() {
+    let count = steps { Cell() }.step("add") { cell in cell.number += 1 }
+    // Two runs of no steps, and one for each state after the first.
+    #expect(stopped(count, most: 10, \.number).contains("states so far: 9\n"))
+  }
+
+  @Test func aRunOfTheMostStepsEndsWithoutSayingSo() throws {
+    // The furthest state is 49 steps in, so the runs on from it are the longest there are.
+    let to49 = steps { Cell() }
+      .step("add", booleans()) { cell, _ in cell.number = min(49, cell.number + 1) }
+    #expect(
+      try searched(to49, \.number).passed("p")
+        == "p passed in every state: 50, the furthest 49 steps in")
+    let onTrue = steps { Cell() }.step("add", booleans()) { cell, on in cell.number += on ? 1 : 0 }
+    #expect(stopped(onTrue, \.number).hasPrefix("p failed: the 50 steps a run may take"))
+  }
+
+  @Test func aSecondSearchStartsWithNoStates() throws {
+    let places = Places()
+    for start in [0, 5] {
+      let look = steps { Cell(number: start) }.step("look") { _ in }
+      #expect(
+        try searched(look, in: places, \.number).passed("p")
+          == "p passed in every state: 1, the furthest 0 steps in")
+    }
+  }
+
+  @Test func aStepThatDrawsSomethingElseIsToldApartThoughBothEndAlike() {
+    // Closed, a 0 is followed by 0 or 1 and a 1 by 0 alone; opened, the other way round.
+    let pick = steps { Cell() }.step("open") { cell in cell.flag = true }.step(
+      "pick",
+      fromState { (cell: Cell) in
+        domain { (source: Source) -> Int in
+          let first = source.draw(integers(Int.self).atLeast(0).atMost(1))
+          let most = (first == 1) == cell.flag ? 1 : 0
+          _ = source.draw(integers(Int.self).atLeast(0).atMost(most))
+          return first
+        }
+      }
+    ) { _, _ in }
+    let said = stopped(pick, \.number)
+    #expect(said.contains("  one run: no steps, then pick(0) → 0\n"))
+    #expect(said.contains("  another: open(), then pick(1) → 0\n"))
   }
 
   /// Each try the running file named as `check` ran in `package`, which `look` reads as each runs.
@@ -190,7 +290,10 @@ private func told<S>(_ stateful: StatefulProperty<S>, launch: Launch = [:]) asyn
         "proptastic: .inEveryState { … } visits states on one thread: take off .threads(n)"
       ])
   }
+}
 
+/// What a search over every state runs, and why it stops.
+@Suite struct StateSearchTests {
   @Test func justAsManyRunsAsItMayMakeIsEnough() throws {
     let runs = 2 + 4 * 4
     #expect(try searched(switches(2), most: runs, \.number).done)
@@ -286,6 +389,13 @@ private func told<S>(_ stateful: StatefulProperty<S>, launch: Launch = [:]) asyn
       try searched(switches(3), most: 60, \.number).passed("p")
         == "p passed in every state: 8, the furthest 3 steps in · 10 of 41 other runs to them "
         + "compared")
+  }
+
+  @Test func eachStatesFirstOtherRunIsComparedBeforeAnySecond() throws {
+    let order = try searched(switches(3), \.number).toCompare
+    #expect(order.prefix(8).map(\.which) == Array(repeating: 0, count: 8))
+    #expect(order.prefix(8).map(\.place) == Array(0..<8))
+    #expect(order.dropFirst(8).allSatisfy { other in other.which > 0 })
   }
 
   /// The guides' desk: a reservation held while an order is out, a fill as late as two ticks.
