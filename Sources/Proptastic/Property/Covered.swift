@@ -9,7 +9,8 @@ extension Property {
     _ sources: inout Sources, _ tried: Count, _ run: Run,
     _ body: @escaping (repeat each Value) throws -> Void
   ) async -> Count? {
-    var judge = Judge(certainty: run.settings.certainty, exact: sources.every != nil)
+    var judge = Judge(
+      certainty: run.settings.certainty, exact: sources.every != nil || sources.states != nil)
     let most = sources.limit * Coverage.more
     var count = tried
     var verdict = judge.look(run.labels, tries: count.tried)

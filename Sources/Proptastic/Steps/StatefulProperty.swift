@@ -97,6 +97,45 @@ public struct StatefulProperty<S> {
     return stateful
   }
 
+  /// Runs the steps to every state they can reach, in place of random tries, so a pass has checked
+  /// them all: `.inEveryState { desk in desk.snapshot }`. `state` gives all that the next step
+  /// depends on, and tells one state from another. From each state it takes every step there is to
+  /// take, the states fewest steps in first, so the first failure is in as few steps as any. The
+  /// seed draws nothing.
+  ///
+  /// It's for a small model: one with more states than 100,000 runs visit, or with states past 50
+  /// steps in, fails, saying how far it got. So does one whose `state` leaves out something the
+  /// next step depends on, where two runs to a state are seen to go on differently.
+  ///
+  /// ```swift
+  /// // Three lamps, each on or off, and never all on: seven states.
+  /// let lamps = steps { Set<Int>() }
+  ///   .step("press", integers(Int.self).atLeast(1).atMost(3)) { lamps, lamp in
+  ///     if lamps.remove(lamp) == nil && lamps.count < 2 { lamps.insert(lamp) }
+  ///   }
+  ///   .invariant("never all on") { lamps in lamps.count < 3 }
+  /// await forAll(lamps).inEveryState { lamps in lamps }.check()
+  /// ```
+  public func inEveryState(_ state: @escaping (S) -> some Hashable) -> Self {
+    let places = Places()
+    var ending = steps
+    ending.ending = { ended, taken in places.ended(at: AnyHashable(state(ended)), after: taken) }
+    var stateful = StatefulProperty(
+      steps: ending, property: property, refusal: refusal, unreachable: unreachable)
+    stateful.property.places = places
+    return stateful
+  }
+
+  /// ``inEveryState(_:)`` by another name: for all desks, omnistatewise.
+  ///
+  /// ```swift
+  /// let lamp = steps { false }.step("press") { on in on.toggle() }
+  /// await forAll(lamp).omnistatewise { on in on }.check()
+  /// ```
+  public func omnistatewise(_ state: @escaping (S) -> some Hashable) -> Self {
+    inEveryState(state)
+  }
+
   /// Runs it now: the examples, then the random tries, each on a new state. A try fails when an
   /// invariant breaks or a step fails, and the failure is recorded at the line of `forAll(…)` with
   /// the steps shrunk. `check` is `async`: run it with `await` in an `async` test.

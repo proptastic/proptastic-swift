@@ -68,6 +68,9 @@ public struct Property<each Value> {
   var shape = ""
   /// Whether every value runs in place of random tries: `.exhaustively()`.
   var exhaustive = false
+  /// Where its steps' runs end, when every state is visited in place of random tries:
+  /// `.inEveryState { … }`.
+  var places: Places?
   /// The three-value examples, `.example(a, b, c)`, which only the laws take (decision 172).
   var trios: [Trio<(repeat each Value)>] = []
   /// Whether its draw is a stateful test's steps, which name their own failure.
@@ -312,16 +315,7 @@ public struct Property<each Value> {
   }
 
   private func triesPass(_ run: Run, _ body: @escaping (repeat each Value) throws -> Void) async {
-    var every: [Choices]?
-    if exhaustive {
-      every = self.every(most: mostValues)
-      guard every != nil else {
-        run.reporting.say(tooManyValues(run.shown))
-        return
-      }
-    }
-    var sources = Sources(run, every: every)
-    sources.health.allowed = allowed
+    guard var sources = sources(run) else { return }
     guard let tried = await tried(&sources, from: Count(), run, body),
       run.healthy(&sources.health, after: tried),
       let count = await covered(&sources, tried, run, body),
@@ -331,7 +325,11 @@ public struct Property<each Value> {
     guard run.passed(count, sources, ranOut: ranOut) else { return }
     run.log(sources.ended(passing: count, ranOut: ranOut != nil), entries: sources.entries)
     // A pass its budget cut short tried fewer than it meant to: its budget's line says what ran.
-    if ranOut == nil, let line = passLine(run, count, every: every) { run.tell(line) }
+    if ranOut == nil,
+      let line = sources.states?.passed(run.shown) ?? passLine(run, count, every: sources.every)
+    {
+      run.tell(line)
+    }
     run.passStatistics(count)
     // After the pass is said and written, so the tries run again change none of it.
     if ranOut == nil { await runAgain(sources.atRandom, run, body) }
@@ -352,7 +350,7 @@ public struct Property<each Value> {
         run.reporting.say(refusal)
         return nil
       }
-      let trying = Trying.random(seed: run.seed, index: count.tried + count.discarded)
+      let trying = sources.trying(after: count, run)
       let attempt = Attempt(source: source, trying: trying, took: took, count: count)
       guard let ending = await climbing(&sources, run, attempt, { try body(repeat each input) })
       else { return nil }
@@ -372,7 +370,8 @@ public struct Property<each Value> {
   }
 
   /// How one try went, as `triedOnce` says, its scores kept for the `target` climbs and the
-  /// labels it marked counted where it ran; nil where it failed a health check, which was said.
+  /// labels it marked counted where it ran; nil where it failed a health check, or its state
+  /// was one the search over every state can't go on from, which was said.
   private func climbing(
     _ sources: inout Sources, _ run: Run, _ attempt: Attempt,
     _ body: @escaping () throws -> Void
@@ -385,7 +384,10 @@ public struct Property<each Value> {
     run.labels.marked(marks, counts: ending.ran)
     if ending.ran { run.sizes.add(attempt.source.measured.drawn, names: names) }
     sources.targeting.scored(scores.all) { attempt.source.choices.choices }
-    return run.healthy(&sources.health, after: attempt, ending) ? ending : nil
+    guard run.healthy(&sources.health, after: attempt, ending),
+      run.visited(&sources, attempt.source, ending, after: attempt.count)
+    else { return nil }
+    return ending
   }
 
   /// How one random try went: discarded by what rejected its input, if anything did, else run as

@@ -85,6 +85,23 @@ extension Property {
     Proptastic.every({ source in _ = draw(source) }, most: most)
   }
 
+  /// Where the tries come from: every state its steps reach, every value or random draws; nil where
+  /// there are too many values to run them all, which is said.
+  func sources(_ run: Run) -> Sources? {
+    var every: [Choices]?
+    if exhaustive, places == nil {
+      every = self.every(most: mostValues)
+      guard every != nil else {
+        run.reporting.say(tooManyValues(run.shown))
+        return nil
+      }
+    }
+    var sources = Sources(run, every: every)
+    sources.health.allowed = allowed
+    if let places { sources.visit(places) }
+    return sources
+  }
+
   /// What a pass says: that it ran every value, or, for a random pass over draws with no more
   /// values than it tried, how to check them all; nil when it tried nothing, or its tries are
   /// steps' runs, which have no `.exhaustively()`.

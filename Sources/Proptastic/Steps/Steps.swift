@@ -47,6 +47,8 @@ public struct Steps<S> {
   var invariants: [Invariant<S>] = []
   /// What checks each step taken, as a spec the steps follow does.
   var watching: Watching<S>?
+  /// What a run's last state is told to, for `.inEveryState { … }`.
+  var ending: ((S, [Said]) -> Void)?
   /// Why the steps can't run, the first mistake said: reported when the property runs.
   var refusal: String?
   /// Whether they're records, `steps(start, domain, take)`'s, each step shown and pinned as itself.

@@ -160,6 +160,8 @@ struct Sources {
   let entries: [Entry]
   /// Every value's choices, where the property runs them all.
   let every: [Choices]?
+  /// The search over every state its steps reach, where the property visits them all.
+  private(set) var states: StateSearch?
   /// How many tries to make: the corpus's entries are among the tries; but in the `pr` profile,
   /// or with no tries asked for, as a replay asks, every entry, then the tries; with every value,
   /// every entry and then every value.
@@ -195,10 +197,34 @@ struct Sources {
     targeting = Targeting(seed: seed)
   }
 
+  /// Visits every state, told by `places`, once the corpus's entries ran.
+  mutating func visit(_ places: Places) {
+    states = StateSearch(places)
+    limit = entries.count + StateSearch.limit
+  }
+
+  /// The search told how the run it asked for went, `drawn`, and whether it `ended` or its draw
+  /// was discarded.
+  mutating func went(_ drawn: [Choice], ended: Bool) throws(StateSearch.Stopped) {
+    try states?.went(drawn, ended: ended)
+  }
+
+  /// How the running file names the next try: by the seed and its number, or, for one of every
+  /// value or of every state, which no seed draws, by its choices.
+  func trying(after count: Count, _ run: Run) -> Trying {
+    let made = count.tried + count.discarded
+    let place = made - entries.count
+    if place >= 0, let states { return .choices(Choices(states.next)) }
+    if place >= 0, let every { return .choices(every[place]) }
+    return .random(seed: run.seed, index: made)
+  }
+
   /// Whether a try is left after those `count` says were made: always, but where every value
-  /// runs, until every value has.
+  /// runs, until every value has, or every state until each is visited.
   func more(after count: Count) -> Bool {
-    every.map { all in count.tried + count.discarded < entries.count + all.count } ?? true
+    let made = count.tried + count.discarded
+    if let states { return made < entries.count || !states.done }
+    return every.map { all in count.tried + count.discarded < entries.count + all.count } ?? true
   }
 
   /// The next try's source, after the tries `count` says were made, while there are `more`: from
@@ -207,6 +233,7 @@ struct Sources {
   mutating func next(after count: Count) -> Source {
     let made = count.tried + count.discarded
     if made < entries.count { return .replay(entries[made].choices) }
+    if let states { return .replay(states.next) }
     guard let every else {
       let climbing = targeting.started && count.tried >= limit / 4
       return climbing ? .replay(targeting.next()) : .random(stream.next())
