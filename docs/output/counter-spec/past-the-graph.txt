@@ -5,7 +5,7 @@
     did     i = 0
     differs i 4 → 0
   
-  theCounterFollowsItsSpecPastTheGraph() failed after 6 tries (seed 0x5eed)
+  theCounterFollowsItsSpecPastTheGraph() failed after 5 tries (seed 0x5eed)
     shrunk steps:
       1. increment()
       2. increment()

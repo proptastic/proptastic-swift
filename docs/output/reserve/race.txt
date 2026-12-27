@@ -6,7 +6,7 @@
     differs reserved 15 → 30 · status[B] rejected → approved
     keeps   invariants Within, Accounted
   
-  aCheckThenExecuteDeskDoesnt() failed after 1 try (seed 0x5eed)
+  aCheckThenExecuteDeskDoesnt() failed after 6 tries (seed 0x5eed)
     shrunk steps:
       1. reserve("A")
       2. reserve("B")    ← position 80, reserved 30, A approved, B approved

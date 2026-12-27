@@ -21,7 +21,7 @@ func spendingUpTo(over: Int64) -> Steps<Purse> {
       try await failure(forAll(spendingUpTo(over: 1))) == """
         invariant "never in debt" broke after step 1: spend(1)
 
-        aStepDrawsFromTheDomainTheStateGivesOnceItsPreconditionHolds() failed after 1 try \
+        aStepDrawsFromTheDomainTheStateGivesOnceItsPreconditionHolds() failed after 2 tries \
         (seed 0x5eed)
           shrunk steps: 1. spend(1)
                 pin it: .example(step("spend", 1 as Int64))  // typed pins come from @StepBuilder

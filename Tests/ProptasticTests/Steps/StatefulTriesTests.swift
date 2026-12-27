@@ -213,22 +213,22 @@ final class Runs: @unchecked Sendable {
   }
 
   /// The guides' race: three orders of 15 can all pass a check that forgets what's reserved, from
-  /// 70 of a limit of 100. A try finds it about once in 300, so the default finds it from every
-  /// seed, and 100 tries from fewer than half.
-  @Test func theDefaultFindsTheRaceThatAHundredTriesMiss() async {
+  /// 70 of a limit of 100. A try finds it about once in 110, so the default finds it from every
+  /// seed, and 40 tries from fewer than half.
+  @Test func theDefaultFindsTheRaceThatFortyTriesMiss() async {
     let unshrunk = Launch(environment: ["PROPTASTIC_SHRINK": "false"])
-    var foundInAHundred = 0
+    var foundInForty = 0
     for seed in UInt64(1)...20 {
       let byDefault = await reported { reporting in
         await forAll(theRace()).seed(seed).check(reporting: reporting, launch: unshrunk)
       }
       #expect(byDefault.count == 1, "seed \(seed)")
-      let hundred = await reported { reporting in
-        await forAll(theRace()).seed(seed).tries(100).check(reporting: reporting, launch: unshrunk)
+      let forty = await reported { reporting in
+        await forAll(theRace()).seed(seed).tries(40).check(reporting: reporting, launch: unshrunk)
       }
-      foundInAHundred += hundred.count
+      foundInForty += forty.count
     }
-    #expect(foundInAHundred < 10)
+    #expect(foundInForty < 10)
   }
 }
 

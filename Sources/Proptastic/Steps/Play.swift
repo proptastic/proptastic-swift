@@ -101,6 +101,7 @@ private final class Upcoming<S> {
     self.steps = steps
     _ = script.lent?.open(.draw)
     _ = script.lent?.open(.steps)
+    script.lent?.startSwarm()
   }
 
   /// The next step, on `state` and the handles in `pool`: nil once the run's steps are done.
@@ -125,9 +126,9 @@ private final class Upcoming<S> {
     script.played += 1
     let span = source.open(.step, from: flag)
     defer { source.close(span) }
-    let kind = steps.kinds[Int(source.choice(UInt64(steps.kinds.count - 1)))]
+    let kind = steps.kinds[source.step(of: steps.kinds.count)]
     guard kind.allows(drawing.state) else { return .skipped }
-    return .step(kind.draw(source, drawing))
+    return .step(kind.drawn(from: source, drawing))
   }
 }
 

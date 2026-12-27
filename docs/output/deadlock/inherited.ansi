@@ -1,7 +1,7 @@
 ✘ Test theInheritedDeskNeverDeadlocks() recorded an issue at DeadlockTests.swift:109:1: Issue recorded
 ↳ deadlock: thread 1 holds "London", waits for "NewYork"; thread 2 holds "NewYork", waits for "London"
   
-  [1mtheInheritedDeskNeverDeadlocks()[0m [1;31mfailed[0m after 5 tries (seed [36m0x2[0m)
+  [1mtheInheritedDeskNeverDeadlocks()[0m [1;31mfailed[0m after 3 tries (seed [36m0x2[0m)
     shrunk steps:
       thread 1                                thread 2
       1. move("London", "NewYork", 1)

@@ -206,6 +206,12 @@ struct Kind<S> {
   /// How many steps it counts as for the tries: 1, or the cases steps given as values pick between.
   var cases = 1
 
+  /// The step drawn from `source`, its value, where the steps are given as values, one of the cases
+  /// the run keeps.
+  func drawn(from source: Source, _ drawing: StepDrawing<S>?) -> DrawnStep<S> {
+    source.drawingStep(cases: cases) { draw(source, drawing) }
+  }
+
   /// The step at `index`, named and pinned as `name` says, that draws its arguments from
   /// `arguments`, each in a span of its own, and takes them as `take` does, each handle among them
   /// its value.

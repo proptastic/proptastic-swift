@@ -25,7 +25,7 @@ public struct Elements<T>: Domain, Refusing {
 
   /// The value at the index a choice picks, each index as likely at random.
   public func draw(_ source: Source) -> T {
-    values[Int(source.even(UInt64(values.count - 1)))]
+    values[Int(source.pick(among: values.count) { _ in 1 })]
   }
 }
 
@@ -92,7 +92,7 @@ public struct OneOf<Value>: Domain, Refusing {
   public func draw(_ source: Source) -> Value {
     let variant = source.open(.variant)
     defer { source.close(variant) }
-    var pick = source.even(parts.reduce(0) { total, part in total + part.weight } - 1)
+    var pick = source.pick(among: parts.count) { at in parts[at].weight }
     var at = 0
     while pick >= parts[at].weight {
       pick -= parts[at].weight

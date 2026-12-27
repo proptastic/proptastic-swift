@@ -82,7 +82,7 @@ final class Reports: @unchecked Sendable {
         """
         invariant "never overdrawn" broke after step 2: withdraw(2, "alice")
 
-        aFailureOfTypedStepsPinsThemAsTheirFunctionsWithNoNote() failed after 1 try (seed 0x5eed)
+        aFailureOfTypedStepsPinsThemAsTheirFunctionsWithNoNote() failed after 5 tries (seed 0x5eed)
           shrunk steps:
             1. deposit("alice", 1)
             2. withdraw(2, "alice")    ← [(key: "alice", value: -1)]
