@@ -59,8 +59,8 @@ extension Source {
   /// Which of `count` a run keeps: each as a coin falls, and at least one.
   private func keeping(_ count: Int) -> [Bool] {
     var kept = (0..<count).map { _ in lean(0.5, 1) != nil }
-    if !kept.contains(true) {
-      kept[lean(1, count) ?? 0] = true
+    if !kept.contains(true), let one = lean(1, count) {
+      kept[one] = true
     }
     return kept
   }
