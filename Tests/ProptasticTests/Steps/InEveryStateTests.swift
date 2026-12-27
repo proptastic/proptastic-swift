@@ -193,6 +193,15 @@ private func told<S>(_ stateful: StatefulProperty<S>, launch: Launch = [:]) asyn
     #expect(lines.all.allSatisfy { line in line.contains(" passed in every state: 4,") })
   }
 
+  @Test func howOftenALabelCameUpIsExact() async {
+    // Two of the four runs look: too few to be sure of, were they drawn at random.
+    let look = steps { Cell() }.step("look") { _ in require(10, true, "looked") }
+    let (lines, issues) = await told(
+      forAll(look).inEveryState(\.number), launch: ["PROPTASTIC_INCOMPLETE": "fail"])
+    #expect(issues == [])
+    #expect(lines.count == 1)
+  }
+
   @Test func aFailureInTheLongestRunIsSaidBeforeTheLimitItReached() async throws {
     let count = steps { Cell() }
       .step("add", booleans()) { cell, on in
@@ -208,6 +217,7 @@ private func told<S>(_ stateful: StatefulProperty<S>, launch: Launch = [:]) asyn
     let count = steps { Cell() }.step("add") { cell in cell.number += 1 }
     // Two runs of no steps, and one for each state after the first.
     #expect(stopped(count, most: 10, \.number).contains("states so far: 9\n"))
+    #expect(stopped(count, most: 2, \.number).contains("states so far: 1\n"))
   }
 
   @Test func aRunOfTheMostStepsEndsWithoutSayingSo() throws {
@@ -269,15 +279,18 @@ private func told<S>(_ stateful: StatefulProperty<S>, launch: Launch = [:]) asyn
     }
     #expect(values == [.choices(try choices("0/1")), .choices(try choices("1/1"))])
     let runs = try await named { package, look in
-      let press = steps { Cell() }.step("press") { cell in
-        cell.flag.toggle()
-        look()
-      }
+      let press = steps { Cell() }.step("press") { cell in cell.flag.toggle() }
+        .invariant("looks") { _ in
+          look()
+          return true
+        }
       await forAll(press).inEveryState(\.flag)
         .check(reporting: Reporting { _ in }, keeping: package.origin, launch: [:])
     }
-    let first = try #require(runs.first)
-    #expect(first == .choices(try choices("1/1")))
+    // The two runs of no steps, then one that presses: the state at its start, and after it.
+    let press = try choices("1/1")
+    let none = Trying.choices(Choices([]))
+    #expect(runs.prefix(4) == [none, none, .choices(press), .choices(press)])
   }
 
   @Test func itTakesNoThreads() async {

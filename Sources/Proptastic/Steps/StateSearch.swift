@@ -226,10 +226,11 @@ struct StateSearch {
 
   /// Every state's first other run, then every state's second, and so on.
   var toCompare: [(place: Int, which: Int)] {
-    let all = states.indices.flatMap { place in
-      states[place].others.indices.map { which in (place: place, which: which) }
+    let most = states.map(\.others.count).reduce(0, max)
+    return (0..<most).flatMap { which in
+      states.indices.filter { place in states[place].others.indices.contains(which) }
+        .map { place in (place: place, which: which) }
     }
-    return all.sorted { one, other in (one.which, one.place) < (other.which, other.place) }
   }
 
   /// Goes on to the next of the other runs, if there is one and there are runs left.
@@ -279,7 +280,7 @@ struct StateSearch {
   private mutating func showed(_ shown: Unlike, _ to: Int?) throws(Stopped) {
     var unlike = shown
     unlike.left.removeFirst()
-    unlike.shown.append(Went(taken: to == nil ? [] : places.steps, to: to))
+    unlike.shown.append(Went(taken: places.steps, to: to))
     at = .showing(unlike)
     guard unlike.left.isEmpty else { return }
     let split = unlike.one.runs.count

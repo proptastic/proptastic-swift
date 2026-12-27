@@ -29,11 +29,9 @@ extension Run {
     -> Bool
   {
     if case .failed = ending { return true }
-    guard sources.states != nil, count.tried + count.discarded >= sources.entries.count else {
-      return true
-    }
+    guard count.tried + count.discarded >= sources.entries.count else { return true }
     do throws(StateSearch.Stopped) {
-      try sources.went(source.taken, ended: ending.ran)
+      try sources.went(source, ended: ending.ran)
       return true
     } catch {
       inconclusive(.states, [], after: count.made, error.message(shown, width: width))

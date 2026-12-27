@@ -203,10 +203,10 @@ struct Sources {
     limit = entries.count + StateSearch.limit
   }
 
-  /// The search told how the run it asked for went, `drawn`, and whether it `ended` or its draw
-  /// was discarded.
-  mutating func went(_ drawn: [Choice], ended: Bool) throws(StateSearch.Stopped) {
-    try states?.went(drawn, ended: ended)
+  /// The search, if there is one, told how the run it asked for went, on `source`, and whether it
+  /// `ended` or its draw was discarded.
+  mutating func went(_ source: Source, ended: Bool) throws(StateSearch.Stopped) {
+    try states?.went(source.taken, ended: ended)
   }
 
   /// How the running file names the next try: by the seed and its number, or, for one of every
@@ -222,8 +222,7 @@ struct Sources {
   /// Whether a try is left after those `count` says were made: always, but where every value
   /// runs, until every value has, or every state until each is visited.
   func more(after count: Count) -> Bool {
-    let made = count.tried + count.discarded
-    if let states { return made < entries.count || !states.done }
+    if let states { return !states.done }
     return every.map { all in count.tried + count.discarded < entries.count + all.count } ?? true
   }
 
