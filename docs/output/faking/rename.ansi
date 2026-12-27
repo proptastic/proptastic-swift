@@ -1,0 +1,8 @@
+✘ Test theFakeDoesWhatTheRealDiskDoes() recorded an issue at FakeDiskTests.swift:149:1: Issue recorded
+↳ Expectation failed: (answers.fake → "worked") == (answers.real → "refused")
+  step 1 failed: rename("watchlist", "watchlist")
+  
+  [1mtheFakeDoesWhatTheRealDiskDoes()[0m [1;31mfailed[0m after 1 try (seed [36m0x5eed[0m)
+    shrunk steps: 1. rename("watchlist", "watchlist")
+          [2mpin it:[0m [36m.example(step("rename", "watchlist", "watchlist"))[0m[2m  // typed pins come from @StepBuilder[0m
+           [2mrerun:[0m [36mPROPTASTIC_SEED=0x5eed swift test --filter 'StepsTests.FakeDiskFailingTests/theFakeDoesWhatTheRealDiskDoes\('[0m
