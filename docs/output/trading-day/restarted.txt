@@ -1,7 +1,7 @@
 ✘ Test aDeskRestartedAsNewDoesnt() recorded an issue at TradingDayTests.swift:133:1: Issue recorded
 ↳ invariant "within the limit" broke after step 5: fill("B")
   
-  aDeskRestartedAsNewDoesnt() failed after 2 tries (seed 0x5eed)
+  aDeskRestartedAsNewDoesnt() failed after 27 tries (seed 0x5eed)
     shrunk steps:
       1. reserve("A")
       2. restart()

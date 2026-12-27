@@ -4,7 +4,7 @@
     on the model:   withdraw(1) → true, then withdraw(100) → false
     not a race: one at a time, the code gives these answers too, and the model doesn't
   
-  [1mwithdrawalsAtOnceFollowAPlainAccount()[0m [1;31mfailed[0m after 2 tries (seed [36m0x90[0m)
+  [1mwithdrawalsAtOnceFollowAPlainAccount()[0m [1;31mfailed[0m after 1 try (seed [36m0x90[0m)
     shrunk steps:
       first
       1. withdraw(1)

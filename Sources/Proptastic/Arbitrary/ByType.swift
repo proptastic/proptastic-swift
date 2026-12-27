@@ -89,7 +89,7 @@ public final class ByType {
     }
     let ending = deep >= deepest ? cases.filter { each in !reachesBack(each.holds) } : cases
     let picked = ending.isEmpty ? cases : ending
-    let one = picked[Int(source.even(UInt64(picked.count - 1)))]
+    let one = picked[Int(source.pick(among: picked.count) { _ in 1 })]
     place = .newCase
     return one.draw(source, self)
   }

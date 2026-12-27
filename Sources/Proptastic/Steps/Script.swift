@@ -63,13 +63,14 @@ struct StepsDomain<S>: Domain {
   func draw(_ source: Source) -> Script<S> {
     let span = source.open(.steps)
     defer { source.close(span) }
+    source.startSwarm()
     var drawn: [DrawnStep<S>] = []
     while drawn.count < mostSteps {
       let flag = source.mark
       guard source.flag(another) else { break }
       let step = source.open(.step, from: flag)
-      let pick = Int(source.choice(UInt64(steps.kinds.count - 1)))
-      drawn.append(steps.kinds[pick].draw(source, nil))
+      let pick = source.step(of: steps.kinds.count)
+      drawn.append(steps.kinds[pick].drawn(from: source, nil))
       source.close(step)
     }
     return Script(steps: drawn)

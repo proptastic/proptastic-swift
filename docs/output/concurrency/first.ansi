@@ -5,7 +5,7 @@
     one at a time:  withdraw(1) → true, then withdraw(1) → false
     thread 1's withdraw(1) → true began before thread 2's withdraw(1) and ended after it
   
-  [1mwithdrawalsFromAnEmptyAccountKeepTheBooks()[0m [1;31mfailed[0m after 13 tries (seed [36m0x90[0m)
+  [1mwithdrawalsFromAnEmptyAccountKeepTheBooks()[0m [1;31mfailed[0m after 34 tries (seed [36m0x90[0m)
     shrunk steps:
       first
       1. deposit(1)

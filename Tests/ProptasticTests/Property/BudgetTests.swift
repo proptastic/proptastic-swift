@@ -131,7 +131,7 @@ struct Heard {
   /// The steps have a bug that this seed's first try, the one that runs, doesn't reach.
   @Test func aStatefulTestsRunsStopOnTheBudget() async {
     let said = await said { reporting in
-      await forAll(purse()).seed(1).check(reporting: reporting, launch: budgeted("0s"))
+      await forAll(purse()).seed(8).check(reporting: reporting, launch: budgeted("0s"))
     }
     #expect(said.issues.isEmpty)
     #expect(
