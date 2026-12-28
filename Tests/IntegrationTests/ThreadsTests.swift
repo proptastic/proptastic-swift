@@ -277,6 +277,12 @@ func deposits() -> Steps<Account> {
   @Test func idleThreadsPastTheMostKeptEnd() throws {
     let pool = Hands(most: 2)
     let hands = pool.hands(4)
+    // Each has run something and waits for more, so one retired ends only if it's woken: one still
+    // starting would see it's retired without.
+    let ran = DispatchSemaphore(value: 0)
+    for hand in hands { hand.run { ran.signal() } }
+    for _ in hands { ran.wait() }
+    Thread.sleep(forTimeInterval: 0.05)
     pool.kept(hands, left: [])
     #expect(pool.count == 2)
     let ended = (0..<200).contains { _ in
