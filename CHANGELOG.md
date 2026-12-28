@@ -9,6 +9,98 @@ written for it in `release-notes/`.
 What's merged since the last release waits in [`changes/`](changes/), one file for each entry,
 until the next release gathers it here.
 
+## 1.4.0 (2026-12-28)
+
+### Additions
+
+- **A stateful test can visit every state of a small model.** `.inEveryState { … }` takes every step
+  from every state, in place of random runs, and a pass says so: `passed in every state: 90, the
+  furthest 7 steps in`. The first failure takes the fewest steps there are. Say what the next step
+  depends on, as a value that can be compared; the test fails if that leaves something out, or if
+  there are too many states to visit. `.omnistatewise { … }` is the same by another name (decision
+  223).
+
+### Changes
+
+- **Steps written as an enum get tries for each case.** A stateful property makes 500 tries for
+  each step it can take, but steps given as values, `steps(Accounts.init, any(Operation.self))`,
+  counted as one step however many cases the enum has, so such a test made 1,000 tries where the
+  same steps by name made 500 each. Each case its domain picks between now counts: an `@Arbitrary`
+  enum's, `oneOf`'s parts, the cases among `elements`. A test of three or more makes more tries, so
+  takes longer and can find a failure it missed; `.tries(…)` still wins. An enum whose `Arbitrary`
+  is written by hand still counts as one.
+- **Stateful tests find bugs that need one step many times over.** Each try picked its steps from
+  all of them, so a run of nothing but `put`, long enough to fill a buffer, hardly ever came up. Now
+  a quarter of the runs leave some steps out, each kept or not as a coin falls. A buffer that breaks
+  at its ninth item, seldom found before, is found from every seed tried; a bug that needs every
+  step takes at most a third more tries. A stateful seed draws other runs than it did; saved
+  failures, corpus entries and pins replay as before (decision 222).
+
+### Fixes
+
+- **Large numbers that overflow when added shrink to the smallest pair.** Two `UInt64`s whose sum
+  goes past `UInt64.max` could stop at two huge numbers, as shrinking ran out of tries on small
+  gains. It now ends at `1, UInt64.max`, whichever seed found it. Such a failure's counterexample
+  changes, and so does its id (decision 212).
+- **A budget no longer lets a property pass without a try.** Where `PROPTASTIC_BUDGET` ran out
+  before the first try, as a short one could on a busy machine, the property passed having checked
+  nothing. At least one try now always runs (decision 213).
+- **Big numbers shrink to the smallest that fails.** An `Int128` that had to stay under 1,000 could
+  stop at a number like `9223372036854774840`, as shrinking ran out of tries stepping down two at a
+  time. It now ends at 1,000, whichever seed found it. A value found at an edge also shrinks sooner
+  beside other large numbers. Such a failure's counterexample changes, and so does its id
+  (decision 215).
+- **A failed `#expect` shows its values under Swift 6.4 (Xcode 27).** A report said
+  `Expectation failed: paid == total`, as Swift Testing now prints the values apart from it. It
+  says `(paid → 0) == (total → 1)` again.
+- **An `XCTAssert…` that fails in a property leads with its own message under Swift 6.4.** The
+  report started with `Issue recorded`, which Swift Testing now says of each XCTest failure beside
+  the failure itself.
+- **On Swift 6.4, a failing `#expect` in an XCTest property isn't called lost.** The failure told
+  you to use an `XCTAssert…` or a throw, as the test would pass otherwise. From 6.4 it fails, so
+  the advice is left out there.
+- **Two numbers that start at different minimums shrink to the smallest pair.** One from 1 and one
+  from 0 that overflow when added could stop at two huge numbers, as shrinking only moved an amount
+  between numbers with the same range. It now also does where both have the same type and the same
+  maximum and neither goes below 0. Such a failure's counterexample changes, and so does its id
+  (decision 216).
+- **A counterexample no longer says `_` for a value where part of it mattered.** An array of
+  versions, each made from a major and a minor number by `domain(…)`, could print `[_]` when only
+  the minor didn't matter, though `["0.0"]` passes. It prints `["1.0"]` now (decision 217).
+- **`fuzz` names an input that never returns.** A check that looped for ever held its search until the
+  time ran out, and without `--for` it never ended, with nothing said of the input. Now an input
+  that runs for more than a second ends the search: it's written to `fuzz/hang-<hash>` in
+  proptastic's directory, and `fuzz` says which property it was and goes on with the others, as on
+  Java. Steps on threads and on tasks keep their own 10 seconds.
+- **A property that fails with no counterexample is recorded.** One that failed a health check,
+  gave up, or never reached a case it had to check wrote no event, so a tool saw nothing, or the
+  event of an earlier run. It now writes `property-inconclusive`, with why, how far the tries got
+  and the whole message, which `proptastic run` shows as a failed property.
+- **A thread failure whose steps never overlapped says why it can still fail.** It ended with `no two
+  of the threads' steps overlapped`, which reads as no race at all. It now goes on to say that the
+  steps ended otherwise when run again in that order, so they use something outside their state,
+  such as what every run shares, a clock, a random number or the thread they run on (decision 219).
+- **A counterexample drawn by its type says which part didn't matter.** For an `@Arbitrary` type,
+  `any([Line].self)` prints `[Line(quantity: _, gift: true)]` where only `gift` made it fail; it
+  printed `quantity: 0`, as if that mattered too. A `domain(…)` already did this. Such a value also
+  shrinks as a hand-written one does, so a few counterexamples may change (decision 108).
+- **A step is picked as often wherever it's declared.** With more than four steps, a stateful test
+  picked the first four more than the rest, so a bug in the steps declared last could take many
+  times the tries to find. Each is now as likely as another (decision 222).
+- **A crash under `.exhaustively()` replays the value that crashed.** The next run looked for the
+  crash among random tries, so it replayed another value, or found no crash at all. A try that no
+  seed draws is now kept by its own choices.
+
+### Internal
+
+- **Numbers are checked against the contract's own model.** The contract says how a failure writes a
+  number at its type's bound, `UInt64.max`, and that rule is now also a program with its promises
+  proved. CI draws 10,000 numbers of each of the 12 types, half at the rule's edges, and compares.
+- **Scenario C11, `assume` in a step.** The contract's new scenario pins a run whose first step
+  assumes and doesn't hold: the step is skipped, the run goes on, and the failure lists the two
+  steps taken. The conformance test's masks now take a fact stacked under its key, as a stateful
+  failure prints it.
+
 ## 1.3.0 (2026-12-24)
 
 ### Additions
