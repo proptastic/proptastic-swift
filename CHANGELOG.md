@@ -9,7 +9,7 @@ written for it in `release-notes/`.
 What's merged since the last release waits in [`changes/`](changes/), one file for each entry,
 until the next release gathers it here.
 
-## 1.4.0 (2026-12-28)
+## 1.4.0 (2027-01-01)
 
 ### Additions
 
@@ -19,6 +19,9 @@ until the next release gathers it here.
   depends on, as a value that can be compared; the test fails if that leaves something out, or if
   there are too many states to visit. `.omnistatewise { … }` is the same by another name (decision
   223).
+- **A search of every state can be given more runs.** `.inEveryState { … }.limit(1_000_000)` visits
+  a model that 100,000 runs, the limit unless it says, don't cover. The failure that runs out names
+  it.
 
 ### Changes
 
@@ -35,6 +38,19 @@ until the next release gathers it here.
   at its ninth item, seldom found before, is found from every seed tried; a bug that needs every
   step takes at most a third more tries. A stateful seed draws other runs than it did; saved
   failures, corpus entries and pins replay as before (decision 222).
+- **A long search of every state is far faster, and holds far less.** Past 100,000 runs,
+  `.inEveryState(…)` has a run walk on to the next step not yet taken, in place of starting another:
+  a shop of up to 100 gold, 80,601 states, takes two and a half minutes and 160 MB, where it ran out
+  of memory past 9 GB. It visits the same states, and a failure still takes the fewest steps
+  (decision 225).
+- **A passing property takes a fraction of the time.** In a debug build, as `swift test` makes, 100
+  tries of a list of integers take 6 ms in place of 150, a filtered integer 4 ms in place of 137, a
+  string 6 ms in place of 50 and an integer 3 ms in place of 11. A pass counted its draws' values
+  one by one to see whether `.exhaustively()` could check them all; now the first few say when
+  there are too many. A project's other properties no longer slow each one down: with 300, each
+  read them all again, 160 ms. The same seed draws the same values.
+- **A stateful test writes its steps out only when it fails.** Each step was written as text as it
+  was taken, though a passing run shows none: 20,000 random runs take 0.9 seconds, from 1.9.
 
 ### Fixes
 
@@ -100,6 +116,10 @@ until the next release gathers it here.
   assumes and doesn't hold: the step is skipped, the run goes on, and the failure lists the two
   steps taken. The conformance test's masks now take a fact stacked under its key, as a stateful
   failure prints it.
+- **`just bench` times a property's run.** It runs the scenarios every edition of proptastic times by
+  the same names, each in a process of its own, and prints its first check and the median of those
+  after it. `just bench list` picks some, `--release` builds optimised and `--slow` adds those that
+  take minutes.
 
 ## 1.3.0 (2026-12-24)
 

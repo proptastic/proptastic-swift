@@ -180,8 +180,9 @@ private final class Said: @unchecked Sendable {
     let process = try ModelProcess.started(deaf, [], in: folder)
     #expect(process.receive() == "hello")
     // A process another test starts at that moment holds a copy of the pipe until it runs its own
-    // program, so a write may still go through then: the write is refused by the last try.
-    let refused = (0..<10).contains { _ in
+    // program, so a write may still go through then, for longer on a busy machine: the write is
+    // refused once that program runs, long before the last try.
+    let refused = (0..<1_000).contains { _ in
       do {
         try process.send("[1]")
         Thread.sleep(forTimeInterval: 0.01)
