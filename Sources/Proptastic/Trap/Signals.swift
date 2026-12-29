@@ -141,6 +141,9 @@ final class Watch: @unchecked Sendable {
   private let armed: UnsafeMutablePointer<Armed>
   /// How many of the choices the try has drawn are in the file, and where they end.
   private var drew = (count: 0, end: 0)
+  /// How many times it has cut the file short, which takes as long as three writes: only where the
+  /// text it writes ends before the last did.
+  private(set) var cuts = 0
 
   /// Watches the property at `at`, `fileID:line`, its file `file`, saying `message` should a try
   /// trap; nil when the file can't be opened, as files never fail a test.
@@ -187,7 +190,10 @@ final class Watch: @unchecked Sendable {
   private func write(_ text: [UInt8], at start: Int) {
     let end = off_t(start + text.count)
     _ = pwrite(handle.fileDescriptor, text, text.count, off_t(start))
-    if end < armed.pointee.end { _ = ftruncate(handle.fileDescriptor, end) }
+    if end < armed.pointee.end {
+      _ = ftruncate(handle.fileDescriptor, end)
+      cuts += 1
+    }
     armed.pointee.end = end
   }
 

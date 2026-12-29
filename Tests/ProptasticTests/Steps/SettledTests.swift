@@ -58,10 +58,23 @@ private final class Box: CustomDebugStringConvertible {
       taken += 1
       if taken == 2 { throw Full() }
     }
-    let issues = Seen()
-    await forAll(empties).check(reporting: Reporting(say: issues.add), launch: [:])
-    let said = issues.all.first ?? "it passed"
+    let said = await failure(of: empties)
     #expect(said.contains("1. empty(a box of 0)") && !said.contains("a box of -1"), "\(said)")
+    // Beside a flag, which stays as drawn.
+    let fills = steps { 0 }.step("fill", boxes, booleans()) { taken, box, _ in
+      box.number = -1
+      taken += 1
+      if taken == 2 { throw Full() }
+    }
+    let beside = await failure(of: fills)
+    #expect(beside.contains("1. fill(a box of 0, false)"), "\(beside)")
+    #expect(!beside.contains("a box of -1"), "\(beside)")
+  }
+
+  private func failure(of steps: Steps<Int>) async -> String {
+    let issues = Seen()
+    await forAll(steps).check(reporting: Reporting(say: issues.add), launch: [:])
+    return issues.all.first ?? "it passed"
   }
 }
 

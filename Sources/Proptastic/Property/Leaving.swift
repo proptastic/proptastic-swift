@@ -216,7 +216,7 @@ struct Sources {
     guard var search = states else { return (ending, 0) }
     defer { states = search }
     if case .failed(let fault) = ending {
-      let ways = try search.failed(source.drawn, fault)
+      let ways = search.failed(source.drawn, fault)
       return (ways > 0 ? nil : ending, ways)
     }
     if let broken = search.broken { return (.failed(broken), 0) }
@@ -271,11 +271,8 @@ struct Sources {
   /// A try that drew from `source` passed: counted in `count`, and among those `drawn` where it
   /// was drawn afresh, and kept with the tries that ran.
   mutating func passed(_ count: inout Count, on source: Source) {
-    if following || source.afresh {
-      let passed = found(after: count, on: source)
-      if following { ran.append(passed) }
-      if source.afresh { atRandom.append(passed) }
-    }
+    if following { ran.append(found(after: count, on: source)) }
+    if source.afresh { atRandom.append(found(after: count, on: source)) }
     count.tried += 1
     drawn += source.afresh ? 1 : 0
   }

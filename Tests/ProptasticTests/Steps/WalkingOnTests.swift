@@ -66,7 +66,7 @@ private func told(_ search: inout StateSearch, _ made: Made, _ tries: inout Int)
   throws(StateSearch.Stopped) -> Found?
 {
   if case .failed(let fault) = made.ending {
-    let ways = try search.failed(made.source.drawn, fault)
+    let ways = search.failed(made.source.drawn, fault)
     tries += ways
     let said = "\(fault.message) on \(made.source.choices)"
     return ways > 0 ? nil : Found(said: said, passed: false, tries: tries)
@@ -191,12 +191,42 @@ private func generated(_ seed: Int, hidden: Bool) -> (steps: Steps<Spot>, table:
   return (steps, table)
 }
 
+/// Seven places, two ways on from each, then as many picks as the steps so far allow, which the
+/// place doesn't show: `most` after each number of steps, by its remainder of 4. `pick` stays there.
+private func picking(_ seed: Int) -> (steps: Steps<Spot>, most: [Int]) {
+  var random = SplitMix64(seed: UInt64(seed))
+  let to = (0..<14).map { _ in Int(random.next() % 7) }
+  let most = (0..<4).map { _ in Int(random.next() % 3) }
+  let picks = steps { Spot() }
+    .step("go", integers(Int.self).atLeast(0).atMost(1)) { at, way in
+      at.place = to[2 * at.place + way]
+      at.steps += 1
+    }
+    .step(
+      "pick",
+      fromState { (at: Spot) in
+        integers(Int.self).atLeast(0).atMost(most[at.steps % 4])
+      }
+    ) { _, _ in }
+  return (picks, most)
+}
+
 /// `count` switches, each set on or off, as the bits of a number.
 private func switches(_ count: Int) -> Steps<Int> {
   steps { 0 }
     .step("set", integers(Int.self).atLeast(0).atMost(count - 1), booleans()) { set, at, on in
       set = on ? set | 1 << at : set & ~(1 << at)
     }
+}
+
+/// A ring of six states, two ways on from each to the next, whose `odd`th step, of all the runs',
+/// stays where it is.
+private func sticking(_ odd: Int) -> Steps<Int> {
+  let taken = Seen()
+  return steps { 0 }.step("on", booleans()) { at, _ in
+    taken.add("")
+    if taken.all.count != odd { at = (at + 1) % 6 }
+  }
 }
 
 /// Runs of `.inEveryState { … }` that walk on, which find what runs from the start do (decision
@@ -319,15 +349,6 @@ private func switches(_ count: Int) -> Steps<Int> {
   }
 
   @Test func aRunThatStraysOnceIsSentAgain() {
-    // A ring of six states, two ways on from each to the next, whose `odd`th step, of all the
-    // runs', stays where it is.
-    func sticking(_ odd: Int) -> Steps<Int> {
-      let taken = Seen()
-      return steps { 0 }.step("on", booleans()) { at, _ in
-        taken.add("")
-        if taken.all.count != odd { at = (at + 1) % 6 }
-      }
-    }
     // How many of the 149 end as with no stray, and the runs they took to find it did: with a
     // limit for them all, with one that's soon reached, and with as many as visiting takes.
     for (most, passes, more) in [
@@ -361,6 +382,64 @@ private func switches(_ count: Int) -> Steps<Int> {
     let other = searched(generated(0, hidden: true).steps, after: 0, \.place).found.said
     #expect(other.contains("two(0), then two(0) → 0\n"), "\(other)")
     #expect(other.contains("another:\n    one(0), two(0), then two(0) → 3\n"), "\(other)")
+  }
+
+  @Test func aRunSaidToHaveNoSuchStepHasNone() throws {
+    var none = 0
+    for seed in 0..<40 {
+      let (steps, most) = picking(seed)
+      let said = searched(steps, after: 0, \.place).found.said
+      // The line that says what's wrong, then the runs.
+      let lines = said.split(separator: "\n").dropFirst()
+      let runs = lines.filter { line in line.contains(", then ") }
+      guard runs.contains(where: { run in run.hasSuffix("has no such step to take") }) else {
+        continue
+      }
+      none += 1
+      let last = try #require(
+        runs.compactMap { run in run.split(separator: ", then pick(").last }
+          .compactMap { pick in Int(pick.prefix { digit in digit != ")" }) }.only)
+      for run in runs {
+        let goes = run.split(separator: "go(").count - 1
+        let has = !run.hasSuffix("has no such step to take")
+        #expect(has == (last <= most[goes % 4]), "model \(seed): \(said)")
+      }
+    }
+    #expect(none > 20)
+  }
+
+  @Test func theShortestRunIsShownOnlyWhereItReachesTheState() {
+    func choice(_ value: UInt64) -> Choice { Choice(value: value, bound: 9) }
+    let shortest = StateSearch.Reaching(choices: [], steps: 0)
+    let longer = StateSearch.Reaching(choices: [choice(2)], steps: 1)
+    let one = StateSearch.Differing(from: shortest, step: [choice(3)])
+    let another = StateSearch.Differing(from: longer, step: [choice(4)])
+    // The runs shown in the shortest's place, where it ended at `at`, and at `to` with the step it
+    // `drew`.
+    func shown(at: Int, to: Int, drew: UInt64 = 3) -> [[Choice]]? {
+      var unlike = StateSearch.Unlike(state: 5, one, another, longer: (longer, 7))
+      unlike.shown = [.init(taken: [], to: at), .init(taken: ["step"], to: to)]
+      return unlike.lengthened(shortest.then([choice(drew)]))?.left
+    }
+    let instead = [longer.choices, longer.then([choice(3)])] + another.runs
+    #expect(shown(at: 5, to: 7) == nil)
+    #expect(shown(at: 6, to: 7) == instead)
+    #expect(shown(at: 5, to: 8) == instead)
+    #expect(shown(at: 5, to: 7, drew: 4) == instead)
+  }
+
+  @Test func aRunThatStraysWithTheLastRunsStopsAtTheLimit() {
+    // Visiting takes 14 runs; one that strays takes more, to find where.
+    var stopped = 0
+    for most in 1..<30 {
+      for odd in 1..<60 {
+        let found = searched(sticking(odd), most: most, after: 3) { at in at }.found
+        guard found.said.contains("runs didn't reach every state") else { continue }
+        #expect(!found.passed)
+        stopped += 1
+      }
+    }
+    #expect(stopped > 0)
   }
 
   @Test func asManyOthersAreKeptAsThereAreRunsToCompareWhateverTheLimit() throws {

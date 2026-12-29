@@ -130,19 +130,18 @@ private final class Upcoming<S> {
     return reached
   }
 
-  /// Tells a search over every state that follows the run that the step it drew last left it at
-  /// `state`: it may have it draw one more.
+  /// Tells a search over every state that the step the run drew last left it at `state`: one that
+  /// follows the run may have it draw one more.
   func stepped(_ state: S) {
-    guard let source = script.lent, source.followed else { return }
+    guard let source = script.lent else { return }
     steps.stepping?(state, source, from)
   }
 
   /// The run failed. Steps drawn ahead have read the flag that says stop before one fails, so those
-  /// drawn as they go only to be followed do too: the same choices, for the counterexample.
+  /// drawn as they go only to be followed do too: the same choices, for the counterexample. Where a
+  /// draw was refused instead, what the run took ended there, whatever is drawn after.
   func failed() {
-    guard let source = script.lent, !asItGoes, source.rejected == nil,
-      script.played < mostSteps
-    else { return }
+    guard let source = script.lent, !asItGoes, script.played < mostSteps else { return }
     _ = source.flag(another)
   }
 

@@ -48,7 +48,7 @@ final class StateGraph {
   }
 
   /// A step after another.
-  private struct Fork: Hashable {
+  struct Fork: Hashable {
     let before: Int
     let choices: [Choice]
   }
@@ -77,8 +77,8 @@ final class StateGraph {
   private let now: () -> Double
   private var states = [Ways(placed: 0)]
   private var steps = [Step(choices: [], before: 0)]
-  /// The steps after a step but the first found.
-  private var forks: [Fork: Int] = [:]
+  /// The steps after a step but the first found, few where states go on alike.
+  private(set) var forks: [Fork: Int] = [:]
   /// The runs made to visit, each way a run took counted as one.
   private(set) var runs = 0
   private var walk: Walk?
@@ -147,10 +147,11 @@ final class StateGraph {
     states[state].left = false
   }
 
-  /// The step drawn as `choices` after the step `before`, added to the tree if it's new.
+  /// The step drawn as `choices` after the step `before`, added to the tree if it's new. One that
+  /// draws nothing is the tree's root, which has no choices either.
   private func after(_ before: Int, _ choices: [Choice]) -> Int {
     let first = steps[before].after
-    if first != 0, steps[first].choices == choices { return first }
+    if steps[first].choices == choices { return first }
     if first == 0 {
       steps[before].after = steps.count
     } else {

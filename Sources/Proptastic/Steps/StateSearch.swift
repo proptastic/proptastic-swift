@@ -131,11 +131,12 @@ struct StateSearch {
   /// The run of `drawn` failed with `fault`: how many ways it took first, where it was past the way
   /// it was sent to take, so the failure is left for a shorter run to meet; 0 where it's how the
   /// property ends.
-  mutating func failed(_ drawn: [Choice], _ fault: Fault) throws(Stopped) -> Int {
+  mutating func failed(_ drawn: [Choice], _ fault: Fault) -> Int {
     let ways = graph.failed()
-    if ways > 0, case .visiting(let place, _) = at {
+    if case .visiting(let place, _) = at {
       broke = broke ?? (drawn, fault)
-      try goOn(place)
+      // With a run that broke, it ends on that run, not stopped.
+      _ = stopped(from: place)
     }
     return ways
   }
@@ -177,22 +178,31 @@ struct StateSearch {
   /// Goes on from the state at `place` in the order while it has ways left to take, then from the
   /// next that has, or, once there's none, to compare the other runs.
   private mutating func goOn(_ place: Int) throws(Stopped) {
+    if let stopped = stopped(from: place) { throw stopped }
+  }
+
+  /// Goes on as `goOn` does: why it can't, where it ran out of a limit.
+  private mutating func stopped(from place: Int) -> Stopped? {
     var (next, asks) = (place, graph.asks(order[place].state))
     while asks == nil {
       placeFrom(next)
       next += 1
-      guard next < order.count else { return visitedAll() }
+      guard next < order.count else {
+        visitedAll()
+        return nil
+      }
       guard order[next].steps < mostSteps else {
-        return try tooMany(from: next, "the \(mostSteps) steps a run may take", more: "")
+        return tooMany(from: next, "the \(mostSteps) steps a run may take", more: "")
       }
       from = along(path(next))
       asks = graph.asks(order[next].state)
     }
     guard !graph.spent else {
-      return try tooMany(
+      return tooMany(
         from: next, "\(grouped(most)) runs", more: "allow more with .limit(…), ")
     }
     at = asks.map { asks in .visiting(next, asks: asks) }
+    return nil
   }
 
   /// Compares the other runs, every state visited, unless a walk failed, as that's how it ends.
@@ -245,14 +255,14 @@ struct StateSearch {
   /// It ran out of `limit` going on from the state at `place`, unless a walk failed, as that's how
   /// it ends then: what it found, each state as few steps in as the ways taken so far reach it.
   /// `more` says how to allow more of it, where that can be.
-  private mutating func tooMany(from place: Int, _ limit: String, more: String) throws(Stopped) {
-    guard !breaks() else { return }
+  private mutating func tooMany(from place: Int, _ limit: String, more: String) -> Stopped? {
+    guard !breaks() else { return nil }
     var next = place
     while next < order.count {
       placeFrom(next)
       next += 1
     }
-    throw Stopped(
+    return Stopped(
       header: "\(limit) didn't reach every state",
       facts: [
         Fact(key: "states so far", value: grouped(order.count)),
@@ -277,13 +287,15 @@ extension StateSearch {
       enough += counts.count { count in count > rounds }
       rounds += 1
     }
-    var found: [[(to: Int, by: Way)]] = Array(repeating: [], count: rounds)
+    var found: [[Int: Way]] = Array(repeating: [:], count: rounds)
     var seen = Array(repeating: 0, count: order.count)
     eachOther { to, by in
-      if seen[to] < rounds { found[seen[to]].append((to, by)) }
+      if seen[to] < rounds { found[seen[to]][to] = by }
       seen[to] += 1
     }
-    others = found.flatMap { round in round.sorted { one, other in one.to < other.to } }
+    others = found.flatMap { round in
+      round.keys.sorted().compactMap { to in round[to].map { by in (to, by) } }
+    }
   }
 
   /// Tells `found` of each way that isn't the first to where it leads: where that is in the order,

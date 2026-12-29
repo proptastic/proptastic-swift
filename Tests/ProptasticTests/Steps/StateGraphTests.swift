@@ -108,11 +108,13 @@ extension StateGraph {
       for value in 0..<3 { graph.took(state, drew(UInt64(value)), to: state + 1) }
     }
     #expect(graph.steps(0) == [1, 2, 3] && graph.steps(2) == [1, 2, 3])
+    #expect(graph.forks.isEmpty)
     // Others after the same step are found again too.
     graph.took(3, drew(1), to: 4)
     graph.took(4, drew(1), to: 5)
     graph.took(5, drew(2), to: 0)
     #expect(graph.steps(3) == [4] && graph.steps(4) == [4] && graph.steps(5) == [5])
+    #expect(graph.forks.count == 2)
     #expect(graph.choices(graph.step(.init(state: 1, way: 1))) == drew(1))
     #expect(graph.taken(.init(state: 1, way: 2)) && !graph.taken(.init(state: 1, way: 3)))
     #expect(graph.asks(1) == nil)

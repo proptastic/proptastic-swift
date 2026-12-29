@@ -56,6 +56,13 @@ private struct Odd: Encodable {
     #expect(!counter.claim(random: 5, pointed: Pointed(), explain: false).contains("the runs:"))
   }
 
+  @Test func aRunThatFollowsASpecTakesOneWay() throws {
+    var run = try seeded(Reporting { _ in }, [:])
+    #expect(run.mayWalk)
+    run.following = try following("Counter")
+    #expect(!run.mayWalk)
+  }
+
   @Test func eachStepTakenCountsItsActionAndTheEdgeItTook() throws {
     let counter = try following("Counter") { state in (state["i"] ?? 0) <= 2 }
     try counter.started(["i": 0])

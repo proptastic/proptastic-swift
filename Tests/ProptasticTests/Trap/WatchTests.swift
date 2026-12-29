@@ -56,6 +56,17 @@ import Testing
     #expect(ends == (said + said).map { text in off_t(text.utf8.count) })
   }
 
+  @Test func theFileIsCutOnlyWhereATextIsShorter() throws {
+    let file = scratch().appendingPathComponent("test.txt")
+    let watch = try #require(Watch(file: file, at: "A.swift:1", message: ""))
+    let cuts = [12, 7, 7, 345, 6].map { number in
+      watch.around(.example(number)) {}
+      return watch.cuts
+    }
+    #expect(cuts == [0, 1, 1, 1, 2])
+    #expect(contents(file) == "at=A.swift:1\nexample=6\n")
+  }
+
   @Test func whatTheHandlerReadsSaysTheMessageAndWhereCrashedGoes() throws {
     let file = scratch().appendingPathComponent("test.txt")
     let watch = try #require(Watch(file: file, at: "A.swift:1", message: "proptastic: it\n"))
