@@ -170,8 +170,10 @@ struct Sources {
   /// The climbs toward each `target` label's highest score.
   var targeting: Targeting
   /// The tries that ran, in order, for what's followed, judging them once they all ran, to run
-  /// again (decision 110).
+  /// again (decision 110): none where nothing is, as a search over every state makes millions.
   var ran: [Found] = []
+  /// Whether something's followed.
+  private let following: Bool
   /// The random tries that passed, for `nondeterministic` to run again (decision 160).
   var atRandom: [Found] = []
   /// The health checks over the first random draws (decision 46).
@@ -190,6 +192,7 @@ struct Sources {
     let entries = run.kept?.entries() ?? []
     self.entries = entries
     self.every = every
+    following = run.following != nil
     let counted = run.settings.profile != .pr && run.tries > 0
     let random = counted ? run.tries : entries.count + run.tries
     limit = every.map { all in entries.count + all.count } ?? random
@@ -199,15 +202,29 @@ struct Sources {
 
   /// Visits every state, told by `places`, in at most `most` runs, once the corpus's entries ran.
   mutating func visit(_ places: Places, most: Int) {
-    states = StateSearch(places, most: most)
+    states = StateSearch(places, most: most, walksAfter: places.walksAfter)
     limit = entries.count + StateSearch.limit(most)
   }
 
-  /// The search, if there is one, told how the run it asked for went, on `source`, and whether it
-  /// `ended` or its draw was discarded.
-  mutating func went(_ source: Source, ended: Bool) throws(StateSearch.Stopped) {
-    try states?.went(source.taken, ended: ended)
+  /// The search, if there is one, told how the run it asked for went, on `source`, as `ending`
+  /// says: how the run then ends, a failure met on a walk failing it when it's made again; nil where
+  /// it failed past what it was asked for, which the search leaves for a shorter run; and how many
+  /// runs it was past its first, as one that walked on is one for each way it took.
+  mutating func went(_ source: Source, _ ending: Ending) throws(StateSearch.Stopped) -> (
+    ending: Ending?, more: Int
+  ) {
+    guard var search = states else { return (ending, 0) }
+    defer { states = search }
+    if case .failed(let fault) = ending {
+      let ways = search.failed(source.drawn, fault)
+      return (ways > 0 ? nil : ending, ways)
+    }
+    if let broken = search.broken { return (.failed(broken), 0) }
+    return (ending, try search.went(source.taken, ended: ending.ran))
   }
+
+  /// Whether the search failed on a walk, so that's still how it ends, its budget spent.
+  mutating func breaks() -> Bool { states?.breaks() ?? false }
 
   /// How the running file names the next try: by the seed and its number, or, for one of every
   /// value or of every state, which no seed draws, by its choices.
@@ -219,20 +236,26 @@ struct Sources {
     return .random(seed: run.seed, index: made)
   }
 
-  /// Whether a try is left after those `count` says were made: always, but where every value
-  /// runs, until every value has, or every state until each is visited.
+  /// Whether a try is left after those `count` says were made: until as many as there may be were,
+  /// or, where every value runs, every value has; or, where every state is visited, until the
+  /// search is done, which keeps to its own limit, but for the runs that show why it stops.
   func more(after count: Count) -> Bool {
     if let states { return !states.done }
+    guard count.tried < limit else { return false }
     return every.map { all in count.tried + count.discarded < entries.count + all.count } ?? true
   }
 
   /// The next try's source, after the tries `count` says were made, while there are `more`: from
   /// a quarter of the way in, once a try has scored, a step of a `target` label's climb (decision
-  /// 177).
-  mutating func next(after count: Count) -> Source {
+  /// 177). A run of steps to every state may walk on where it `mayWalk`.
+  mutating func next(after count: Count, mayWalk: Bool = false) -> Source {
     let made = count.tried + count.discarded
     if made < entries.count { return .replay(entries[made].choices) }
-    if let states { return .replay(states.next) }
+    if let states {
+      let source = Source.replay(states.next)
+      source.followed = self.states?.follows(mayWalk) == true
+      return source
+    }
     guard let every else {
       let climbing = targeting.started && count.tried >= limit / 4
       return climbing ? .replay(targeting.next()) : .random(stream.next())
@@ -248,7 +271,7 @@ struct Sources {
   /// A try that drew from `source` passed: counted in `count`, and among those `drawn` where it
   /// was drawn afresh, and kept with the tries that ran.
   mutating func passed(_ count: inout Count, on source: Source) {
-    ran.append(found(after: count, on: source))
+    if following { ran.append(found(after: count, on: source)) }
     if source.afresh { atRandom.append(found(after: count, on: source)) }
     count.tried += 1
     drawn += source.afresh ? 1 : 0

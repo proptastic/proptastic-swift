@@ -12,6 +12,32 @@ private struct Keys: Domain {
   /// The keys of `-5...3`, as `Int8`'s would be: offset so that 0 is 100.
   let small = Whole(min: 95, max: 103, zero: 100)
 
+  @Test func oneChoiceDrawsAsOneLimbDoes() {
+    let wholes = [
+      Whole(min: 0, max: 1000, zero: 0), Whole(min: 90, max: 1000, zero: 100),
+      Whole(min: 0, max: 0, zero: 0), Whole(min: 0, max: 100, zero: 0),
+      Whole(min: 5, max: UInt128(UInt64.max), zero: 9),
+    ]
+    for whole in wholes + wholes.map({ whole in whole.withWidths(true) }) {
+      let bound = UInt64(whole.bound)
+      let near = whole.nearEnd().map { index in
+        Near(limbs: [UInt64(index)], chance: nearEndChance)
+      }
+      let widths = whole.widths().map { width in [UInt64(width)] }
+      #expect(whole.hasWidths == !widths.isEmpty)
+      var (one, limbs) = (SplitMix64(seed: 7), SplitMix64(seed: 7))
+      for _ in 0..<400 {
+        let drawn = atRandom(&limbs, [bound], near: near, widths: widths)
+        #expect([oneAtRandom(&one, bound, whole)] == drawn)
+      }
+      // The unit drawn is each chance exactly, which is a miss: below it, never at it.
+      one = SplitMix64(seed: 0xceb5_f01a_47e1_476d)
+      limbs = one
+      let drawn = atRandom(&limbs, [bound], near: near, widths: widths)
+      #expect([oneAtRandom(&one, bound, whole)] == drawn)
+    }
+  }
+
   @Test func indicesGoOutFromZeroThePositiveFirstThenToTheFarEnd() {
     #expect((0...8).map(small.at) == [100, 101, 99, 102, 98, 103, 97, 96, 95])
   }
@@ -153,6 +179,12 @@ private struct Keys: Domain {
       let wide = Source.random(seed).wider([bound], near: nil, widths: [])
       #expect(wide == [Source.random(seed).choice(bound)])
     }
+  }
+
+  /// A replay out of choices draws a wide index's missing limbs as 0.
+  @Test func aReplayOutOfChoicesDrawsNoughtForTheRest() throws {
+    let replay = Source.replay(try Choices(parsing: "2"))
+    #expect(replay.wider([5, 7, 9], near: nil, widths: []) == [2, 0, 0])
   }
 
   /// Below leading zeros, one limb left is drawn as a single uniform choice is.

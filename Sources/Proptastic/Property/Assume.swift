@@ -8,8 +8,12 @@
 /// }
 /// ```
 public func assume(_ condition: Bool) throws {
-  if !condition { throw Discarded() }
+  if !condition { throw Discarded.error }
 }
 
 /// A try that `assume` discarded.
-struct Discarded: Error {}
+struct Discarded: Error {
+  /// The one there is: swift-testing keeps a backtrace for each error thrown while a test runs, and
+  /// a search over every state may discard millions of steps.
+  static let error: any Error = Discarded()
+}

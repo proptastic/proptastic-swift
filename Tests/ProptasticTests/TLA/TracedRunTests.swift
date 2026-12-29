@@ -3,6 +3,11 @@ import Testing
 
 @testable import Proptastic
 
+/// A step a run took, as `said` shows it.
+private func taken(_ name: String, _ arguments: [Any]) -> TakenStep {
+  TakenStep(writing: { said(name, arguments) }, kept: [])
+}
+
 /// Spec Pair: two counts, `i` raised by one, `j` kept.
 private let pairModule = #"""
   ---- MODULE Pair ----
@@ -86,7 +91,7 @@ private func counts(_ first: Int, _ second: Int) -> [String: Int] {
     #expect(start?.through?.taken.isEmpty == true)
     try following.started(counts(0, 0))
     let step = #expect(throws: Left.self) {
-      try following.stepped(counts(1, 0), [said("up", [])], up())
+      try following.stepped(counts(1, 0), [taken("up", [])], up())
     }
     #expect(
       step?.message.hasSuffix("\nstep 1 is not one spec Pair allows: up()") == true)

@@ -3,6 +3,13 @@ import Testing
 
 @testable import Proptastic
 
+extension Manifest {
+  /// The text of a manifest of `properties`, a line each, in the order given.
+  static func text(_ properties: [ManifestProperty]) -> String {
+    text(lines: properties.map(\.json.text))
+  }
+}
+
 @Suite struct ManifestTests {
   func property(_ id: String, tries: Int = 100) -> ManifestProperty {
     ManifestProperty(
@@ -94,6 +101,35 @@ import Testing
     let recorded = Manifest.properties(
       contents(dir.appendingPathComponent("properties.json")) ?? "")
     #expect(recorded == [property("M.S/a()", tries: 2), property("M.S/b()")])
+  }
+
+  @Test func aPropertyAnotherProcessRecordsBetweenTwoIsKept() throws {
+    let dir = scratch()
+    try Manifest.record(property("M.S/b()"), in: dir)
+    let theirs = Manifest.Lines([property("M.S/c()")]).text
+    try written(theirs, to: dir.appendingPathComponent("properties.json"))
+    try Manifest.record(property("M.S/a()"), in: dir)
+    let recorded = Manifest.properties(
+      contents(dir.appendingPathComponent("properties.json")) ?? "")
+    #expect(recorded == [property("M.S/a()"), property("M.S/c()")])
+  }
+
+  @Test func whatWasWrittenIsKept() throws {
+    let (dir, last) = (scratch(), Manifest.Last())
+    try Manifest.record(property("M.S/a()"), in: dir, keeping: last)
+    let kept = try #require(last.kept)
+    #expect(kept.text == contents(dir.appendingPathComponent("properties.json")))
+    #expect(kept.lines.text == kept.text)
+  }
+
+  @Test func whatWasWrittenLastIsReadOnlyWhereTheFileSaysOtherwise() {
+    let kept = Manifest.Lines([property("M.S/kept()")])
+    let last = (text: "as written", lines: kept)
+    let read = Manifest.Lines([property("M.S/read()")]).text
+    #expect(Manifest.Lines.known(last, "as written").text == kept.text)
+    #expect(Manifest.Lines.known(last, read).text == read)
+    #expect(Manifest.Lines.known(nil, read).text == read)
+    #expect(Manifest.Lines.known(last, nil).text == Manifest.Lines([]).text)
   }
 
   @Test func aManifestThatCantBeReadIsWrittenAfresh() throws {

@@ -67,6 +67,10 @@ public final class Source {
   /// Which steps a run being drawn picks from.
   var swarm = Swarm()
 
+  /// Whether a search over every state follows a run of steps drawn from this, so they're drawn as
+  /// the run goes.
+  var followed = false
+
   /// Whether its choices are drawn afresh, not read back: what a pass may say how sure it is from.
   var afresh: Bool {
     if case .random = origin { return true }
@@ -96,6 +100,11 @@ public final class Source {
     let source = replay(choices)
     source.hints = hints
     return source
+  }
+
+  /// Has a run that's followed read `step` once it has read the choices it was given.
+  func goOn(_ step: [Choice]) {
+    origin = .replay(step, next: 0)
   }
 
   /// The next hint, for a leaf that has a neighbour of what it drew, if one is left: which
@@ -332,6 +341,21 @@ public final class Source {
     return number(of: wider(bound, near: near, widths: widths))
   }
 
+  /// The index `whole` draws a number by, for a range one choice holds: as `wide` draws it, its
+  /// near end and widths worked out only where the draw is at random and may land on them.
+  func whole(_ whole: Whole) -> UInt64 {
+    let bound = UInt64(whole.bound)
+    let value: UInt64
+    switch origin {
+    case .random(var random):
+      value = oneAtRandom(&random, bound, whole)
+      origin = .random(random)
+    case .replay, .branches:
+      value = replayed(bound)
+    }
+    return record(value, bound)
+  }
+
   /// A choice in `0...bound`, `bound` as wide as it needs, as its 64-bit limbs, the most
   /// significant first, the first not 0 unless it's the only one: kept as one 64-bit choice for
   /// each (decision 87). Each choice's bound is `bound`'s own 64 bits at that place while every
@@ -434,9 +458,12 @@ public final class Source {
 }
 
 /// The bound one time in 16; else uniform up to 3, 255 or the bound, each a third of the rest.
-private func leaning(_ random: inout SplitMix64, _ bound: UInt64) -> UInt64 {
+func leaning(_ random: inout SplitMix64, _ bound: UInt64) -> UInt64 {
   let bucket = random.next() % 16
   if bucket == 0 { return bound }
-  let most: UInt64 = [3, 255, .max][Int(bucket % 3)]
-  return random.upTo(min(most, bound))
+  switch bucket % 3 {
+  case 0: return random.upTo(min(3, bound))
+  case 1: return random.upTo(min(255, bound))
+  default: return random.upTo(bound)
+  }
 }

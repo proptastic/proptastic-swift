@@ -71,21 +71,37 @@ struct Whole: Equatable {
   /// One number's key. Drawn in one choice, the source keeps how this range turns a number into
   /// it, for a search's dictionary.
   func draw(_ source: Source) -> UInt128 {
+    guard bound >> 64 != 0 else {
+      let mark = source.mark
+      let index = source.whole(self)
+      source.encodings[mark] = self
+      return at(past(UInt128(index)))
+    }
     let near = nearEnd().map { index in (index: index, chance: nearEndChance) }
-    let mark = source.mark
-    let index = source.wide(bound, near: near, widths: widths())
-    if bound >> 64 == 0 { source.encodings[mark] = self }
-    return at(past(index))
+    return at(past(source.wide(bound, near: near, widths: widths())))
   }
 
   /// The indices, as drawn, of the widths in range that are neither end nor left out, in the
   /// contract's order: none unless `withWidths` asked for them.
   func widths() -> [UInt128] {
-    guard leansToWidths else { return [] }
-    let nearIndex = near > 0 ? (upper ? 2 * near : 2 * near - 1) : nil
-    return widthEdges.compactMap { width in key(of: width).flatMap(index(of:)) }
-      .filter { index in index != span && index != nearIndex }
-      .compactMap(drawn(at:))
+    leansToWidths ? widthEdges.compactMap(drawn(width:)) : []
+  }
+
+  /// Whether `widths()` has any, told by the first.
+  var hasWidths: Bool {
+    leansToWidths && widthEdges.contains { width in drawn(width: width) != nil }
+  }
+
+  /// The index, as drawn, of `width`, where it's in range and neither end nor left out.
+  private func drawn(width: Int128) -> UInt128? {
+    guard let index = key(of: width).flatMap(index(of:)), index != span, index != nearIndex
+    else { return nil }
+    return drawn(at: index)
+  }
+
+  /// The near end's index, before any is left out; nil where it's the origin.
+  private var nearIndex: UInt128? {
+    near > 0 ? (upper ? 2 * near : 2 * near - 1) : nil
   }
 
   /// The choices that draw the number keyed `key`: its index, in two 64-bit choices, the most
@@ -129,10 +145,8 @@ struct Whole: Equatable {
   /// The near end's index as drawn, where it isn't the origin: the last of the pairs either side
   /// of it. One left out passes to the next number in on its side, as the far end does.
   func nearEnd() -> UInt128? {
-    guard near > 0 else { return nil }
-    let end = upper ? 2 * near : 2 * near - 1
-    let inward = (0..<near).lazy.map { step in end - 2 * step }
-    return inward.compactMap(drawn(at:)).first
+    guard let end = nearIndex else { return nil }
+    return (0..<near).lazy.compactMap { step in drawn(at: end - 2 * step) }.first
   }
 
   /// The key of `number` in this range's type, nil for a negative number in an unsigned type.

@@ -127,6 +127,32 @@ func sentToTheProcess() -> Never {
     #expect(next.said.contains("  shrunk counterexample: [10]"))
   }
 
+  /// A run of steps that walks on past the way it was asked for, and then traps, is run again as
+  /// far as it went.
+  @Test func aTrapOnAWalkIsShownWithTheStepsItTook() async throws {
+    let turns = steps { 0 }.step("turn", integers(Int.self).atLeast(0).atMost(1)) { at, by in
+      precondition(at != 1 || by != 1, "stuck")
+      at += by
+    }
+    let property = forAll(turns).inEveryState { at in at }
+    property.property.places?.walksAfter = 0
+    switch ProcessInfo.processInfo.environment[part] {
+    case "crash":
+      endingWith70Or71()
+      return await property.check()
+    case "next": return await property.check()
+    default: break
+    }
+    let files = [
+      "PROPTASTIC_DIR": scratch().path, "PROPTASTIC_CORPUS": "off", "SWIFT_BACKTRACE": "enable=no",
+    ]
+    let crash = try await runAgain(files.merging([part: "crash"]) { _, given in given })
+    #expect(crash.status == 70 && !crash.signalled)
+    let next = try await runAgain(files.merging([part: "next"]) { _, given in given })
+    #expect(next.status == 1 && !next.signalled)
+    #expect(next.said.contains("  shrunk counterexample: 2 steps"))
+  }
+
   @Test func aSignalRaisedInATryReachesTheHandlerThatWasThereBefore() async throws {
     if ProcessInfo.processInfo.environment[part] == "raised" {
       endingWith70Or71()
