@@ -71,12 +71,15 @@ enum Manifest {
       }
     }
 
-    /// The manifest's text as the editions write it: the schema and the edition, then each
-    /// property on a line of its own, its fields in the contract's order.
-    var text: String {
-      let head = "{\"schema\":\(JSON.quoted(schema)),\"edition\":\"swift\",\"properties\":[\n"
-      return head + lines.joined(separator: ",\n") + "\n]}\n"
-    }
+    /// The manifest's text.
+    var text: String { Manifest.text(lines: lines) }
+  }
+
+  /// A manifest's text as the editions write it: the schema and the edition, then each property
+  /// on a line of its own, its fields in the contract's order.
+  static func text(lines: [String]) -> String {
+    let head = "{\"schema\":\(JSON.quoted(schema)),\"edition\":\"swift\",\"properties\":[\n"
+    return head + lines.joined(separator: ",\n") + "\n]}\n"
   }
 
   /// The properties a manifest's `text` holds; nil when it isn't a v1 manifest whose every

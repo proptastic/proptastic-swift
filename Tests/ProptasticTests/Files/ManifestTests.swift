@@ -3,6 +3,13 @@ import Testing
 
 @testable import Proptastic
 
+extension Manifest {
+  /// The text of a manifest of `properties`, a line each, in the order given.
+  static func text(_ properties: [ManifestProperty]) -> String {
+    text(lines: properties.map(\.json.text))
+  }
+}
+
 @Suite struct ManifestTests {
   func property(_ id: String, tries: Int = 100) -> ManifestProperty {
     ManifestProperty(
@@ -18,7 +25,7 @@ import Testing
     timed.task = "test"
     timed.displayName = "sum keeps \"every\" digit"
     #expect(
-      Manifest.Lines([property("M.S/a()"), timed]).text == """
+      Manifest.text([property("M.S/a()"), timed]) == """
         {"schema":"proptastic.manifest/v1","edition":"swift","properties":[
         {"id":"M.S/a()","class":"Module.Suite","method":"sum()","signature":"sum()","key":"M.S/a()",\
         "domains":"Digits","seed":"0x5eed","seeded":"chain","tries":100,"budget":null,\
@@ -38,11 +45,11 @@ import Testing
     timed.task = "test"
     timed.displayName = "sum keeps every digit"
     let properties = [property("M.S/a()"), timed]
-    #expect(Manifest.properties(Manifest.Lines(properties).text) == properties)
+    #expect(Manifest.properties(Manifest.text(properties)) == properties)
   }
 
   @Test func whatIsntAV1ManifestIsNone() {
-    let text = Manifest.Lines([property("M.S/a()")]).text
+    let text = Manifest.text([property("M.S/a()")])
     #expect(Manifest.properties("{") == nil)
     #expect(Manifest.properties("[]") == nil)
     #expect(
@@ -88,9 +95,7 @@ import Testing
 
   @Test func ofTwoLinesWithOneIDTheLaterIsKept() throws {
     let dir = scratch()
-    let once = Manifest.Lines([property("M.S/a()", tries: 1)]).text
-    let line = property("M.S/a()", tries: 2).json.text
-    let twice = once.replacingOccurrences(of: "}\n]}", with: "},\n\(line)\n]}")
+    let twice = Manifest.text([property("M.S/a()", tries: 1), property("M.S/a()", tries: 2)])
     try written(twice, to: dir.appendingPathComponent("properties.json"))
     try Manifest.record(property("M.S/b()"), in: dir)
     let recorded = Manifest.properties(
@@ -125,7 +130,7 @@ import Testing
     try Manifest.record(property("M.S/a()"), in: dir)
     #expect(
       contents(dir.appendingPathComponent("properties.json"))
-        == Manifest.Lines([property("M.S/a()")]).text)
+        == Manifest.text([property("M.S/a()")]))
   }
 
   @Test func propertiesRecordedAtOnceAreEachKept() async throws {
