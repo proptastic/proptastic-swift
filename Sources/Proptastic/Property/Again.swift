@@ -10,6 +10,26 @@ func spread(_ among: Int) -> [Int] {
   return (0..<count).map { at in (2 * at + 1) * among / (2 * count) }
 }
 
+/// Some of what's added, spread evenly over it: all of the first 1,000, and then every other of
+/// those kept each time there are more, so a run of millions of tries holds no more than one of a
+/// thousand does.
+struct Spaced<Element> {
+  private static var most: Int { 1_000 }
+  /// Those kept, in the order they were added.
+  private(set) var kept: [Element] = []
+  private var added = 0
+  /// One in how many is kept.
+  private var every = 1
+
+  mutating func add(_ next: Element) {
+    if added % every == 0 { kept.append(next) }
+    added += 1
+    guard kept.count > Self.most else { return }
+    kept = stride(from: 0, to: kept.count, by: 2).map { place in kept[place] }
+    every *= 2
+  }
+}
+
 /// How two runs of the same choices differ, `first` and `then` each the failure, if it failed:
 /// nil when both passed, or both failed the same way (E29).
 func differs(_ first: Fault?, _ then: Fault?) -> String? {
