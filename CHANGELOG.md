@@ -51,6 +51,10 @@ until the next release gathers it here.
   read them all again, 160 ms. The same seed draws the same values.
 - **A stateful test writes its steps out only when it fails.** Each step was written as text as it
   was taken, though a passing run shows none: 20,000 random runs take 0.9 seconds, from 1.9.
+- **A run of very many random tries holds little memory.** It kept each try's choices, to run ten of
+  them again and warn where one goes differently. A run of 200,000 tries of a stateful test held
+  148 MB for it. It now keeps fewer than 2,000, spread evenly over the run, and the ten come from
+  those, as in Java, Rust and C#. A run of fewer than 2,000 tries is as it was.
 
 ### Fixes
 
@@ -106,6 +110,12 @@ until the next release gathers it here.
 - **A crash under `.exhaustively()` replays the value that crashed.** The next run looked for the
   crash among random tries, so it replayed another value, or found no crash at all. A try that no
   seed draws is now kept by its own choices.
+- **A pass never suggests `.exhaustively()` where it would refuse.** Its hint, `this draws 40 ways`,
+  counted as many ways as there were tries, holding each in memory, so a long run could name more
+  than the 100,000 `.exhaustively()` runs. It now counts no further than those.
+- **A long run that follows a spec's graph or a model holds little memory.** It kept every try, as
+  a run whose steps TLC judges at the end must, though each had been judged as it ran: 121 MB after
+  200,000 tries following a spec. Tries on threads were kept too.
 
 ### Internal
 
