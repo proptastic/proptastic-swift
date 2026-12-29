@@ -334,7 +334,7 @@ public struct Property<each Value> {
     }
     run.passStatistics(count)
     // After the pass is said and written, so the tries run again change none of it.
-    if ranOut == nil { await runAgain(sources.atRandom, run, body) }
+    if ranOut == nil { await runAgain(sources.atRandom.kept, run, body) }
   }
 
   /// The tries after those `start` says were made, until one fails, the run gives up or a draw is

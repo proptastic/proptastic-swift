@@ -127,11 +127,11 @@ import Testing
     var count = Count()
     sources.passed(&count, on: .replay(try choices("1/9")))
     #expect(sources.ran.isEmpty)
-    #expect(sources.atRandom.isEmpty)
+    #expect(sources.atRandom.kept.isEmpty)
     sources.passed(&count, on: .random(1))
     // Nothing's followed, so no spec judges the tries.
     #expect(sources.ran.isEmpty)
-    #expect(sources.atRandom.count == 1)
+    #expect(sources.atRandom.kept.count == 1)
     #expect(count.tried == 2)
   }
 

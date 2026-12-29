@@ -79,6 +79,19 @@ func onceEach() -> (UInt64) throws -> Void {
       ])
   }
 
+  @Test func asManyTriesAreKeptToRunAgainHoweverManyRan() {
+    func kept(of count: Int) -> [Int] {
+      var tries = Spaced<Int>()
+      for number in 0..<count { tries.add(number) }
+      return tries.kept
+    }
+    #expect(kept(of: 1_999) == Array(0..<1_999))
+    #expect(kept(of: 2_000) == Array(stride(from: 0, to: 2_000, by: 2)))
+    #expect(kept(of: 3_998) == Array(stride(from: 0, to: 3_998, by: 2)))
+    #expect(kept(of: 3_999) == Array(stride(from: 0, to: 3_999, by: 4)))
+    #expect(kept(of: 100_000) == Array(stride(from: 0, to: 100_000, by: 64)))
+  }
+
   @Test func theTriesRunAgainAreSpreadEvenlyEachInTheMiddleOfItsShare() {
     #expect(spread(100) == [5, 15, 25, 35, 45, 55, 65, 75, 85, 95])
     #expect(spread(3) == [0, 1, 2])

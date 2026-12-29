@@ -118,13 +118,15 @@ extension Property {
   }
 
   /// What a pass says: that it ran every value, or, for a random pass over draws with no more
-  /// values than it tried, how to check them all; nil when it tried nothing, or its tries are
-  /// steps' runs, which have no `.exhaustively()`.
+  /// values than it tried, nor than `.exhaustively()` runs, how to check them all; nil when it
+  /// tried nothing, or its tries are steps' runs, which have no `.exhaustively()`.
   func passLine(_ run: Run, _ count: Count, every: [Choices]?) -> String? {
     if every != nil {
       return passedEvery(run.shown, ran: count.tried, discarded: count.discarded)
     }
-    guard count.tried > 0, unit == .tries, let all = self.every(most: count.tried) else {
+    guard count.tried > 0, unit == .tries,
+      let all = self.every(most: min(count.tried, mostValues))
+    else {
       return nil
     }
     return exhaustibleHint(run.shown, tried: count.tried, ways: all.count)
