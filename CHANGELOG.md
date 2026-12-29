@@ -9,7 +9,7 @@ written for it in `release-notes/`.
 What's merged since the last release waits in [`changes/`](changes/), one file for each entry,
 until the next release gathers it here.
 
-## 1.4.0 (2026-12-28)
+## 1.4.0 (2027-01-01)
 
 ### Additions
 
@@ -19,6 +19,9 @@ until the next release gathers it here.
   depends on, as a value that can be compared; the test fails if that leaves something out, or if
   there are too many states to visit. `.omnistatewise { … }` is the same by another name (decision
   223).
+- **A search of every state can be given more runs.** `.inEveryState { … }.limit(1_000_000)` visits
+  a model that 100,000 runs, the limit unless it says, don't cover. The failure that runs out names
+  it.
 
 ### Changes
 
