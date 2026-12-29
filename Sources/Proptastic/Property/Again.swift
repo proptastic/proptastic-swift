@@ -10,11 +10,11 @@ func spread(_ among: Int) -> [Int] {
   return (0..<count).map { at in (2 * at + 1) * among / (2 * count) }
 }
 
-/// Some of what's added, spread evenly over it: all of the first 1,000, and then every other of
-/// those kept each time there are more, so a run of millions of tries holds no more than one of a
-/// thousand does.
+/// Some of what's added, spread evenly over it: every other of those kept goes each time there
+/// are 2,000, so a run of millions of tries holds no more than one of two thousand does. Java,
+/// Rust and C# keep the same ones.
 struct Spaced<Element> {
-  private static var most: Int { 1_000 }
+  private static var most: Int { 2_000 }
   /// Those kept, in the order they were added.
   private(set) var kept: [Element] = []
   private var added = 0
@@ -24,7 +24,7 @@ struct Spaced<Element> {
   mutating func add(_ next: Element) {
     if added % every == 0 { kept.append(next) }
     added += 1
-    guard kept.count > Self.most else { return }
+    guard kept.count == Self.most else { return }
     kept = stride(from: 0, to: kept.count, by: 2).map { place in kept[place] }
     every *= 2
   }
