@@ -348,6 +348,29 @@ private func sticking(_ odd: Int) -> Steps<Int> {
     #expect((5..<60).contains(stopped))
   }
 
+  @Test func aRunWhoseWalkFailedIsntMadeAgain() throws {
+    let adds = steps { 0 }.step("add", integers(Int.self).atLeast(1).atMost(3)) { at, by in
+      at = (at + by) % 20
+      if at == 13 { throw Boom() }
+    }
+    let places = Places()
+    var steps = adds
+    steps.visiting(places) { at in at }
+    var search = StateSearch(places, most: mostValues, walksAfter: 0)
+    var (asked, walks, tries) = ([[UInt64]](), 0, 0)
+    while !search.done {
+      let next = search.next.map(\.value)
+      let made = Made(steps, &search)
+      #expect(next.isEmpty || !asked.contains(next), "\(next) again")
+      asked.append(next)
+      if try told(&search, made, &tries) != nil { break }
+      if case .failed = made.ending { walks += 1 }
+    }
+    // Then the shortest run there is, five steps of three choices each.
+    #expect(walks > 0)
+    #expect(asked.last?.count == 3 * 5)
+  }
+
   @Test func aRunThatStraysOnceIsSentAgain() {
     // How many of the 149 end as with no stray, and the runs they took to find it did: with a
     // limit for them all, with one that's soon reached, and with as many as visiting takes.
