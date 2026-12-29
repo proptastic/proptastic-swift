@@ -78,7 +78,7 @@ extension StatefulProperty {
     _ spec: Spec<S>, reporting: Reporting, keeping origin: Origin? = nil,
     launch: Launch = [:]
   ) async {
-    if let refusal { return reporting.say(refusal) }
+    if let refusal = refusal ?? unlimited { return reporting.say(refusal) }
     let following: any SpecRoute<S>
     do throws(ModelFailure) {
       let settings = (try? Settings(environment: launch.environment)) ?? Settings()

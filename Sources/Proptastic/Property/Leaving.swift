@@ -197,10 +197,10 @@ struct Sources {
     targeting = Targeting(seed: seed)
   }
 
-  /// Visits every state, told by `places`, once the corpus's entries ran.
-  mutating func visit(_ places: Places) {
-    states = StateSearch(places)
-    limit = entries.count + StateSearch.limit
+  /// Visits every state, told by `places`, in at most `most` runs, once the corpus's entries ran.
+  mutating func visit(_ places: Places, most: Int) {
+    states = StateSearch(places, most: most)
+    limit = entries.count + StateSearch.limit(most)
   }
 
   /// The search, if there is one, told how the run it asked for went, on `source`, and whether it

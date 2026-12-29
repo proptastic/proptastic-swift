@@ -5,9 +5,6 @@
 /// reached a state goes one step on too: it must go on as the first did, or what the closure gives
 /// leaves something out.
 struct StateSearch {
-  /// The most runs it makes: those that visit the states, then those that compare.
-  static let limit = 2 * mostValues
-
   private let places: Places
   private let most: Int
   private var at: Stage? = .start(again: false)
@@ -17,11 +14,20 @@ struct StateSearch {
   private var compared = 0
   private var runs = 0
 
-  init(_ places: Places, most: Int = mostValues) {
+  /// A search that makes at most `most` runs to visit the states, then as many to compare, up to
+  /// 100,000: the other runs grow far faster than the states, so a search given more to visit
+  /// would spend far longer comparing.
+  init(_ places: Places, most: Int) {
     places.forget()
     self.places = places
     self.most = most
   }
+
+  /// The most runs a search given `most` to visit the states makes, the comparing ones among them.
+  /// It stops far past what could ever run, where what's reckoned from it still fits an `Int`.
+  static func limit(_ most: Int) -> Int { min(most, .max / 1_000) + comparing(most) }
+
+  private static func comparing(_ most: Int) -> Int { min(most, mostValues) }
 
   /// A run to a state: the choices up to where its steps end, and how many steps those are.
   private struct Reaching {
@@ -44,11 +50,23 @@ struct StateSearch {
     }
   }
 
-  /// A state reached: the shortest run to it, each way on from there, and the other runs to it.
+  /// The `way`th way on from the state at `place`: a run to where it ends.
+  private struct Via {
+    let place: Int
+    let way: Int
+  }
+
+  /// A state reached: the shortest run to it, each way on from there, and the other runs to it, by
+  /// the way each came, as a search keeps many.
   private struct State {
     let first: Reaching
     var ways: [Way] = []
-    var others: [Reaching] = []
+    var others: [Via] = []
+
+    /// The shortest run to this state, then its `way`th way on.
+    func on(_ way: Int) -> Reaching {
+      Reaching(choices: first.then(ways[way].step), steps: first.steps + 1)
+    }
   }
 
   /// One step more after the run `from` to the state at `place`: the next step's choices, and the
@@ -188,7 +206,7 @@ struct StateSearch {
     }
     let first = states[place].first
     guard first.steps < mostSteps else {
-      throw tooMany("the \(mostSteps) steps a run may take")
+      throw tooMany("the \(mostSteps) steps a run may take", more: "")
     }
     try enough()
     at = .visiting(Onward(place: place, from: first))
@@ -196,10 +214,13 @@ struct StateSearch {
 
   /// Refuses to go on once its runs are spent.
   private func enough() throws(Stopped) {
-    if runs >= most { throw tooMany("\(grouped(mostValues)) runs") }
+    if runs >= most {
+      throw tooMany("\(grouped(most)) runs", more: "allow more with .limit(…), ")
+    }
   }
 
-  private func tooMany(_ limit: String) -> Stopped {
+  /// It ran out of `limit`; `more` says how to allow more of it, where that can be.
+  private func tooMany(_ limit: String, more: String) -> Stopped {
     Stopped(
       header: "\(limit) didn't reach every state",
       facts: [
@@ -207,17 +228,18 @@ struct StateSearch {
         Fact(key: "the furthest", value: "\(furthest) in"),
       ],
       hint: "bound what the steps draw or how far the state can go, leave out of "
-        + ".inEveryState { … } what no step depends on, or take it off to sample runs")
+        + ".inEveryState { … } what no step depends on, \(more)or take it off to sample runs")
   }
 
   /// One way on from a state's shortest run ended at `to`.
   private mutating func visited(_ onward: Onward, _ drawn: [Choice], _ to: Int?) throws(Stopped) {
     let (run, step) = onward.took(drawn, ended: to != nil)
+    let via = Via(place: onward.place, way: states[onward.place].ways.count)
     states[onward.place].ways.append(Way(step: step, to: to))
     if to == states.count {
       states.append(State(first: run))
     } else if let to, run.steps < mostSteps {
-      states[to].others.append(run)
+      states[to].others.append(via)
     }
     guard let following = sequence(after: step) else { return try visit(onward.place + 1) }
     try enough()
@@ -235,12 +257,13 @@ struct StateSearch {
 
   /// Goes on to the next of the other runs, if there is one and there are runs left.
   private mutating func compare() {
-    guard compared < others.count, runs < most else {
+    guard compared < others.count, runs < Self.comparing(most) else {
       at = nil
       return
     }
     let (place, which) = others[compared]
-    at = .comparing(Onward(place: place, from: states[place].others[which]))
+    let via = states[place].others[which]
+    at = .comparing(Onward(place: place, from: states[via.place].on(via.way)))
   }
 
   /// One way on from another run to a state ended at `to`: it must be the way the first run to
