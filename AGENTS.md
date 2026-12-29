@@ -17,6 +17,7 @@ what CI runs. Call `swift` directly only when no recipe exists.
 just setup         # once per clone: the commit message hook
 just start-here    # what the repository is, how to try it and where things are
 just check         # format and lints, the contract's pin and tests, and the tests
+just bench         # time the library's run of a property, scenario by scenario
 just fmt           # format the code
 just lint          # swift-format and SwiftLint, without the tests
 just test --filter SeedTests  # one suite's tests

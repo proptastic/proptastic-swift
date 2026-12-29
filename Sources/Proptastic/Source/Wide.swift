@@ -50,6 +50,25 @@ func atRandom(
   return upTo(&random, most)
 }
 
+/// `atRandom` for `whole`, whose largest index, `bound`, fits one choice: the same draws from the
+/// same stream, its widths listed only when the draw lands on one, as most don't.
+func oneAtRandom(_ random: inout SplitMix64, _ bound: UInt64, _ whole: Whole) -> UInt64 {
+  let near = whole.nearEnd()
+  guard near != nil || whole.hasWidths else { return leaning(&random, bound) }
+  let unit = random.unit()
+  if let near, unit < nearEndChance {
+    return UInt64(near)
+  }
+  let pastNear = unit - (near == nil ? 0 : nearEndChance)
+  if pastNear < widthChance {
+    let widths = whole.widths()
+    if !widths.isEmpty {
+      return UInt64(widths[Int(random.upTo(UInt64(widths.count - 1)))])
+    }
+  }
+  return leaning(&random, bound)
+}
+
 /// `number`, a small one, in as many limbs as `bound`, or `bound` where it's less.
 func small(_ number: UInt64, _ bound: [UInt64]) -> [UInt64] {
   var limbs = [UInt64](repeating: 0, count: bound.count)

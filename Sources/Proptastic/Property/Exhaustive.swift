@@ -22,10 +22,21 @@ func every(_ draw: (Source) -> Void, most: Int) -> [Choices]? {
     let drawn = source.drawn
     guard drawn.count <= longestValue else { return nil }
     found.append(drawn)
+    guard fits(UInt64(most), after: drawn, found: found.count) else { return nil }
     prefix = sequence(after: drawn)
-    guard prefix == nil || found.count < most else { return nil }
   }
   return found.map(Choices.init)
+}
+
+/// Whether there may be at most `most` sequences, `found` of them so far, `drawn` the last: each
+/// choice still takes the values up to its bound in turn, each at least one sequence of its own,
+/// so a domain with too many is told by its first few draws, not after counting to `most`.
+private func fits(_ most: UInt64, after drawn: [Choice], found: Int) -> Bool {
+  var least = UInt64(found)
+  for choice in drawn {
+    least += min(choice.bound - choice.value, most)
+  }
+  return least <= most
 }
 
 /// The sequence after `drawn`: its last choice below its bound raised by 1, those after it

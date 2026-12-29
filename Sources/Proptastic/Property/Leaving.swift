@@ -271,8 +271,11 @@ struct Sources {
   /// A try that drew from `source` passed: counted in `count`, and among those `drawn` where it
   /// was drawn afresh, and kept with the tries that ran.
   mutating func passed(_ count: inout Count, on source: Source) {
-    if following { ran.append(found(after: count, on: source)) }
-    if source.afresh { atRandom.append(found(after: count, on: source)) }
+    if following || source.afresh {
+      let passed = found(after: count, on: source)
+      if following { ran.append(passed) }
+      if source.afresh { atRandom.append(passed) }
+    }
     count.tried += 1
     drawn += source.afresh ? 1 : 0
   }

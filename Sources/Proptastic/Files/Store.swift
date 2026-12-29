@@ -46,14 +46,16 @@ enum Store {
 
   /// Writes `text` to `file`, the folders above it made first: to a temporary file beside it,
   /// then moved over it, so a reader, in this process or another, sees the old file or the new
-  /// one, never half of one. The temporary file's name ends `.tmp`, which no reader reads.
+  /// one, never half of one. The temporary file's name ends `.tmp`, which no reader reads. It's
+  /// written without Foundation, which has the disk take each file before it returns: a crash of
+  /// the machine may lose the newest of these, and every property would wait for the disk.
   static func replace(_ file: URL, with text: String) throws(FileError) {
     let folder = file.deletingLastPathComponent()
     try Folder.make(folder)
     let count = writes.add(1, ordering: .relaxed).oldValue
     let temporary = folder.appendingPathComponent(
       ".\(file.lastPathComponent).\(getpid()).\(count).tmp")
-    guard FileManager.default.createFile(atPath: temporary.path, contents: Data(text.utf8)) else {
+    guard put(text, in: temporary.path, O_TRUNC) else {
       throw FileError(file, "can't be written")
     }
     guard rename(temporary.path, file.path) == 0 else {
@@ -66,7 +68,13 @@ enum Store {
   /// appending at once never interleave their lines. Whether it was all written.
   @discardableResult
   static func append(_ text: String, to path: String) -> Bool {
-    let descriptor = open(path, O_WRONLY | O_CREAT | O_APPEND, 0o644)
+    put(text, in: path, O_APPEND)
+  }
+
+  /// Writes `text` in one write to the file at `path`, made if it isn't there and opened with
+  /// `how` as well. Whether it was all written.
+  private static func put(_ text: String, in path: String, _ how: Int32) -> Bool {
+    let descriptor = open(path, O_WRONLY | O_CREAT | O_CLOEXEC | how, 0o644)
     guard descriptor != -1 else { return false }
     defer { close(descriptor) }
     let bytes = Array(text.utf8)

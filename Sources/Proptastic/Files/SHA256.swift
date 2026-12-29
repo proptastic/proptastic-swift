@@ -4,13 +4,15 @@
 /// hash, and one function is no reason for a dependency; the contract's golden ids and names, and
 /// FIPS's own examples, hold it to the standard in the tests.
 enum SHA256 {
-  /// The first `count` lower-case hex digits of the SHA-256 of `text`'s UTF-8 bytes.
+  /// The first `count` lower-case hex digits, an even number of them, of the SHA-256 of `text`'s
+  /// UTF-8 bytes.
   static func hex(_ text: String, digits count: Int) -> String {
-    let hex = digest(Array(text.utf8)).map { byte in
+    let bytes = digest(Array(text.utf8)).prefix(count / 2)
+    let hex = bytes.map { byte in
       let digits = String(byte, radix: 16)
       return byte < 0x10 ? "0" + digits : digits
     }
-    return String(hex.joined().prefix(count))
+    return hex.joined()
   }
 
   /// The 32 bytes of the SHA-256 of `message`.
@@ -37,17 +39,21 @@ enum SHA256 {
   /// One 64-byte block folded into `state`.
   private static func compress(_ state: inout [UInt32], _ block: ArraySlice<UInt8>) {
     let schedule = Self.schedule(block)
-    var working = state
+    // FIPS's a to h, in two halves: a round moves each along one, without an array for each round.
+    var (upper, lower) = (SIMD4(state[0..<4]), SIMD4(state[4..<8]))
     for round in 0..<64 {
-      let chosen = (working[4] & working[5]) ^ (~working[4] & working[6])
+      let chosen = (lower.x & lower.y) ^ (~lower.x & lower.z)
       let first =
-        working[7] &+ sigma(working[4], 6, 11, 25) &+ chosen &+ rounds[round] &+ schedule[round]
-      let majority =
-        (working[0] & working[1]) ^ (working[0] & working[2]) ^ (working[1] & working[2])
-      let second = sigma(working[0], 2, 13, 22) &+ majority
-      working = [first &+ second] + working[0..<3] + [working[3] &+ first] + working[4..<7]
+        lower.w &+ sigma(lower.x, 6, 11, 25) &+ chosen &+ rounds[round] &+ schedule[round]
+      let majority = (upper.x & upper.y) ^ (upper.x & upper.z) ^ (upper.y & upper.z)
+      let second = sigma(upper.x, 2, 13, 22) &+ majority
+      lower = SIMD4(upper.w &+ first, lower.x, lower.y, lower.z)
+      upper = SIMD4(first &+ second, upper.x, upper.y, upper.z)
     }
-    state = zip(state, working).map { $0 &+ $1 }
+    for place in 0..<4 {
+      state[place] &+= upper[place]
+      state[place + 4] &+= lower[place]
+    }
   }
 
   /// The 64 words a block's rounds take: its own 16, then each made from four before it.
