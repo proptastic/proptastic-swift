@@ -154,6 +154,9 @@ protocol Floor: AnyObject {
   /// What a pass's event says of what was followed.
   var said: [(String, JSON)] { get }
 
+  /// Whether it judges the runs only once they all ran, so each is kept to run again.
+  var judgesLater: Bool { get }
+
   /// Judges the runs once they all ran, where their steps weren't judged as they were taken
   /// (decision 110): whether one took a step that fails; from then on, each run is judged as it
   /// runs. Refused when it can't judge them.
@@ -161,6 +164,9 @@ protocol Floor: AnyObject {
 }
 
 extension Floor {
+  /// Each step is judged as it's taken, unless it says otherwise.
+  var judgesLater: Bool { false }
+
   /// Never, where each step was judged as it was taken.
   func failedLater() throws(ModelFailure) -> Bool { false }
 }

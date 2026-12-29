@@ -171,6 +171,7 @@ private func tracing(_ graph: String) throws -> SpecTraces<Int> {
     #expect(following.runs == 4)
     #expect(following.steps.steps == 2)
     #expect(following.steps.distinct == 2)
+    #expect(following.judgesLater)
     #expect(try following.failedLater() == false)
     try following.ended()
   }

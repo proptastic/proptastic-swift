@@ -169,11 +169,12 @@ struct Sources {
   let seed: Seed
   /// The climbs toward each `target` label's highest score.
   var targeting: Targeting
-  /// The tries that ran, in order, for what's followed, judging them once they all ran, to run
-  /// again (decision 110): none where nothing is, as a search over every state makes millions.
+  /// The tries that ran, in order, to run again where what's followed judges them once they all ran
+  /// (decision 110): none where it judges each as it runs, or nothing's followed, as a run may make
+  /// millions.
   var ran: [Found] = []
-  /// Whether something's followed.
-  private let following: Bool
+  /// Whether what's followed, if anything, judges the tries once they all ran.
+  private let judgedLater: Bool
   /// Random tries that passed, for `nondeterministic` to run some again (decision 160).
   var atRandom = Spaced<Found>()
   /// The health checks over the first random draws (decision 46).
@@ -192,7 +193,7 @@ struct Sources {
     let entries = run.kept?.entries() ?? []
     self.entries = entries
     self.every = every
-    following = run.following != nil
+    judgedLater = run.following?.judgesLater == true
     let counted = run.settings.profile != .pr && run.tries > 0
     let random = counted ? run.tries : entries.count + run.tries
     limit = every.map { all in entries.count + all.count } ?? random
@@ -271,7 +272,7 @@ struct Sources {
   /// A try that drew from `source` passed: counted in `count`, and among those `drawn` where it
   /// was drawn afresh, and kept with the tries that ran.
   mutating func passed(_ count: inout Count, on source: Source) {
-    if following { ran.append(found(after: count, on: source)) }
+    if judgedLater { ran.append(found(after: count, on: source)) }
     if source.afresh {
       let passed = found(after: count, on: source)
       atRandom.add(passed)
