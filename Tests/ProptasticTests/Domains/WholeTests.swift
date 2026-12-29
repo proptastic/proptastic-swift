@@ -12,6 +12,27 @@ private struct Keys: Domain {
   /// The keys of `-5...3`, as `Int8`'s would be: offset so that 0 is 100.
   let small = Whole(min: 95, max: 103, zero: 100)
 
+  @Test func oneChoiceDrawsAsOneLimbDoes() {
+    let wholes = [
+      Whole(min: 0, max: 1000, zero: 0), Whole(min: 90, max: 1000, zero: 100),
+      Whole(min: 0, max: 0, zero: 0), Whole(min: 0, max: 100, zero: 0),
+      Whole(min: 5, max: UInt128(UInt64.max), zero: 9),
+    ]
+    for whole in wholes + wholes.map({ whole in whole.withWidths(true) }) {
+      let bound = UInt64(whole.bound)
+      let near = whole.nearEnd().map { index in
+        Near(limbs: [UInt64(index)], chance: nearEndChance)
+      }
+      let widths = whole.widths().map { width in [UInt64(width)] }
+      #expect(whole.hasWidths == !widths.isEmpty)
+      var (one, limbs) = (SplitMix64(seed: 7), SplitMix64(seed: 7))
+      for _ in 0..<400 {
+        let drawn = atRandom(&limbs, [bound], near: near, widths: widths)
+        #expect([oneAtRandom(&one, bound, whole)] == drawn)
+      }
+    }
+  }
+
   @Test func indicesGoOutFromZeroThePositiveFirstThenToTheFarEnd() {
     #expect((0...8).map(small.at) == [100, 101, 99, 102, 98, 103, 97, 96, 95])
   }

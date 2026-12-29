@@ -19,14 +19,17 @@ package struct Choice: Hashable, Sendable {
 /// is refused rather than guessed at.
 struct Choices: Hashable, Sendable, CustomStringConvertible {
   /// The text as the file wrote it: what a counterexample's id and a corpus entry's name are
-  /// worked from, never written again from the numbers.
-  let text: String
+  /// worked from, never written again from the numbers. Choices a run drew have the text a writer
+  /// writes, written only when it's asked for: every try has choices, and few reach a file.
+  var text: String { read ?? description }
   let choices: [Choice]
+  /// The text they were read from; nil for choices a run drew.
+  private let read: String?
 
-  /// Choices a run drew: their text is the text a writer writes.
+  /// Choices a run drew.
   init(_ choices: [Choice]) {
     self.choices = choices
-    text = Self.written(choices)
+    read = nil
   }
 
   /// Reads `text`, exactly as a `choices=` line holds it after the `=`; what breaks the grammar
@@ -38,8 +41,18 @@ struct Choices: Hashable, Sendable, CustomStringConvertible {
         read.append(try Self.choice(word, in: text))
       }
     }
-    self.text = text
+    self.read = text
     choices = read
+  }
+
+  /// The same choices, written the same: `7` and `7/18446744073709551615` are one choice in two
+  /// texts, which name two files.
+  static func == (one: Choices, other: Choices) -> Bool {
+    one.choices == other.choices && (one.read == other.read || one.text == other.text)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine(choices)
   }
 
   /// The text a writer writes: each choice as its value, a slash and its bound, one space apart.

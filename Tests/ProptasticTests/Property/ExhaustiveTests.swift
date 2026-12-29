@@ -66,6 +66,31 @@ func told<each Value>(
     #expect(everyValue(lists(booleans()), most: 1_000) == nil)
   }
 
+  @Test func aDomainWithTooManyIsToldByItsFirstDraws() {
+    var drew = 0
+    func counted(_ most: UInt8) -> Int? {
+      drew = 0
+      return every(
+        { source in
+          drew += 1
+          _ = source.draw(integers(UInt8.self).atMost(most))
+        }, most: 100)?.count
+    }
+    #expect(counted(100) == nil)
+    #expect(drew == 1)
+    #expect(counted(99) == 100)
+    #expect(drew == 100)
+    // A list's flags alone, its lengths: one way more each draw.
+    drew = 0
+    let growing = every(
+      { source in
+        drew += 1
+        while source.flag(0.5) {}
+      }, most: 20)
+    #expect(growing == nil)
+    #expect(drew == 20)
+  }
+
   @Test func aDomainThatGoesOnGrowingIsRefusedWithoutCountingIt() {
     // Each sequence longer than the last: past the longest, it isn't small.
     #expect(everyValue(lists(booleans()).ofSize(longestValue), most: 2) == nil)

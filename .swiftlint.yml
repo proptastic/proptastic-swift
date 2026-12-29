@@ -11,9 +11,12 @@ included:
   - docs/Sources
   - docs/Tests
   - docs/Plugins
+  - bench/Package.swift
+  - bench/Tests
 excluded:
   - .build
   - docs/.build
+  - bench/.build
 disabled_rules:
   - trailing_comma
   - opening_brace

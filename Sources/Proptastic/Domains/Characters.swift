@@ -98,6 +98,9 @@ struct CodePoints: Domain, Equatable {
   /// the edge characters with the clusters among them.
   let inStrings: [[UInt64]]
 
+  /// The characters its longest edge takes, so a string with room for it has room for every one.
+  let longestEdge: Int
+
   /// Every character, as `strings()` draws them.
   static let all = CodePoints(skipping: [])
 
@@ -116,6 +119,7 @@ struct CodePoints: Domain, Equatable {
     }
     inStrings =
       singles(stringEdges[..<clustersAt]) + clusters + singles(stringEdges[clustersAt...])
+    longestEdge = inStrings.map(\.count).max() ?? 0
   }
 
   /// A `Character`, one character of this order; at random, an edge character one time in four.
@@ -145,7 +149,9 @@ struct CodePoints: Domain, Equatable {
   /// character after the first that `flagged` says is past the least length, so `plain` and the
   /// string's flags draw it as a plain draw would.
   func lean(_ source: Source, first: Bool, room: Int, flagged: (Int) -> Bool) {
-    let fitting = inStrings.filter { edge in edge.count <= room }
+    // Only a draw at random leans, so a replay needn't work out where.
+    guard source.afresh else { return }
+    let fitting = room >= longestEdge ? inStrings : inStrings.filter { edge in edge.count <= room }
     guard let picked = source.lean(characterEdgeChance, fitting.count) else { return }
     if first, let trigger = source.lean(triggerChance, triggers.count) {
       source.write([triggers[trigger]])
