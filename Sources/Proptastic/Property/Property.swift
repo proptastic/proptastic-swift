@@ -71,6 +71,8 @@ public struct Property<each Value> {
   /// Where its steps' runs end, when every state is visited in place of random tries:
   /// `.inEveryState { … }`.
   var places: Places?
+  /// The most runs that may take to visit them, when `.limit(…)` says.
+  var mostRuns: Int?
   /// The three-value examples, `.example(a, b, c)`, which only the laws take (decision 172).
   var trios: [Trio<(repeat each Value)>] = []
   /// Whether its draw is a stateful test's steps, which name their own failure.

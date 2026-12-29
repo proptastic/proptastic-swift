@@ -63,7 +63,7 @@ public struct ThreadedProperty<S: AnyObject & Sendable> {
     property.seed = stateful.property.seed
     property.own = stateful.property.own
     property.allowed = stateful.property.allowed
-    refusal = stateful.refusal ?? refused(stateful, on: count)
+    refusal = stateful.refusal ?? refused(stateful, on: count) ?? stateful.unlimited
   }
 
   /// How many random tries to make: 100 unless said. `PROPTASTIC_TRIES` wins over it.

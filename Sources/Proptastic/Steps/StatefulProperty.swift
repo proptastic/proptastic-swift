@@ -103,9 +103,10 @@ public struct StatefulProperty<S> {
   /// take, the states fewest steps in first, so the first failure is in as few steps as any. The
   /// seed draws nothing.
   ///
-  /// It's for a small model: one with more states than 100,000 runs visit, or with states past 50
-  /// steps in, fails, saying how far it got. So does one whose `state` leaves out something the
-  /// next step depends on, where two runs to a state are seen to go on differently.
+  /// It's for a small model: one with more states than 100,000 runs visit, or as many as
+  /// ``limit(_:)`` says, or with states past 50 steps in, fails, saying how far it got. So does one
+  /// whose `state` leaves out something the next step depends on, where two runs to a state are
+  /// seen to go on differently.
   ///
   /// ```swift
   /// // Three lamps, each on or off, and never all on: seven states.
@@ -136,6 +137,33 @@ public struct StatefulProperty<S> {
     inEveryState(state)
   }
 
+  /// The most runs ``inEveryState(_:)`` may take to visit every state, in place of 100,000:
+  /// `.inEveryState { … }.limit(1_000_000)`. It may take as many again, up to 100,000, to check
+  /// that runs to one state go on alike. Each run is taken from the start, so a model of more
+  /// states takes longer: a failure that ran out says how many states it reached.
+  ///
+  /// ```swift
+  /// let dial = steps { 0 }.step("turn", integers(Int.self).atLeast(0).atMost(9)) { at, by in
+  ///   at = (at + by) % 40
+  /// }
+  /// await forAll(dial).inEveryState { at in at }.limit(400_000).check()
+  /// ```
+  public func limit(_ runs: Int) -> Self {
+    var stateful = self
+    stateful.property.mostRuns = runs
+    if runs < 1 {
+      stateful.refusal = refusal ?? "proptastic: .limit(n) takes at least 1 run: \(runs)"
+    }
+    return stateful
+  }
+
+  /// Why a limit is refused where no state is to be visited: it would say nothing.
+  var unlimited: String? {
+    guard property.mostRuns != nil, property.places == nil else { return nil }
+    return "proptastic: .limit(…) is how many runs .inEveryState { … } may take to visit every "
+      + "state: add that, or say how many random runs to make with .tries(…)"
+  }
+
   /// Runs it now: the examples, then the random tries, each on a new state. A try fails when an
   /// invariant breaks or a step fails, and the failure is recorded at the line of `forAll(…)` with
   /// the steps shrunk. `check` is `async`: run it with `await` in an `async` test.
@@ -146,7 +174,7 @@ public struct StatefulProperty<S> {
   /// `check`, its reports going through `reporting`, its files kept by `origin`, its settings read
   /// from `launch`.
   func check(reporting: Reporting, keeping origin: Origin? = nil, launch: Launch = [:]) async {
-    if let refusal {
+    if let refusal = refusal ?? unlimited {
       reporting.say(refusal)
       return
     }

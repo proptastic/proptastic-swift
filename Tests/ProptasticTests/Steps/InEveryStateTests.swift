@@ -124,11 +124,11 @@ private func told<S>(_ stateful: StatefulProperty<S>, launch: Launch = [:]) asyn
       .step("add", integers(Int.self).atLeast(0).atMost(9)) { cell, by in cell.number += by }
     #expect(
       stopped(adds, most: 200, \.number) == """
-        p failed: 100,000 runs didn't reach every state
+        p failed: 200 runs didn't reach every state
           states so far: 28
            the furthest: 3 steps in
           ! bound what the steps draw or how far the state can go, leave out of .inEveryState { … } \
-        what no step depends on, or take it off to sample runs
+        what no step depends on, allow more with .limit(…), or take it off to sample runs
         """)
     let slow = steps { Cell() }.step("add") { cell in cell.number += 1 }
     #expect(
