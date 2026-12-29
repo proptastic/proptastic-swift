@@ -87,7 +87,7 @@ final class SpecTraces<S> {
 
   /// The step `drawn`, the last of `taken`, which reached `state`: kept, unless the run left the
   /// model.
-  func stepped(_ state: S, _ taken: [Said], _ drawn: DrawnStep<S>) throws(Left) {
+  func stepped(_ state: S, _ taken: [TakenStep], _ drawn: DrawnStep<S>) throws(Left) {
     guard !out, within(state) else { return leave() }
     let projected = try given(state)
     let last = SpecStep(drawn).last
@@ -98,7 +98,7 @@ final class SpecTraces<S> {
     steps.took(step)
     at = step.after
     if let judging {
-      let through = Left.Through(taken: taken, state: stateText(state))
+      let through = Left.Through(taken: taken.map(\.said), state: stateText(state))
       try judged(Taken(step: step, through: through), by: judging)
     }
   }

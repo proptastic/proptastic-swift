@@ -4,24 +4,47 @@
 /// apart by what the test's closure gives, so once they've all been visited, each further run that
 /// reached a state goes one step on too: it must go on as the first did, or what the closure gives
 /// leaves something out.
+///
+/// Past 100,000 runs, a run walks on: having taken the way it was sent to take, it takes the next
+/// one not yet taken from wherever that led, and so on, so a way costs about a step, not a run from
+/// the start (decision 225). What's visited, in which order, is the same: a state's shortest run is
+/// still the first way to it, breadth first, and a failure on a walk is left for the shortest run
+/// to meet.
 struct StateSearch {
+  typealias Way = StateGraph.Way
+
   private let places: Places
   private let most: Int
+  /// After how many runs they walk on, and whether one has, as each run is followed from then on.
+  private let walksAfter: Int
+  private var walked = false
   private var at: Stage? = .start(again: false)
-  private var states = [State(first: Reaching(choices: [], steps: 0))]
-  /// The other runs to compare, each state's first before any state's second, and how many were.
-  private var others: [(place: Int, which: Int)] = []
+  /// The states in the order the fewest steps reach them, and where each is in it.
+  private var order = [First(state: 0, before: 0, way: 0, step: 0, steps: 0)]
+  private var placed: [Int?] = [0]
+  /// The shortest run to the state being gone on from.
+  private var from = Reaching(choices: [], steps: 0)
+  /// The first run that failed on a walk past the way it was sent to take, which the shortest run
+  /// to it may not fail on.
+  private var broke: (choices: [Choice], fault: Fault)?
+  /// The other runs to compare, each state's first before any state's second; how many there are,
+  /// those there will never be runs to compare among them; how many were, and in how many runs.
+  private(set) var others: [(to: Int, by: Way)] = []
+  private var everyOther = 0
   private var compared = 0
   private var runs = 0
 
   /// A search that makes at most `most` runs to visit the states, then as many to compare, up to
   /// 100,000: the other runs grow far faster than the states, so a search given more to visit
   /// would spend far longer comparing.
-  init(_ places: Places, most: Int) {
-    places.forget()
+  init(_ places: Places, most: Int, walksAfter: Int) {
+    places.forget(most: most)
     self.places = places
     self.most = most
+    self.walksAfter = walksAfter
   }
+
+  private var graph: StateGraph { places.graph }
 
   /// The most runs a search given `most` to visit the states makes, the comparing ones among them.
   /// It stops far past what could ever run, where what's reckoned from it still fits an `Int`.
@@ -29,158 +52,112 @@ struct StateSearch {
 
   private static func comparing(_ most: Int) -> Int { min(most, mostValues) }
 
-  /// A run to a state: the choices up to where its steps end, and how many steps those are.
-  private struct Reaching {
-    var choices: [Choice]
-    var steps: Int
-
-    /// This run's choices, then one step more, `step`.
-    func then(_ step: [Choice]) -> [Choice] { choices + [Choice(value: 1, bound: 1)] + step }
-  }
-
-  /// A way to take one step more: its choices, and the place it ends at, nil for a draw discarded.
-  private struct Way {
-    let step: [Choice]
-    let to: Int?
-
-    /// Whether another run's step, of the same values, went where this one did. Their bounds may
-    /// differ: a bound that matters gives one run a way the other hasn't.
-    func goes(as other: Way) -> Bool {
-      to == other.to && step.map(\.value) == other.step.map(\.value)
-    }
-  }
-
-  /// The `way`th way on from the state at `place`: a run to where it ends.
-  private struct Via {
-    let place: Int
-    let way: Int
-  }
-
-  /// A state reached: the shortest run to it, each way on from there, and the other runs to it, by
-  /// the way each came, as a search keeps many.
-  private struct State {
-    let first: Reaching
-    var ways: [Way] = []
-    var others: [Via] = []
-
-    /// The shortest run to this state, then its `way`th way on.
-    func on(_ way: Int) -> Reaching {
-      Reaching(choices: first.then(ways[way].step), steps: first.steps + 1)
-    }
-  }
-
-  /// One step more after the run `from` to the state at `place`: the next step's choices, and the
-  /// ways taken before it.
-  private struct Onward {
-    let place: Int
-    let from: Reaching
-    var step: [Choice] = []
-    var ways = 0
-
-    /// The run one step longer, as `drawn`, and that step's choices. A run that `ended` read a
-    /// last choice saying no step follows, but at the longest there is; one whose draw was
-    /// discarded stopped at the step.
-    func took(_ drawn: [Choice], ended: Bool) -> (run: Reaching, step: [Choice]) {
-      let steps = from.steps + 1
-      let choices = Array(drawn.dropLast(ended && steps < mostSteps ? 1 : 0))
-      return (
-        Reaching(choices: choices, steps: steps), Array(choices[(from.choices.count + 1)...])
-      )
-    }
-
-    /// The next way on, `step`.
-    func on(to step: [Choice]) -> Onward {
-      Onward(place: place, from: from, step: step, ways: ways + 1)
-    }
-  }
-
-  /// A run, and the step it's to be shown taking: nil where it can't take it.
-  private struct Differing {
-    let from: Reaching
-    let step: [Choice]?
-
-    /// The runs that show it: the run, then with the step.
-    var runs: [[Choice]] { [from.choices] + (step.map { step in [from.then(step)] } ?? []) }
-  }
-
-  /// What a run shown again took, and the place it ended at.
-  private struct Went {
-    let taken: [String]
-    let to: Int?
-  }
-
-  /// Two runs to the state at `place` that go on from it differently, run again to be shown: what's
-  /// left to run, and what ran.
-  private struct Unlike {
-    let place: Int
-    let one: Differing
-    let another: Differing
-    var left: [[Choice]]
-    var shown: [Went] = []
-
-    init(place: Int, _ one: Differing, _ another: Differing) {
-      self.place = place
-      self.one = one
-      self.another = another
-      left = one.runs + another.runs
-    }
-  }
-
   /// Where the search is.
-  private enum Stage {
+  private indirect enum Stage {
     /// No step taken: the state at the start, which a second run must reach again.
     case start(again: Bool)
-    /// Each way on from a state's shortest run.
-    case visiting(Onward)
+    /// Each way on from the shortest run to the state at this place in the order.
+    case visiting(Int)
     /// Each way on from another run to a state.
     case comparing(Onward)
+    /// The ways there of a run that strayed, then, where each leads where it did, what it was for.
+    case retracing(Retracing, then: Stage)
     /// The two runs that went on differently, run again to be shown.
     case showing(Unlike)
-  }
-
-  /// Why it can't say it visited every state.
-  struct Stopped: Error, Equatable {
-    let header: String
-    let facts: [Fact]
-    let hint: String
-
-    /// What the property `name` fails with, `width` wide.
-    func message(_ name: String, width: Int) -> String {
-      block("\(name) failed: \(header)", facts: facts, warnings: [hint], width: width)
-    }
+    /// The run a walk failed on, which no shorter run did, again: how the property ends.
+    case breaking
   }
 
   /// Whether there's nothing left to run.
   var done: Bool { at == nil }
 
   /// How many states it has visited.
-  var visited: Int { states.count }
+  var visited: Int { order.count }
 
   /// The next run's choices; none once it's done, or for the run of no steps.
   var next: [Choice] {
     switch at {
-    case .visiting(let onward), .comparing(let onward): onward.from.then(onward.step)
+    case .visiting(let place): from.then(graph.asks(order[place].state) ?? [])
+    case .comparing(let onward): onward.from.then(onward.step)
+    case .retracing(let retracing, _): along(retracing.path.prefix(retracing.ways)).choices
     case .showing(let unlike): unlike.left[0]
+    case .breaking: broke?.choices ?? []
     case .start, nil: []
     }
   }
 
-  /// The run of `drawn` didn't fail, and `ended`, or its draw was discarded: chooses the next.
-  mutating func went(_ drawn: [Choice], ended: Bool) throws(Stopped) {
-    runs += 1
+  /// Follows the next run where it needs to be: once it may walk on, `may` saying nothing else
+  /// needs each run to take one way, and from then on, as a state's shortest run is then put
+  /// together from others' steps. Whether it's followed.
+  mutating func follows(_ may: Bool) -> Bool {
+    let walks = may && graph.runs >= walksAfter
+    switch at {
+    case .visiting(let place) where walks || walked:
+      graph.follow(order[place].state, lead: from.steps, goesOn: walks)
+    case .comparing(let onward) where walked:
+      graph.follow(onward.state, lead: onward.from.steps, goesOn: false)
+    default: return false
+    }
+    walked = true
+    return true
+  }
+
+  /// The run of `drawn` didn't fail, and `ended`, or its draw was discarded: chooses the next. How
+  /// many ways past its first it took, each a run of its own to count.
+  @discardableResult
+  mutating func went(_ drawn: [Choice], ended: Bool) throws(Stopped) -> Int {
     let place = places.place()
     let to = ended ? place : nil
+    let walked = graph.ended(discarded: ended ? nil : drawn)
+    if let walked, let at, !walked.arrived {
+      strayed(at)
+      return 0
+    }
     switch at {
     case .start(let again): try started(again: again, to)
-    case .visiting(let onward): try visited(onward, drawn, to)
-    case .comparing(let onward): alike(onward, drawn, to)
-    case .showing(let unlike): try showed(unlike, to)
-    case nil: return
+    case .visiting(let place):
+      let ways = walked?.ways ?? 0
+      if ways == 0 { graph.took(order[place].state, from.took(drawn, ended: ended), to: to) }
+      try goOn(place)
+      return max(ways - 1, 0)
+    case .comparing(let onward): alike(onward, onward.from.took(drawn, ended: ended), to)
+    case .retracing(let retracing, let then): try retraced(retracing, then: then, to)
+    case .showing(let unlike): try showed(unlike, drawn, to)
+    case .breaking, nil: break
     }
+    return 0
+  }
+
+  /// The run of `drawn` failed with `fault`: how many ways it took first, where it was past the way
+  /// it was sent to take, so the failure is left for a shorter run to meet; 0 where it's how the
+  /// property ends.
+  mutating func failed(_ drawn: [Choice], _ fault: Fault) throws(Stopped) -> Int {
+    let ways = graph.failed()
+    if ways > 0, case .visiting(let place) = at {
+      broke = broke ?? (drawn, fault)
+      try goOn(place)
+    }
+    return ways
+  }
+
+  /// What the run a walk failed on, made again, fails with though it passes now, as it did fail:
+  /// nil where the run just made isn't that one.
+  var broken: Fault? {
+    guard case .breaking = at else { return nil }
+    return broke?.fault
+  }
+
+  /// Ends the search before it's done, its budget spent: whether a walk failed, so that run is
+  /// still to be made again.
+  mutating func breaks() -> Bool {
+    guard broke != nil else { return false }
+    at = .breaking
+    return true
   }
 
   /// The run of no steps, taken twice: both must end in one state.
   private mutating func started(again: Bool, _ to: Int?) throws(Stopped) {
+    graph.ran()
     if to == 1 {
       throw Stopped(
         header: "its state at the start isn't equal to itself",
@@ -194,64 +171,130 @@ struct StateSearch {
       at = .start(again: true)
       return
     }
-    try visit(0)
+    try goOn(0)
   }
 
-  /// Goes on from the state at `place`, or, once there's none, to compare the other runs.
-  private mutating func visit(_ place: Int) throws(Stopped) {
-    guard place < states.count else {
-      others = toCompare
-      runs = 0
-      return compare()
+  /// Goes on from the state at `place` in the order while it has ways left to take, then from the
+  /// next that has, or, once there's none, to compare the other runs.
+  private mutating func goOn(_ place: Int) throws(Stopped) {
+    var next = place
+    while graph.asks(order[next].state) == nil {
+      placeFrom(next)
+      next += 1
+      guard next < order.count else { return visitedAll() }
+      guard order[next].steps < mostSteps else {
+        return try tooMany(from: next, "the \(mostSteps) steps a run may take", more: "")
+      }
+      from = along(path(next)[...])
     }
-    let first = states[place].first
-    guard first.steps < mostSteps else {
-      throw tooMany("the \(mostSteps) steps a run may take", more: "")
+    guard !graph.spent else {
+      return try tooMany(
+        from: next, "\(grouped(most)) runs", more: "allow more with .limit(…), ")
     }
-    try enough()
-    at = .visiting(Onward(place: place, from: first))
+    at = .visiting(next)
   }
 
-  /// Refuses to go on once its runs are spent.
-  private func enough() throws(Stopped) {
-    if runs >= most {
-      throw tooMany("\(grouped(most)) runs", more: "allow more with .limit(…), ")
+  /// Compares the other runs, every state visited, unless a walk failed, as that's how it ends.
+  private mutating func visitedAll() {
+    guard !breaks() else { return }
+    findOthers()
+    compare()
+  }
+
+  /// Puts each state first reached from the state at `place` next in the order.
+  private mutating func placeFrom(_ place: Int) {
+    placed += Array(repeating: nil, count: graph.count - placed.count)
+    let (state, steps) = (order[place].state, order[place].steps + 1)
+    var taken: [Int]?
+    for way in 0..<graph.ways(state) {
+      guard let to = graph.leads(Way(state: state, way: way)), placed[to] == nil else { continue }
+      let known = taken ?? graph.steps(state)
+      taken = known
+      placed[to] = order.count
+      order.append(First(state: to, before: place, way: way, step: known[way], steps: steps))
     }
   }
 
-  /// It ran out of `limit`; `more` says how to allow more of it, where that can be.
-  private func tooMany(_ limit: String, more: String) -> Stopped {
-    Stopped(
+  /// The ways the shortest run to the state at `place` takes.
+  private func path(_ place: Int) -> [Leg] {
+    var (path, at) = ([Leg](), place)
+    while at != 0 {
+      let first = order[at]
+      path.append(Leg(way: Way(state: order[first.before].state, way: first.way), step: first.step))
+      at = first.before
+    }
+    return path.reversed()
+  }
+
+  /// The shortest run's ways to `state`.
+  private func path(to state: Int) -> [Leg] { path(placed[state] ?? 0) }
+
+  /// The run that takes the ways of `path`.
+  private func along(_ path: ArraySlice<Leg>) -> Reaching {
+    var choices: [Choice] = []
+    for leg in path {
+      choices.append(Choice(value: 1, bound: 1))
+      choices += graph.choices(leg.step)
+    }
+    return Reaching(choices: choices, steps: path.count)
+  }
+
+  private func leg(_ way: Way) -> Leg { Leg(way: way, step: graph.step(way)) }
+
+  /// It ran out of `limit` going on from the state at `place`, unless a walk failed, as that's how
+  /// it ends then: what it found, each state as few steps in as the ways taken so far reach it.
+  /// `more` says how to allow more of it, where that can be.
+  private mutating func tooMany(from place: Int, _ limit: String, more: String) throws(Stopped) {
+    guard !breaks() else { return }
+    var next = place
+    while next < order.count {
+      placeFrom(next)
+      next += 1
+    }
+    throw Stopped(
       header: "\(limit) didn't reach every state",
       facts: [
-        Fact(key: "states so far", value: grouped(states.count)),
+        Fact(key: "states so far", value: grouped(order.count)),
         Fact(key: "the furthest", value: "\(furthest) in"),
       ],
       hint: "bound what the steps draw or how far the state can go, leave out of "
         + ".inEveryState { … } what no step depends on, \(more)or take it off to sample runs")
   }
+}
 
-  /// One way on from a state's shortest run ended at `to`.
-  private mutating func visited(_ onward: Onward, _ drawn: [Choice], _ to: Int?) throws(Stopped) {
-    let (run, step) = onward.took(drawn, ended: to != nil)
-    let via = Via(place: onward.place, way: states[onward.place].ways.count)
-    states[onward.place].ways.append(Way(step: step, to: to))
-    if to == states.count {
-      states.append(State(first: run))
-    } else if let to, run.steps < mostSteps {
-      states[to].others.append(via)
+extension StateSearch {
+  /// Finds the other runs to a state: each state's first, then each state's second, and so on, as
+  /// many as there could be runs for.
+  private mutating func findOthers() {
+    var counts = Array(repeating: 0, count: order.count)
+    eachOther { to, _ in counts[to] += 1 }
+    everyOther = counts.reduce(0, +)
+    // The fewest from each state that make as many as there are runs for.
+    let most = min(Self.comparing(self.most), everyOther)
+    var (enough, rounds) = (0, 0)
+    while enough < most {
+      enough += counts.count { count in count > rounds }
+      rounds += 1
     }
-    guard let following = sequence(after: step) else { return try visit(onward.place + 1) }
-    try enough()
-    at = .visiting(onward.on(to: following))
+    var found: [[(to: Int, by: Way)]] = Array(repeating: [], count: rounds)
+    var seen = Array(repeating: 0, count: order.count)
+    eachOther { to, by in
+      if seen[to] < rounds { found[seen[to]].append((to, by)) }
+      seen[to] += 1
+    }
+    others = found.flatMap { round in round.sorted { one, other in one.to < other.to } }
   }
 
-  /// Every state's first other run, then every state's second, and so on.
-  var toCompare: [(place: Int, which: Int)] {
-    let most = states.map(\.others.count).reduce(0, max)
-    return (0..<most).flatMap { which in
-      states.indices.filter { place in states[place].others.indices.contains(which) }
-        .map { place in (place: place, which: which) }
+  /// Tells `found` of each way that isn't the first to where it leads: where that is in the order,
+  /// and the way. One 50 steps in can't be gone on from.
+  private func eachOther(_ found: (_ to: Int, _ by: Way) -> Void) {
+    for (place, first) in order.enumerated() where first.steps + 1 < mostSteps {
+      for way in 0..<graph.ways(first.state) {
+        let by = Way(state: first.state, way: way)
+        guard let to = graph.leads(by).flatMap({ to in placed[to] }) else { continue }
+        let isFirst = to != 0 && order[to].before == place && order[to].way == way
+        if !isFirst { found(to, by) }
+      }
     }
   }
 
@@ -261,56 +304,105 @@ struct StateSearch {
       at = nil
       return
     }
-    let (place, which) = others[compared]
-    let via = states[place].others[which]
-    at = .comparing(Onward(place: place, from: states[via.place].on(via.way)))
+    let (to, by) = others[compared]
+    let path = path(to: by.state) + [leg(by)]
+    at = .comparing(Onward(state: order[to].state, path: path, from: along(path[...])))
   }
 
-  /// One way on from another run to a state ended at `to`: it must be the way the first run to
-  /// that state went, and the last where that was.
-  private mutating func alike(_ onward: Onward, _ drawn: [Choice], _ to: Int?) {
-    let (_, step) = onward.took(drawn, ended: to != nil)
-    let state = states[onward.place]
-    let way = Way(step: step, to: to)
-    let first = state.ways[onward.ways]
+  /// One way on from another run to a state, `step`, ended at `to`: it must be the way the first
+  /// run to that state went, and the last where that was.
+  private mutating func alike(_ onward: Onward, _ step: [Choice], _ to: Int?) {
+    runs += 1
+    let way = Way(state: onward.state, way: onward.way)
+    let after = Way(state: onward.state, way: onward.way + 1)
+    let first = graph.choices(graph.step(way))
     let following = sequence(after: step)
-    let after = state.ways.dropFirst(onward.ways + 1).first?.step
-    guard first.goes(as: way) else {
-      return differ(onward, state.first, first.step, step)
+    // Their bounds may differ: a bound that matters gives one run a way the other hasn't.
+    guard graph.leads(way) == to, first.map(\.value) == step.map(\.value) else {
+      return differ(way, first, Differing(from: onward.from, step: step))
     }
-    guard (after == nil) == (following == nil) else {
-      return differ(onward, state.first, after, following)
+    let another = graph.taken(after)
+    guard another == (following != nil) else {
+      let one = another ? graph.choices(graph.step(after)) : nil
+      return differ(another ? after : way, one, Differing(from: onward.from, step: following))
     }
     if let following {
-      at = .comparing(onward.on(to: following))
+      var next = onward
+      (next.step, next.way) = (following, onward.way + 1)
+      at = .comparing(next)
     } else {
       compared += 1
       compare()
     }
   }
 
-  /// Runs `first` and `onward`'s run again to be shown, each with the step they differ at.
-  private mutating func differ(
-    _ onward: Onward, _ first: Reaching, _ one: [Choice]?, _ another: [Choice]?
-  ) {
+  /// Goes on to run two runs to a state again, to be shown: the first to it goes on by its `way`,
+  /// with `step` or without it, and `another` differently.
+  private mutating func differ(_ way: Way, _ step: [Choice]?, _ another: Differing) {
+    let shortest = Differing(from: along(path(to: way.state)[...]), step: step)
+    let (sent, ways) = graph.before(way, order: order.lazy.map(\.state))
+    guard !ways.isEmpty else {
+      at = .showing(Unlike(state: way.state, shortest, another))
+      return
+    }
+    let longer = along((path(to: sent) + ways.map(leg))[...])
+    // Nothing the shortest run draws would say whether it has the step.
     at = .showing(
-      Unlike(
-        place: onward.place, Differing(from: first, step: one),
-        Differing(from: onward.from, step: another)))
+      step == nil
+        ? Unlike(state: way.state, Differing(from: longer, step: nil), another)
+        : Unlike(state: way.state, shortest, another, longer: (longer, graph.leads(way))))
+  }
+
+  /// The run sent as `sent` says didn't reach the state its ways led to: each is run to in turn, to
+  /// find the first that leads elsewhere.
+  private mutating func strayed(_ sent: Stage) {
+    ran(sent)
+    switch sent {
+    case .comparing(let onward): at = .retracing(Retracing(path: onward.path), then: sent)
+    case .visiting(let place): at = .retracing(Retracing(path: path(place)), then: sent)
+    default: break
+    }
+  }
+
+  /// Counts a run that took none of the ways it was for.
+  private mutating func ran(_ sent: Stage) {
+    if case .comparing = sent { runs += 1 } else { graph.ran() }
+  }
+
+  /// The first ways of a run being retraced ended at `to`: where the last of them led elsewhere
+  /// before, two runs to the state before it go on differently.
+  private mutating func retraced(_ retracing: Retracing, then: Stage, _ to: Int?) throws(Stopped) {
+    ran(then)
+    let last = retracing.path[retracing.ways - 1]
+    guard graph.leads(last.way) == to else {
+      let before = along(retracing.path.prefix(retracing.ways - 1))
+      let step = graph.choices(last.step)
+      return differ(last.way, step, Differing(from: before, step: step))
+    }
+    guard retracing.ways == retracing.path.count else {
+      var next = retracing
+      next.ways += 1
+      at = .retracing(next, then: then)
+      return
+    }
+    // Each led where it did this time, so it's sent again.
+    if case .visiting(let place) = then { return try goOn(place) }
+    at = runs < Self.comparing(most) ? then : nil
   }
 
   /// One of the runs that show how two went on differently ended at `to`.
-  private mutating func showed(_ shown: Unlike, _ to: Int?) throws(Stopped) {
+  private mutating func showed(_ shown: Unlike, _ drawn: [Choice], _ to: Int?) throws(Stopped) {
     var unlike = shown
     unlike.left.removeFirst()
     unlike.shown.append(Went(taken: places.steps, to: to))
+    unlike = unlike.lengthened(drawn) ?? unlike
     at = .showing(unlike)
     guard unlike.left.isEmpty else { return }
     let split = unlike.one.runs.count
     throw Stopped(
       header: "two runs reach one state, then go on differently",
       facts: [
-        Fact(key: "state", value: places.text(unlike.place)),
+        Fact(key: "state", value: places.text(unlike.state)),
         Fact(key: "one run", value: wentOn(unlike.shown[..<split])),
         Fact(key: "another", value: wentOn(unlike.shown[split...])),
       ],
@@ -334,16 +426,16 @@ struct StateSearch {
 
   /// How many steps the furthest state is from the start: `7 steps`.
   private var furthest: String {
-    counted(states[states.count - 1].first.steps, "step", "steps")
+    counted(order[order.count - 1].steps, "step", "steps")
   }
 
   /// `theDeskKeepsItsLimit() passed in every state: 90, the furthest 7 steps in`, and, where the
   /// runs for it ran out, how many of the other runs to a state were compared.
   func passed(_ property: String) -> String {
     let cut =
-      compared < others.count
-      ? " · \(grouped(compared)) of \(grouped(others.count)) other runs to them compared" : ""
-    return "\(property) passed in every state: \(grouped(states.count)), the furthest "
+      compared < everyOther
+      ? " · \(grouped(compared)) of \(grouped(everyOther)) other runs to them compared" : ""
+    return "\(property) passed in every state: \(grouped(order.count)), the furthest "
       + "\(furthest) in\(cut)"
   }
 }

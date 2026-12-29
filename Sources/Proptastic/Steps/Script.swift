@@ -8,11 +8,36 @@ let another = 7.0 / 8.0
 /// arguments.
 struct DrawnStep<S> {
   let kind: Int
-  let said: Said
   let taking: Taking<S>
   /// The step's name, and its arguments as drawn, which a spec the steps follow compares.
-  var name = ""
-  var arguments: [Any] = []
+  let name: String
+  let arguments: [Any]
+  private let writing: () -> Said
+
+  /// The step at `kind`, `said` what a failure shows of it: written each time it's asked for, as
+  /// most runs pass and say nothing.
+  init(
+    kind: Int, said: @autoclosure @escaping () -> Said, taking: Taking<S>, name: String = "",
+    arguments: [Any] = []
+  ) {
+    self.kind = kind
+    self.taking = taking
+    self.name = name
+    self.arguments = arguments
+    writing = said
+  }
+
+  /// How a failure shows it.
+  var said: Said { writing() }
+
+  /// The step written now, where taking it may change what its arguments say.
+  var written: DrawnStep {
+    let said = said
+    return DrawnStep(kind: kind, said: said, taking: taking, name: name, arguments: arguments)
+  }
+
+  /// The step taken, having kept `kept`.
+  func keeping(_ kept: [KeptHandle]) -> TakenStep { TakenStep(writing: writing, kept: kept) }
 
   /// Takes it on a state: one that awaits on a thread of proptastic's own, this one waiting.
   var take: (inout S) throws -> Void {
@@ -21,6 +46,14 @@ struct DrawnStep<S> {
     case .awaits(let awaited): waited(awaited)
     }
   }
+}
+
+/// A step a run took, and the handles it kept: how a failure shows it is written once it's asked for.
+struct TakenStep {
+  let writing: () -> Said
+  let kept: [KeptHandle]
+
+  var said: Said { writing().keeping(kept) }
 }
 
 /// How a drawn step is taken on a state: by a closure that returns, or one that may suspend.

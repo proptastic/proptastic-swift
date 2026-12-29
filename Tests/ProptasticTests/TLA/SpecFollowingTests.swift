@@ -3,6 +3,11 @@ import Testing
 
 @testable import Proptastic
 
+/// A step a run took, as `said` shows it.
+private func taken(_ name: String, _ arguments: [Any]) -> TakenStep {
+  TakenStep(writing: { said(name, arguments) }, kept: [])
+}
+
 /// The package's root, where the fixtures are.
 private let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
   .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -83,11 +88,11 @@ private struct Odd: Encodable {
     try reserve.started(["position": 80, "reserved": 0])
     #expect(throws: Left.self) {
       try reserve.stepped(
-        ["position": 80, "reserved": 30], [said("reserve", ["A"])], drawn("reserve", ["A"]))
+        ["position": 80, "reserved": 30], [taken("reserve", ["A"])], drawn("reserve", ["A"]))
     }
     do {
       try reserve.stepped(
-        ["position": 80, "reserved": 30], [said("reserve", ["A"])], drawn("reserve", ["A"]))
+        ["position": 80, "reserved": 30], [taken("reserve", ["A"])], drawn("reserve", ["A"]))
     } catch {
       #expect(
         error.message.hasSuffix(

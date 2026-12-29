@@ -139,6 +139,8 @@ final class Watch: @unchecked Sendable {
   /// that lives as long as the watch.
   private let storage: ManagedBuffer<Armed, UInt8>
   private let armed: UnsafeMutablePointer<Armed>
+  /// How many of the choices the try has drawn are in the file, and where they end.
+  private var drew = (count: 0, end: 0)
 
   /// Watches the property at `at`, `fileID:line`, its file `file`, saying `message` should a try
   /// trap; nil when the file can't be opened, as files never fail a test.
@@ -163,16 +165,45 @@ final class Watch: @unchecked Sendable {
 
   /// Runs `body` as `trying`, written first, the thread armed while it runs.
   func around(_ trying: Trying, _ body: () -> Void) {
-    let text = Array(Running(at: at, trying: trying).text.utf8)
-    _ = ftruncate(handle.fileDescriptor, 0)
-    _ = pwrite(handle.fileDescriptor, text, text.count, 0)
-    armed.pointee.end = off_t(text.count)
+    write(Array(Running(at: at, trying: trying).text.utf8), at: 0)
+    drew = (0, "at=\(at)\nchoices=".utf8.count)
     Signals.around(armed, body)
+  }
+
+  /// Writes the choices of the try that's running, one given its choices, as those it has `drawn`
+  /// and then `next`: for one that goes on past what it was given, so a trap in it replays all it
+  /// had drawn. It writes only what's new since it last did, as a long walk goes on at each step.
+  func goesOn(_ drawn: [Choice], _ next: [Choice]) {
+    var text: [UInt8] = []
+    for choice in drawn[drew.count...] { choice.write(to: &text) }
+    let since = drew.end
+    drew = (drawn.count, since + text.count)
+    for choice in next { choice.write(to: &text) }
+    text[text.count - 1] = UInt8(ascii: "\n")
+    write(text, at: since)
+  }
+
+  /// Writes `text` over the file from `start` on, as all there is from there.
+  private func write(_ text: [UInt8], at start: Int) {
+    let end = off_t(start + text.count)
+    _ = pwrite(handle.fileDescriptor, text, text.count, off_t(start))
+    if end < armed.pointee.end { _ = ftruncate(handle.fileDescriptor, end) }
+    armed.pointee.end = end
   }
 
   /// Deletes the file: the run ended, and no try of it trapped.
   func finish() {
     try? Store.delete(file)
+  }
+}
+
+extension Choice {
+  /// Adds the choice to `text` as a file has it, and a space.
+  fileprivate func write(to text: inout [UInt8]) {
+    text.append(contentsOf: String(value).utf8)
+    text.append(UInt8(ascii: "/"))
+    text.append(contentsOf: String(bound).utf8)
+    text.append(UInt8(ascii: " "))
   }
 }
 

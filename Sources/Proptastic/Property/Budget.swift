@@ -55,7 +55,7 @@ extension Run {
   /// one still left: only its budget stops a run that passes short of its tries. Every value
   /// having run, with some discarded, is no budget's doing.
   func ranOut(_ count: Count, _ sources: Sources) -> RanOut? {
-    guard count.tried < sources.limit, sources.more(after: count), let budget = settings.budget
+    guard sources.more(after: count), let budget = settings.budget
     else { return nil }
     return RanOut(budget: budget, limit: sources.limit, states: sources.states?.visited)
   }

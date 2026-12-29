@@ -28,6 +28,34 @@ import Testing
     #expect(contents(file) == "at=A.swift:1\nexample=2\n")
   }
 
+  @Test func aTryThatGoesOnIsWrittenOverAsItRuns() throws {
+    let file = scratch().appendingPathComponent("test.txt")
+    let watch = try #require(Watch(file: file, at: "A.swift:1", message: "crashed\n"))
+    var (during, ends) = ([String?](), [off_t?]())
+    func goesOn(_ drawn: String, _ next: String) throws {
+      watch.goesOn(try choices(drawn).choices, try choices(next).choices)
+      during.append(contents(file))
+      ends.append(
+        pthread_getspecific(Signals.slot)?.assumingMemoryBound(to: Armed.self).pointee.end)
+    }
+    for _ in 0..<2 {
+      var thrown: (any Error)?
+      watch.around(.choices(try choices("1/1 0/999"))) {
+        do {
+          try goesOn("1/1 0/9", "1/1 123/456")
+          try goesOn("1/1 0/9 1/1 7/9", "1/1")
+          try goesOn("1/1 0/9 1/1 7/9 1/1 2/3", "1/1 4/5")
+        } catch { thrown = error }
+      }
+      #expect(thrown == nil)
+    }
+    let said = [
+      "1/1 0/9 1/1 123/456", "1/1 0/9 1/1 7/9 1/1", "1/1 0/9 1/1 7/9 1/1 2/3 1/1 4/5",
+    ].map { choices in "at=A.swift:1\nchoices=\(choices)\n" }
+    #expect(during == said + said)
+    #expect(ends == (said + said).map { text in off_t(text.utf8.count) })
+  }
+
   @Test func whatTheHandlerReadsSaysTheMessageAndWhereCrashedGoes() throws {
     let file = scratch().appendingPathComponent("test.txt")
     let watch = try #require(Watch(file: file, at: "A.swift:1", message: "proptastic: it\n"))
