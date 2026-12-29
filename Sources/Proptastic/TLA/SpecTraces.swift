@@ -208,6 +208,8 @@ final class SpecTraces<S> {
 }
 
 extension SpecTraces: Floor {
+  var judgesLater: Bool { true }
+
   /// Every step the runs took goes to TLC, each distinct one once: whether it allowed them all. If
   /// not, from now on each step is judged as it's taken.
   func failedLater() throws(ModelFailure) -> Bool {
