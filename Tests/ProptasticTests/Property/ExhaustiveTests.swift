@@ -172,6 +172,19 @@ func told<each Value>(
     #expect(none.lines.isEmpty && none.issues.isEmpty)
   }
 
+  /// The hint never names `.exhaustively()` where it would refuse the draws, however many tries ran.
+  @Test func theHintIsOnlyForAsManyWaysAsExhaustivelyRuns() async {
+    func hinted(_ ways: Int) async -> [String] {
+      await told(forAll(integers().atLeast(1).atMost(ways)).tries(100_001)) { _ in }.lines
+    }
+    #expect(
+      await hinted(100_000) == [
+        "theHintIsOnlyForAsManyWaysAsExhaustivelyRuns() passed 100,001 tries · this draws 100,000 "
+          + "ways: .exhaustively() checks them all"
+      ])
+    #expect(await hinted(100_001).isEmpty)
+  }
+
   /// A byte or one of its ends is 256 values drawn 258 ways: the hint counts the ways, each a try
   /// `.exhaustively()` runs, so it never says there are more values than there are (decision 196).
   @Test func theHintCountsTheWaysTheDrawsGoNotTheirValues() async {
