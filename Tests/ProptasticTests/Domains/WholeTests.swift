@@ -176,6 +176,12 @@ private struct Keys: Domain {
     }
   }
 
+  /// A replay out of choices draws a wide index's missing limbs as 0.
+  @Test func aReplayOutOfChoicesDrawsNoughtForTheRest() throws {
+    let replay = Source.replay(try Choices(parsing: "2"))
+    #expect(replay.wider([5, 7, 9], near: nil, widths: []) == [2, 0, 0])
+  }
+
   /// Below leading zeros, one limb left is drawn as a single uniform choice is.
   @Test func oneLimbBelowZerosIsDrawnAsAUniformChoice() {
     for seed in UInt64(0)..<50 {

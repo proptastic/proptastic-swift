@@ -119,7 +119,7 @@ struct CodePoints: Domain, Equatable {
     }
     inStrings =
       singles(stringEdges[..<clustersAt]) + clusters + singles(stringEdges[clustersAt...])
-    longestEdge = inStrings.map(\.count).max() ?? 0
+    longestEdge = inStrings.reduce(0) { longest, edge in max(longest, edge.count) }
   }
 
   /// A `Character`, one character of this order; at random, an edge character one time in four.
