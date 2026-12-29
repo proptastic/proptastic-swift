@@ -34,9 +34,7 @@ func every(_ draw: (Source) -> Void, most: Int) -> [Choices]? {
 private func fits(_ most: UInt64, after drawn: [Choice], found: Int) -> Bool {
   var least = UInt64(found)
   for choice in drawn {
-    let left = choice.bound - choice.value
-    guard least <= most, left <= most else { return false }
-    least += left
+    least += min(choice.bound - choice.value, most)
   }
   return least <= most
 }

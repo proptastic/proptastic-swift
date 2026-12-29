@@ -17,7 +17,7 @@ package struct Choice: Hashable, Sendable {
 /// ASCII digits only, no sign, no leading zero, exactly one space between choices and none around
 /// them. A value alone, `7`, is read as bound 2^64-1, any value, and written with it. Anything else
 /// is refused rather than guessed at.
-struct Choices: Hashable, Sendable, CustomStringConvertible {
+struct Choices: Equatable, Sendable, CustomStringConvertible {
   /// The text as the file wrote it: what a counterexample's id and a corpus entry's name are
   /// worked from, never written again from the numbers. Choices a run drew have the text a writer
   /// writes, written only when it's asked for: every try has choices, and few reach a file.
@@ -45,15 +45,9 @@ struct Choices: Hashable, Sendable, CustomStringConvertible {
     choices = read
   }
 
-  /// The same choices, written the same: `7` and `7/18446744073709551615` are one choice in two
+  /// The same text, and so the same choices: `7` and `7/18446744073709551615` are one choice in two
   /// texts, which name two files.
-  static func == (one: Choices, other: Choices) -> Bool {
-    one.choices == other.choices && (one.read == other.read || one.text == other.text)
-  }
-
-  func hash(into hasher: inout Hasher) {
-    hasher.combine(choices)
-  }
+  static func == (one: Choices, other: Choices) -> Bool { one.text == other.text }
 
   /// The text a writer writes: each choice as its value, a slash and its bound, one space apart.
   var description: String { Self.written(choices) }
