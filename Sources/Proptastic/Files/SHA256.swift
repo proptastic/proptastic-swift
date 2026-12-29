@@ -4,14 +4,15 @@
 /// hash, and one function is no reason for a dependency; the contract's golden ids and names, and
 /// FIPS's own examples, hold it to the standard in the tests.
 enum SHA256 {
-  /// The first `count` lower-case hex digits of the SHA-256 of `text`'s UTF-8 bytes.
+  /// The first `count` lower-case hex digits, an even number of them, of the SHA-256 of `text`'s
+  /// UTF-8 bytes.
   static func hex(_ text: String, digits count: Int) -> String {
-    let bytes = digest(Array(text.utf8)).prefix((count + 1) / 2)
+    let bytes = digest(Array(text.utf8)).prefix(count / 2)
     let hex = bytes.map { byte in
       let digits = String(byte, radix: 16)
       return byte < 0x10 ? "0" + digits : digits
     }
-    return String(hex.joined().prefix(count))
+    return hex.joined()
   }
 
   /// The 32 bytes of the SHA-256 of `message`.

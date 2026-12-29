@@ -19,24 +19,38 @@ enum Manifest {
 
   /// Records `property` in the manifest in proptastic's directory `dir`: in its place in order of
   /// `id`, over the line its `id` had, the rest kept as they were. A manifest that can't be read
-  /// as one is written afresh.
-  static func record(_ property: ManifestProperty, in dir: URL) throws(FileError) {
+  /// as one is written afresh. `last` keeps what it wrote.
+  static func record(
+    _ property: ManifestProperty, in dir: URL, keeping last: Last = .written
+  ) throws(FileError) {
     try Folder.make(dir)
     let file = dir.appendingPathComponent(Self.file)
     try Lock.holding(dir.appendingPathComponent(lock)) { () throws(FileError) in
       let found = (try? Store.read(file)).flatMap { $0 }
-      var lines = Lines.known(last.withLock { last in last }, found)
+      var lines = Lines.known(last.kept, found)
       lines.put(property)
       let text = lines.text
       try Store.replace(file, with: text)
-      last.withLock { last in last = (text, lines) }
+      last.keep((text, lines))
     }
   }
 
   /// What `record` last wrote in this process. A suite's properties each record themselves, so
   /// reading the manifest as JSON for each one costs more with every property the suite has: while
   /// the file still says what was written last, its lines are known without reading them.
-  private static let last = Mutex<(text: String, lines: Lines)?>(nil)
+  final class Last: Sendable {
+    /// This process's.
+    static let written = Last()
+
+    private let state = Mutex<(text: String, lines: Lines)?>(nil)
+
+    /// The text and its lines; nil before the first.
+    var kept: (text: String, lines: Lines)? { state.withLock { state in state } }
+
+    func keep(_ written: (text: String, lines: Lines)) {
+      state.withLock { state in state = written }
+    }
+  }
 
   /// A manifest's properties in order of `id`, each its `id` and its line.
   struct Lines {

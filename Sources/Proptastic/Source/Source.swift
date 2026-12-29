@@ -419,10 +419,10 @@ public final class Source {
 
   /// At random, with chance `chance`, which of `count` leans the draw takes, each as likely; nil
   /// on a replay. It records no choice, as a lean is only where the random draw lands: what it
-  /// picks it writes as plain choices (decision 136). `count` is worked out only for a lean taken.
-  func lean(_ chance: Double, _ count: @autoclosure () -> Int) -> Int? {
+  /// picks it writes as plain choices (decision 136).
+  func lean(_ chance: Double, _ count: Int) -> Int? {
     guard case .random(var random) = origin else { return nil }
-    let picked = random.unit() < chance ? Int(random.upTo(UInt64(count() - 1))) : nil
+    let picked = random.unit() < chance ? Int(random.upTo(UInt64(count - 1))) : nil
     origin = .random(random)
     return picked
   }

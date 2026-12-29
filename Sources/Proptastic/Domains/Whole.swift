@@ -145,9 +145,8 @@ struct Whole: Equatable {
   /// The near end's index as drawn, where it isn't the origin: the last of the pairs either side
   /// of it. One left out passes to the next number in on its side, as the far end does.
   func nearEnd() -> UInt128? {
-    guard let end = nearIndex, !skipped.isEmpty else { return nearIndex }
-    let inward = (0..<near).lazy.map { step in end - 2 * step }
-    return inward.compactMap(drawn(at:)).first
+    guard let end = nearIndex else { return nil }
+    return (0..<near).lazy.compactMap { step in drawn(at: end - 2 * step) }.first
   }
 
   /// The key of `number` in this range's type, nil for a negative number in an unsigned type.

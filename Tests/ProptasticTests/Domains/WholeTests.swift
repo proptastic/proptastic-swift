@@ -30,6 +30,11 @@ private struct Keys: Domain {
         let drawn = atRandom(&limbs, [bound], near: near, widths: widths)
         #expect([oneAtRandom(&one, bound, whole)] == drawn)
       }
+      // The unit drawn is each chance exactly, which is a miss: below it, never at it.
+      one = SplitMix64(seed: 0xceb5_f01a_47e1_476d)
+      limbs = one
+      let drawn = atRandom(&limbs, [bound], near: near, widths: widths)
+      #expect([oneAtRandom(&one, bound, whole)] == drawn)
     }
   }
 

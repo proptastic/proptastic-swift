@@ -114,6 +114,14 @@ extension Manifest {
     #expect(recorded == [property("M.S/a()"), property("M.S/c()")])
   }
 
+  @Test func whatWasWrittenIsKept() throws {
+    let (dir, last) = (scratch(), Manifest.Last())
+    try Manifest.record(property("M.S/a()"), in: dir, keeping: last)
+    let kept = try #require(last.kept)
+    #expect(kept.text == contents(dir.appendingPathComponent("properties.json")))
+    #expect(kept.lines.text == kept.text)
+  }
+
   @Test func whatWasWrittenLastIsReadOnlyWhereTheFileSaysOtherwise() {
     let kept = Manifest.Lines([property("M.S/kept()")])
     let last = (text: "as written", lines: kept)

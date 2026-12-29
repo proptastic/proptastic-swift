@@ -56,7 +56,6 @@ enum Store {
     let temporary = folder.appendingPathComponent(
       ".\(file.lastPathComponent).\(getpid()).\(count).tmp")
     guard put(text, in: temporary.path, O_TRUNC) else {
-      try? FileManager.default.removeItem(at: temporary)
       throw FileError(file, "can't be written")
     }
     guard rename(temporary.path, file.path) == 0 else {
