@@ -168,8 +168,15 @@ func told<each Value>(
     let many = await told(forAll(Digits()).seed(0x5eed).tries(9)) { _ in }
     #expect(many.lines.isEmpty)
     let one = integers(UInt8.self).atMost(0)
-    let none = await told(forAll(one).tries(0)) { _ in }
+    let drawn = Seen()
+    let noted = one.map { number in
+      drawn.add("\(number)")
+      return number
+    }
+    let none = await told(forAll(noted).tries(0)) { _ in }
     #expect(none.lines.isEmpty && none.issues.isEmpty)
+    // A pass that tried nothing draws nothing to count either.
+    #expect(drawn.all.isEmpty)
   }
 
   /// The hint never names `.exhaustively()` where it would refuse the draws, however many tries ran.
