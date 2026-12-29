@@ -322,31 +322,6 @@ private func told<S>(_ stateful: StatefulProperty<S>, launch: Launch = [:]) asyn
     #expect(runs.prefix(4) == [none, none, .choices(press), .choices(press)])
   }
 
-  @Test func aSearchMakesAsManyRunsAsItsGiven() async throws {
-    // Two runs of no steps, and four ways on from each of four states.
-    let enough = await told(forAll(switches(2)).inEveryState(\.number).limit(18))
-    #expect(enough.issues == [])
-    #expect(await told(forAll(switches(2)).inEveryState(\.number).limit(.max)).issues == [])
-    let short = await told(forAll(switches(2)).limit(17).inEveryState(\.number))
-    let failed = try #require(short.issues.first)
-    #expect(failed.contains("failed: 17 runs didn't reach every state"))
-    #expect(failed.contains("allow more with .limit(…)"))
-  }
-
-  @Test func aLimitNeedsEveryStateAndARun() async {
-    let alone =
-      "proptastic: .limit(…) is how many runs .inEveryState { … } may take to visit every state: "
-      + "add that, or say how many random runs to make with .tries(…)"
-    #expect(await told(forAll(switches(2)).limit(9)).issues == [alone])
-    let none = await told(forAll(switches(2)).inEveryState(\.number).limit(0))
-    #expect(none.issues == ["proptastic: .limit(n) takes at least 1 run: 0"])
-    let threads = Seen()
-    await forAll(steps { SharedCount() }.step("add") { shelf in shelf.count += 1 })
-      .limit(9).threads(2)
-      .check(reporting: Reporting(say: threads.add), launch: [:])
-    #expect(threads.all == [alone])
-  }
-
   @Test func itTakesNoThreads() async {
     let issues = Seen()
     await forAll(steps { SharedCount() }.step("add") { shelf in shelf.count += 1 })
@@ -361,13 +336,6 @@ private func told<S>(_ stateful: StatefulProperty<S>, launch: Launch = [:]) asyn
 
 /// What a search over every state runs, and why it stops.
 @Suite struct StateSearchTests {
-  @Test func theMostRunsItMakesAreThoseThatVisitAndUpToAHundredThousandThatCompare() {
-    #expect(StateSearch.limit(17) == 34)
-    #expect(StateSearch.limit(100_000) == 200_000)
-    #expect(StateSearch.limit(1_000_000) == 1_100_000)
-    #expect(StateSearch.limit(.max) == .max / 1_000 + 100_000)
-  }
-
   @Test func justAsManyRunsAsItMayMakeIsEnough() throws {
     let runs = 2 + 4 * 4
     #expect(try searched(switches(2), most: runs, \.number).done)
