@@ -17,16 +17,19 @@ package struct Choice: Hashable, Sendable {
 /// ASCII digits only, no sign, no leading zero, exactly one space between choices and none around
 /// them. A value alone, `7`, is read as bound 2^64-1, any value, and written with it. Anything else
 /// is refused rather than guessed at.
-struct Choices: Hashable, Sendable, CustomStringConvertible {
+struct Choices: Equatable, Sendable, CustomStringConvertible {
   /// The text as the file wrote it: what a counterexample's id and a corpus entry's name are
-  /// worked from, never written again from the numbers.
-  let text: String
+  /// worked from, never written again from the numbers. Choices a run drew have the text a writer
+  /// writes, written only when it's asked for: every try has choices, and few reach a file.
+  var text: String { read ?? description }
   let choices: [Choice]
+  /// The text they were read from; nil for choices a run drew.
+  private let read: String?
 
-  /// Choices a run drew: their text is the text a writer writes.
+  /// Choices a run drew.
   init(_ choices: [Choice]) {
     self.choices = choices
-    text = Self.written(choices)
+    read = nil
   }
 
   /// Reads `text`, exactly as a `choices=` line holds it after the `=`; what breaks the grammar
@@ -38,9 +41,13 @@ struct Choices: Hashable, Sendable, CustomStringConvertible {
         read.append(try Self.choice(word, in: text))
       }
     }
-    self.text = text
+    self.read = text
     choices = read
   }
+
+  /// The same text, and so the same choices: `7` and `7/18446744073709551615` are one choice in two
+  /// texts, which name two files.
+  static func == (one: Choices, other: Choices) -> Bool { one.text == other.text }
 
   /// The text a writer writes: each choice as its value, a slash and its bound, one space apart.
   var description: String { Self.written(choices) }

@@ -25,6 +25,12 @@ setup:
 start-here:
     @cat .github/start-here.txt
 
+# Times the library's run of a property, scenario by scenario, or those the arguments pick, in a
+# debug build as swift test makes: just bench list --slow, or just bench --release
+[group('run')]
+bench *args:
+    sh scripts/bench.sh "$@"
+
 # Compiles the library and its tests
 [group('build')]
 build:
@@ -33,12 +39,12 @@ build:
 # Formats the code
 [group('check')]
 fmt:
-    swift format format --in-place --recursive Package.swift Sources Tests docs/Package.swift docs/Sources docs/Tests docs/Plugins docs/quickstart
+    swift format format --in-place --recursive Package.swift Sources Tests docs/Package.swift docs/Sources docs/Tests docs/Plugins docs/quickstart bench/Package.swift bench/Tests
 
 # Checks the format and every lint, as errors, without the tests
 [group('check')]
 lint:
-    swift format lint --strict --recursive Package.swift Sources Tests docs/Package.swift docs/Sources docs/Tests docs/Plugins docs/quickstart
+    swift format lint --strict --recursive Package.swift Sources Tests docs/Package.swift docs/Sources docs/Tests docs/Plugins docs/quickstart bench/Package.swift bench/Tests
     "$(sh scripts/swiftlint.sh .build/tools)" lint --quiet
 
 # Runs the tests, or those the arguments pick: just test --filter SeedTests

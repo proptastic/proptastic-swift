@@ -80,6 +80,16 @@ func chain(_ depth: Int) -> Typed {
     #expect(first == (3, [0, 0]))
   }
 
+  /// A source reading a tree back gives a wide draw the tree's limbs, and keeps them as choices.
+  @Test func aWideDrawFromATreeTakesItsLimbs() throws {
+    var recorder = Recorder()
+    _ = recorder.open(.branch, from: 2)
+    let typed = Typed(choices: under(100, [3, 5]), spans: recorder.spans(end: 2))
+    let source = Source.branched(try #require(Branches(typed)))
+    #expect(source.wider([3, 9], near: nil, widths: []) == [3, 5])
+    #expect(source.choices.text == "3/3 5/9")
+  }
+
   /// Each limb asked for is 100, unless it's held to less.
   @Test func aLimbIsHeldToTheBoundsWhileThoseBeforeItAreTheBounds() throws {
     let limbs = { (first: UInt64, second: UInt64) throws -> [UInt64] in
