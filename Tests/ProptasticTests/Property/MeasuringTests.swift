@@ -122,6 +122,19 @@ import Testing
     #expect(sources.ended(passing: Count(), ranOut: false).outcome == "passed")
   }
 
+  @Test func aTryThatPassedIsKeptOnlyWhereItsRunAgain() throws {
+    var sources = Sources(try keptRun(Reporting { _ in }, in: try Package()))
+    var count = Count()
+    sources.passed(&count, on: .replay(try choices("1/9")))
+    #expect(sources.ran.isEmpty)
+    #expect(sources.atRandom.isEmpty)
+    sources.passed(&count, on: .random(1))
+    // Nothing's followed, so no spec judges the tries.
+    #expect(sources.ran.isEmpty)
+    #expect(sources.atRandom.count == 1)
+    #expect(count.tried == 2)
+  }
+
   @Test func aLogLineSaysHowLongTheRunTookInMicroseconds() throws {
     let package = try Package()
     let file = package.root.appendingPathComponent("runs.tsv")

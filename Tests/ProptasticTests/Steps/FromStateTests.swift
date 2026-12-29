@@ -49,6 +49,12 @@ func spendingUpTo(over: Int64) -> Steps<Purse> {
       ])
   }
 
+  @Test func aRunThatFailsAsItGoesDrawsNothingPastTheStepThatFailed() throws {
+    let source = Source.replay(try Choices(parsing: "1/1 1/1 0/0"))
+    #expect(throws: Proptastic.Traced.self) { try spendingUpTo(over: 1).play(Script(lent: source)) }
+    #expect("\(source.choices)" == "1/1 1/1 0/0")
+  }
+
   @Test func onlyStepsThatDrawFromWhatTheRunHasDoneDrawAsItGoes() {
     #expect(!purse().asItGoes)
     #expect(spendingUpTo(over: 0).asItGoes)

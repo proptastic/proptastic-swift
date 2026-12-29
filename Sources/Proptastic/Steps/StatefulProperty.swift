@@ -7,7 +7,8 @@ public func forAll<S>(
   let asItGoes = steps.asItGoes
   var property = Property<Script<S>>(refusal: nil, at: origin) { (apart: Apart) -> Script<S> in
     let source = apart.next()
-    return asItGoes ? Script(lent: source) : source.draw(StepsDomain(steps: steps), in: .draw)
+    return asItGoes || source.followed
+      ? Script(lent: source) : source.draw(StepsDomain(steps: steps), in: .draw)
   }
   property.names = [nil]
   property.stateful = true
@@ -120,7 +121,7 @@ public struct StatefulProperty<S> {
   public func inEveryState(_ state: @escaping (S) -> some Hashable) -> Self {
     let places = Places()
     var ending = steps
-    ending.ending = { ended, taken in places.ended(at: AnyHashable(state(ended)), after: taken) }
+    ending.visiting(places, state)
     var stateful = StatefulProperty(
       steps: ending, property: property, refusal: refusal, unreachable: unreachable)
     stateful.property.places = places
@@ -139,8 +140,8 @@ public struct StatefulProperty<S> {
 
   /// The most runs ``inEveryState(_:)`` may take to visit every state, in place of 100,000:
   /// `.inEveryState { … }.limit(1_000_000)`. It may take as many again, up to 100,000, to check
-  /// that runs to one state go on alike. Each run is taken from the start, so a model of more
-  /// states takes longer: a failure that ran out says how many states it reached.
+  /// that runs to one state go on alike. A model of more states takes longer: a failure that ran
+  /// out says how many states it reached.
   ///
   /// ```swift
   /// let dial = steps { 0 }.step("turn", integers(Int.self).atLeast(0).atMost(9)) { at, by in
@@ -180,6 +181,17 @@ public struct StatefulProperty<S> {
     }
     await property.check(reporting: reporting, keeping: origin, launch: launch) { script in
       try steps.play(script)
+    }
+  }
+}
+
+extension Steps {
+  /// Tells `places` of the state each run ends at, as `state` gives it, and, where a search follows
+  /// the run, of each it passes.
+  mutating func visiting(_ places: Places, _ state: @escaping (S) -> some Hashable) {
+    ending = { ended, taken in places.ended(at: AnyHashable(state(ended)), after: taken) }
+    stepping = { reached, source, from in
+      places.stepped(source, from: from) { AnyHashable(state(reached)) }
     }
   }
 }

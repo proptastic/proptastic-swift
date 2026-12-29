@@ -109,7 +109,11 @@ extension Property {
     }
     var sources = Sources(run, every: every)
     sources.health.allowed = allowed
-    if let places { sources.visit(places, most: mostRuns ?? mostValues) }
+    if let places {
+      let watch = run.watch
+      places.goingOn = { drawn, next in watch?.goesOn(drawn, next) }
+      sources.visit(places, most: mostRuns ?? mostValues)
+    }
     return sources
   }
 

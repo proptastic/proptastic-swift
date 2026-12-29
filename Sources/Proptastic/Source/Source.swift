@@ -67,6 +67,10 @@ public final class Source {
   /// Which steps a run being drawn picks from.
   var swarm = Swarm()
 
+  /// Whether a search over every state follows a run of steps drawn from this, so they're drawn as
+  /// the run goes.
+  var followed = false
+
   /// Whether its choices are drawn afresh, not read back: what a pass may say how sure it is from.
   var afresh: Bool {
     if case .random = origin { return true }
@@ -96,6 +100,11 @@ public final class Source {
     let source = replay(choices)
     source.hints = hints
     return source
+  }
+
+  /// Has a run that's followed read `step` once it has read the choices it was given.
+  func goOn(_ step: [Choice]) {
+    origin = .replay(step, next: 0)
   }
 
   /// The next hint, for a leaf that has a neighbour of what it drew, if one is left: which

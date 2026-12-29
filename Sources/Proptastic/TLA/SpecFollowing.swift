@@ -5,7 +5,7 @@ struct Watching<S> {
   let start: (S) throws(Left) -> Void
   /// Whether the last of the steps taken, the step drawn, which reached the state, is one the spec
   /// allows, or what the run fails with.
-  let step: (S, [Said], DrawnStep<S>) throws(Left) -> Void
+  let step: (S, [TakenStep], DrawnStep<S>) throws(Left) -> Void
   /// Whether the run, ended with no step failing, followed the spec, where its steps are judged
   /// once it ends; or what it fails with.
   var end: () throws(Left) -> Void = {}
@@ -95,7 +95,7 @@ final class SpecFollowing<S> {
 
   /// The step `drawn`, the last of `steps`, which reached `state`: it must reach a state the spec's
   /// step for it reaches, or change nothing where the spec has no such step.
-  func stepped(_ state: S, _ steps: [Said], _ drawn: DrawnStep<S>) throws(Left) {
+  func stepped(_ state: S, _ steps: [TakenStep], _ drawn: DrawnStep<S>) throws(Left) {
     guard !out, within(state) else {
       out = true
       left += 1
@@ -164,7 +164,7 @@ final class SpecFollowing<S> {
 
   /// The failure of a step the spec doesn't allow, `step`, the last of `steps`: the step, then
   /// `detail`, said now; then which invariants the code's state, `did`, keeps, said once it's shown.
-  private func notAllowed(_ steps: [Said], _ detail: String, did: TLAState, _ step: SpecStep)
+  private func notAllowed(_ steps: [TakenStep], _ detail: String, did: TLAState, _ step: SpecStep)
     -> Left
   {
     let invariants = self.invariants
@@ -175,7 +175,7 @@ final class SpecFollowing<S> {
     }
     return failing(
       "does not follow \(named) (TLA+)\nstep \(steps.count) is not one spec \(name) allows: "
-        + "\(steps.last?.shown.flat ?? "")\n" + detail, more: more)
+        + "\(steps.last?.said.shown.flat ?? "")\n" + detail, more: more)
   }
 }
 

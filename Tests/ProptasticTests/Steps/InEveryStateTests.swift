@@ -35,13 +35,14 @@ private func searched<S>(
   _ state: @escaping (S) -> some Hashable
 ) throws -> StateSearch {
   var ending = steps
-  ending.ending = { ended, taken in places.ended(at: AnyHashable(state(ended)), after: taken) }
-  var search = StateSearch(places, most: most)
+  ending.visiting(places, state)
+  var search = StateSearch(places, most: most, walksAfter: .max)
   while !search.done {
     let source = Source.replay(search.next)
     let script =
       steps.asItGoes ? Script(lent: source) : source.draw(StepsDomain(steps: ending), in: .draw)
-    if source.rejected == nil { try ending.play(script) }
+    // A draw from the state may be discarded as the run goes.
+    if source.rejected == nil { do { try ending.play(script) } catch is Discarded {} }
     try search.went(source.taken, ended: source.rejected == nil)
   }
   return search
@@ -434,10 +435,11 @@ private func told<S>(_ stateful: StatefulProperty<S>, launch: Launch = [:]) asyn
   }
 
   @Test func eachStatesFirstOtherRunIsComparedBeforeAnySecond() throws {
-    let order = try searched(switches(3), \.number).toCompare
-    #expect(order.prefix(8).map(\.which) == Array(repeating: 0, count: 8))
-    #expect(order.prefix(8).map(\.place) == Array(0..<8))
-    #expect(order.dropFirst(8).allSatisfy { other in other.which > 0 })
+    let order = try searched(switches(3), \.number).others.map(\.to)
+    #expect(order.count == 41)
+    #expect(Array(order.prefix(8)) == Array(0..<8))
+    // So every later one is of a state that's had its first.
+    #expect(order.allSatisfy { state in (0..<8).contains(state) })
   }
 
   /// The guides' desk: a reservation held while an order is out, a fill as late as two ticks.

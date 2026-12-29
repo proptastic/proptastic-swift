@@ -53,8 +53,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The lines a pull request or a merge queue entry changed.
-  mutants:
+  # The lines a pull request or a merge queue entry changed, in six shares side by side, each
+  # judged on the baseline, so a miss fails the share that ran it. In one job, #215's took 77 of
+  # its 90 minutes, and #216's was cut at 90. A share still builds the package and runs its tests
+  # once for coverage, but only its own mutants; with no mutant to run, it builds nothing.
+  changed:
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     # Longer than most changes need: a mutant that makes a loop run forever is stopped at five times
@@ -63,6 +66,11 @@ jobs:
     # The filtered-integer pass (decision 183) adds loops of its own: its pull request's run, the
     # build included, was at 87 of 95 mutants, nothing missed, when 60 minutes ran out.
     timeout-minutes: 90
+    name: mutants (${{ matrix.share }}/6)
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4, 5, 6]
     container:
       image: swift:6.2-noble@sha256:27e5cc21c07d96c69772d5ac5051c96fbb5c0ea4732ffcc598f173d8a29e4670
     steps:
@@ -88,9 +96,27 @@ jobs:
           restore-keys: |
             mutastic-${{ hashFiles('Package.swift', 'Package.resolved') }}-
             mutastic-
-      - run: mutastic run . --since="$BASE" --fail-on-new
+      - run: mutastic run . --since="$BASE" --shard="$SHARE"/6 --fail-on-new
         env:
+          SHARE: ${{ matrix.share }}
           BASE: ${{ github.event.merge_group.base_sha || format('origin/{0}', github.base_ref) }}
+
+  # The check a pull request needs: it passes when every share passed. A share that failed, was cut
+  # at its time or was cancelled fails it. It runs whatever came before, so it's never skipped,
+  # which a required check would count as passing.
+  mutants:
+    needs: changed
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          if [ "$CHANGED" != success ]; then
+            echo "a share of the change's mutants didn't pass ($CHANGED): see its job" >&2
+            exit 1
+          fi
+        env:
+          CHANGED: ${{ needs.changed.result }}
 
   # Two shares of 32, each night: the night's, so 16 nights run them all. In one job, every mutant
   # was cut at 60 minutes every night: 40 mutants when it was written, they were 9,100 on 22 Dec

@@ -345,24 +345,22 @@ public struct Property<each Value> {
     _ body: @escaping (repeat each Value) throws -> Void
   ) async -> Count? {
     var count = start
-    while count.tried < sources.limit, sources.more(after: count), !run.outOfTime(after: count) {
-      let source = sources.next(after: count)
+    while sources.more(after: count), !run.outOfTime(after: count) || sources.breaks() {
+      let source = sources.next(after: count, mayWalk: run.mayWalk)
       let (input, took) = timed { draw(source) }
-      if let refusal = source.refusal {
-        run.reporting.say(refusal)
-        return nil
-      }
-      let trying = sources.trying(after: count, run)
-      let attempt = Attempt(source: source, trying: trying, took: took, count: count)
-      guard let ending = await climbing(&sources, run, attempt, { try body(repeat each input) })
-      else { return nil }
-      switch ending {
-      case .passed: sources.passed(&count, on: source)
-      case .discarded(let by):
+      guard !run.refused(source) else { return nil }
+      var attempt = Attempt(
+        source: source, trying: sources.trying(after: count, run), took: took, count: count)
+      let told = await climbing(&sources, run, &attempt) { try body(repeat each input) }
+      count = attempt.count
+      switch told {
+      case .left: continue
+      case .stopped: return nil
+      case .went(.passed): sources.passed(&count, on: source)
+      case .went(.discarded(let by)):
         guard run.goesOn(&count, discardedBy: by, of: sources.limit) else { return nil }
-      case .failed(let fault):
-        run.log(sources.ended(failing: source, after: count), entries: sources.entries)
-        let found = sources.found(after: count, on: source)
+      case .went(.failed(let fault)):
+        let found = run.ended(sources, failing: source, after: count)
         let caught = Caught(found: found, fault: fault, values: drawn(repeat each input))
         await failed(caught, after: sources.ran, run, body)
         return nil
@@ -372,24 +370,25 @@ public struct Property<each Value> {
   }
 
   /// How one try went, as `triedOnce` says, its scores kept for the `target` climbs and the
-  /// labels it marked counted where it ran; nil where it failed a health check, or its state
-  /// was one the search over every state can't go on from, which was said.
+  /// labels it marked counted where it ran; or stopped, where it failed a health check, or its
+  /// state was one the search over every state can't go on from, which was said. The
+  /// attempt's count then has the runs it was past its first too.
   private func climbing(
-    _ sources: inout Sources, _ run: Run, _ attempt: Attempt,
+    _ sources: inout Sources, _ run: Run, _ attempt: inout Attempt,
     _ body: @escaping () throws -> Void
-  ) async -> Ending? {
+  ) async -> Told {
     let scores = Scores()
     let marks = run.labels.marking()
     let ending = await Marks.$current.withValue(marks) {
       await triedOnce(run, attempt.source, attempt.trying, body, scoring: scores)
     }
+    let visited = run.visited(&sources, attempt.source, ending, after: &attempt.count)
+    if case .left = visited { return visited }
     run.labels.marked(marks, counts: ending.ran)
     if ending.ran { run.sizes.add(attempt.source.measured.drawn, names: names) }
     sources.targeting.scored(scores.all) { attempt.source.choices.choices }
-    guard run.healthy(&sources.health, after: attempt, ending),
-      run.visited(&sources, attempt.source, ending, after: attempt.count)
-    else { return nil }
-    return ending
+    guard run.healthy(&sources.health, after: attempt, ending) else { return .stopped }
+    return visited
   }
 
   /// How one random try went: discarded by what rejected its input, if anything did, else run as
@@ -403,7 +402,7 @@ public struct Property<each Value> {
     }
     switch await run.attempt(trying, body, scoring: scores) {
     case .passed: return .passed
-    case .discarded: return .discarded(by: "assume")
+    case .discarded: return .discarded(by: source.rejected ?? "assume")
     case .failed(let fault): return .failed(fault)
     }
   }
@@ -438,7 +437,7 @@ struct Attempt {
   /// How long drawing its values took.
   let took: Duration
   /// The tries made before it.
-  let count: Count
+  var count: Count
 }
 
 /// How a random try ended: what discarded one, by its name, or what a failing one said.

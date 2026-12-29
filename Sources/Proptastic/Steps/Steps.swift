@@ -48,7 +48,10 @@ public struct Steps<S> {
   /// What checks each step taken, as a spec the steps follow does.
   var watching: Watching<S>?
   /// What a run's last state is told to, for `.inEveryState { … }`.
-  var ending: ((S, [Said]) -> Void)?
+  var ending: ((S, [TakenStep]) -> Void)?
+  /// What a run that a search over every state follows is told to after each step it draws: its
+  /// state, its source, and where the step's choices are from.
+  var stepping: ((S, Source, Int) -> Void)?
   /// Why the steps can't run, the first mistake said: reported when the property runs.
   var refusal: String?
   /// Whether they're records, `steps(start, domain, take)`'s, each step shown and pinned as itself.
@@ -120,7 +123,8 @@ public struct Steps<S> {
   func skipped(_ index: Int) -> DrawnStep<S> {
     let name = kinds[index].name
     return DrawnStep(
-      kind: index, said: said(name, []), taking: .returns { _ in throw Discarded() }, name: name)
+      kind: index, said: said(name, []), taking: .returns { _ in throw Discarded.error }, name: name
+    )
   }
 
   /// Whether a step awaits, so steps on threads are played on tasks (S13).
@@ -265,14 +269,18 @@ struct Kind<S> {
     takes = "(" + parts.map { part in part.takes }.joined(separator: ", ") + ")"
     asItGoes = parts.contains { part in part.asItGoes }
     refusal = parts.lazy.compactMap { part in part.refusal }.first
-    draw = { source, drawing in made(parts.map { part in part.draw(source, drawing) }) }
+    let settled = parts.allSatisfy { part in part.settled }
+    draw = { source, drawing in
+      let drawn = made(parts.map { part in part.draw(source, drawing) })
+      return settled ? drawn : drawn.written
+    }
     pinned = { given in
       guard given.count == parts.count,
         zip(parts, given).allSatisfy({ part, argument in part.gives(argument) })
       else {
         return nil
       }
-      return made(given)
+      return made(given).written
     }
   }
 
@@ -286,6 +294,8 @@ struct Kind<S> {
     let takes: String
     let asItGoes: Bool
     let refusal: String?
+    /// Whether no step can change what a value of it says.
+    let settled: Bool
     let gives: (Any) -> Bool
     let drawing: (Source, StepDrawing<S>?) -> Any
 
@@ -293,6 +303,7 @@ struct Kind<S> {
       takes = drawer.takes
       asItGoes = drawer.asItGoes
       refusal = drawer.refusal
+      settled = isSettled(Value.self)
       gives = drawer.gives
       drawing = drawer.draw
     }
