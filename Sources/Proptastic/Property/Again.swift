@@ -18,11 +18,16 @@ struct Spaced<Element> {
   /// Those kept, in the order they were added.
   private(set) var kept: [Element] = []
   private var added = 0
+  /// How many are added before the next that's kept.
+  private var due = 0
   /// One in how many is kept.
   private var every = 1
 
   mutating func add(_ next: Element) {
-    if added % every == 0 { kept.append(next) }
+    if added == due {
+      kept.append(next)
+      due += every
+    }
     added += 1
     guard kept.count == Self.most else { return }
     kept = stride(from: 0, to: kept.count, by: 2).map { place in kept[place] }
