@@ -253,7 +253,7 @@ struct Sources {
     if made < entries.count { return .replay(entries[made].choices) }
     if let states {
       let source = Source.replay(states.next)
-      source.followed = self.states?.follows(mayWalk) ?? false
+      source.followed = self.states?.follows(mayWalk) == true
       return source
     }
     guard let every else {

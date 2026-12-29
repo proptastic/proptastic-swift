@@ -35,6 +35,8 @@ final class StateGraph {
     var last = 0
     /// Whether a run that went on failed on the next way, left for a run straight to it.
     var left = false
+    /// Where the state is in the order the search goes on from them, -1 for not yet in it.
+    var placed = -1
   }
 
   /// A step in the tree: its choices, the step before it that raised to it, and the first step
@@ -73,7 +75,7 @@ final class StateGraph {
   private let most: Int
   /// The time in seconds, as it goes.
   private let now: () -> Double
-  private var states = [Ways()]
+  private var states = [Ways(placed: 0)]
   private var steps = [Step(choices: [], before: 0)]
   /// The steps after a step but the first found.
   private var forks: [Fork: Int] = [:]
@@ -87,9 +89,6 @@ final class StateGraph {
     self.now = now
   }
 
-  /// How many states there are.
-  var count: Int { states.count }
-
   /// Whether as many runs were made as there may be.
   var spent: Bool { runs >= most }
 
@@ -98,6 +97,11 @@ final class StateGraph {
 
   /// How many ways were taken from `state`.
   func ways(_ state: Int) -> Int { states[state].to.count }
+
+  /// Where `state` is in the order the search goes on from them, or -1.
+  func placed(_ state: Int) -> Int { states[state].placed }
+
+  func place(_ state: Int, _ placed: Int) { states[state].placed = placed }
 
   /// Whether `way` was taken.
   func taken(_ way: Way) -> Bool { way.way < ways(way.state) }
@@ -234,15 +238,15 @@ extension StateGraph {
   private func again(_ state: Int, _ taken: inout [Int], before way: Way) -> (
     run: [Way], found: Bool
   ) {
-    var (at, run) = (state, [Way]())
-    while true {
-      let next = Way(state: at, way: taken[at])
-      if next == way { return (run, true) }
-      taken[at] += 1
+    var (next, run) = (Way(state: state, way: taken[state]), [Way]())
+    while next != way {
+      taken[next.state] += 1
       run.append(next)
-      let to = states[at].to[next.way]
+      let to = states[next.state].to[next.way]
       if to & Self.wentOn == 0 { return (run, false) }
-      at = Int(to & ~Self.wentOn)
+      let at = Int(to & ~Self.wentOn)
+      next = Way(state: at, way: taken[at])
     }
+    return (run, true)
   }
 }
