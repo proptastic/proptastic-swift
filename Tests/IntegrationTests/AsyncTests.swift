@@ -342,8 +342,10 @@ final class Ticks: @unchecked Sendable, Equatable {
         ticks.count += 1
       }
     let run = try sleeps.pinned([thread([step("tick")]), thread([step("sleep")])], on: 2)
-    let (scheduled, _) = await onAHand {
-      sleeps.scheduledOnTasks(run, Explorer(bound: 0), pool: Hands())
+    // The sleep ends once a thread is free to resume it: on a busy machine, that has taken longer
+    // than the 10 seconds a schedule waits.
+    let (scheduled, _) = await Stuck.$after.withValue(.seconds(60)) {
+      await onAHand { sleeps.scheduledOnTasks(run, Explorer(bound: 0), pool: Hands()) }
     }
     #expect(scheduled.calls.count == 2 && scheduled.ended == nil)
   }
