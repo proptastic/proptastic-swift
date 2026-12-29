@@ -135,6 +135,19 @@ import Testing
     #expect(count.tried == 2)
   }
 
+  @Test func aTryIsKeptForWhatsFollowedOnlyWhereItJudgesLater() throws {
+    var run = try keptRun(Reporting { _ in }, in: try Package())
+    var count = Count()
+    for later in [false, true] {
+      run.following = Judging(unmet: nil, later: later)
+      var sources = Sources(run)
+      sources.passed(&count, on: .random(1))
+      #expect(sources.ran.count == (later ? 1 : 0))
+    }
+    // On threads, as with a model or a spec's graph, each run is judged as it goes.
+    #expect(!Searched(on: 2, holding: []).judgesLater)
+  }
+
   @Test func aLogLineSaysHowLongTheRunTookInMicroseconds() throws {
     let package = try Package()
     let file = package.root.appendingPathComponent("runs.tsv")

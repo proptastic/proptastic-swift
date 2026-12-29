@@ -140,9 +140,11 @@ private struct Unfound: Error {}
 
 /// What a run follows, whose outcome `unmet` never came up, or whose runs it says, `later`, once
 /// they all ran, one of which failed.
-private final class Judging: Floor {
+final class Judging: Floor {
   let unmet: String?
   let later: Bool
+
+  var judgesLater: Bool { later }
 
   init(unmet: String?, later: Bool) {
     self.unmet = unmet
