@@ -113,6 +113,9 @@ until the next release gathers it here.
 - **A pass never suggests `.exhaustively()` where it would refuse.** Its hint, `this draws 40 ways`,
   counted as many ways as there were tries, holding each in memory, so a long run could name more
   than the 100,000 `.exhaustively()` runs. It now counts no further than those.
+- **A long run that follows a spec's graph or a model holds little memory.** It kept every try, as
+  a run whose steps TLC judges at the end must, though each had been judged as it ran: 121 MB after
+  200,000 tries following a spec. Tries on threads were kept too.
 
 ### Internal
 
