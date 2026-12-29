@@ -41,6 +41,8 @@ private func issues<S>(_ stateful: StatefulProperty<S>) async -> [String] {
     #expect(await issues(forAll(switches()).limit(9)) == [alone])
     let none = await issues(forAll(switches()).inEveryState { set in set }.limit(0))
     #expect(none == ["proptastic: .limit(n) takes at least 1 run: 0"])
+    let one = await issues(forAll(switches()).inEveryState { set in set }.limit(1))
+    #expect(one.first?.contains("didn't reach every state") == true)
     let threads = Seen()
     await forAll(steps { SharedShelf() }.step("add") { shelf in shelf.count += 1 })
       .limit(9).threads(2)
