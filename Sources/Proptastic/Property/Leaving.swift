@@ -18,6 +18,10 @@ struct Failure {
   /// The tz database its saved counterexample was saved under; nil where no saved one failed, or
   /// it drew no region zone.
   var savedUnder: String?
+  /// Whether its input is a replay token's, which no seed drew, so only its own source pins it.
+  var replayed = false
+  /// The line that runs its input alone, from its replay token, where it's printed.
+  var replay: String?
   /// The rerun line, where the host's command is known and the chain doesn't fix the seed.
   var rerun: String?
   /// A stateful test's steps, which it shows and pins in place of the input.
@@ -45,7 +49,8 @@ struct Failure {
   /// The facts under the header, in order (decision 14): the counterexample, under `shrunk
   /// counterexample` where it was shrunk, or a stateful test's `steps`; the draws that fail
   /// whatever their value; the tz database a region zone's rules came from (decision 91); the pin
-  /// line; then the rerun line. Each value is broken to fit four spaces in from `width`, as it is
+  /// line; the replay line, where neither the pin nor the seed brings the input back (decision
+  /// 226); then the rerun line. Each value is broken to fit four spaces in from `width`, as it is
   /// when the facts stack.
   func facts(width: Int) -> [Fact] {
     let what = trace == nil ? "counterexample" : "steps"
@@ -55,15 +60,18 @@ struct Failure {
       facts.append(Fact(key: "fails for any", value: failsForAny.joined(separator: ", ")))
     }
     if let tzdb = input.tzdb { facts.append(Fact(key: "tzdb", value: tzdb)) }
-    if let seed { facts.append(pinned(seed, width: width - 4)) }
+    if let pinned = pinned(width: width - 4) { facts.append(pinned) }
+    if let replay { facts.append(Fact(key: "replay", value: replay)) }
     if let rerun { facts.append(Fact(key: "rerun", value: rerun)) }
     return facts
   }
 
   /// The pin line's fact, broken to fit `width`; or, where a value has no source form, the seed
-  /// (decision 20).
-  private func pinned(_ seed: Seed, width: Int) -> Fact {
+  /// (decision 20). None for a pinned example, or where neither a seed nor a source gives the input.
+  private func pinned(width: Int) -> Fact? {
+    guard seed != nil || replayed else { return nil }
     guard let pin else {
+      guard let seed else { return nil }
       return Fact(key: "pin it", value: ".seed(\(seed))", note: "no source form for this input")
     }
     let rendered = pin.rendered(from: 0, indent: 0, width: width)
@@ -83,8 +91,10 @@ struct Failure {
   /// rules now; then, for an input a run found, not a pinned example, how to name a draw it has no
   /// name for (decision 187). A stateful test's steps are its one draw, so need no such line.
   var warnings: [String] {
-    let unnamed = seed == nil ? nil : unnamedWarning(input.names, free: free)
-    let moved = savedUnder.flatMap { saved in otherTzdb(saved, now: tzdb) }
+    let unnamed = seed == nil && !replayed ? nil : unnamedWarning(input.names, free: free)
+    let moved = savedUnder.flatMap { saved in
+      replayed ? otherTzdbOfToken(saved, now: tzdb) : otherTzdb(saved, now: tzdb)
+    }
     return (flaky ? [flakyWarning] : []) + (moved.map { line in [line] } ?? [])
       + (unnamed.map { line in [line] } ?? [])
   }
@@ -115,6 +125,15 @@ func otherTzdb(_ saved: String, now: String) -> String? {
     + "them the value its choices draw"
 }
 
+/// What the input of a replay token made under the tz database `made` warns when it's replayed under
+/// `now`, as ``otherTzdb(_:now:)`` does of a saved one; nil when they're the same.
+func otherTzdbOfToken(_ made: String, now: String) -> String? {
+  guard made != now else { return nil }
+  return
+    "the token was made under tzdb \(made) and replayed under \(now): a zone's rules may have "
+    + "changed, and with them the value its choices draw"
+}
+
 extension Failure {
   /// A failure of `fault`, under `header`, on `input`: led by the fault's lead, and showing and
   /// pinning a stateful test's steps in place of the input.
@@ -142,12 +161,19 @@ struct Found {
   var searched = false
   /// What it failed on where no try found it, `on its saved counterexample`; nil where one did.
   var failedOn: String?
+  /// Whether it's the input of the replay token the run was given (decision 226).
+  var replayed = false
+
+  /// Whether its seed draws it again: not what this machine kept, a search or a replay token.
+  var seeded: Bool { failedOn == nil && !fromCorpus && !searched }
 
   /// The tries before it that passed, and those discarded.
   var before: TriesMade { TriesMade(tries: tries - 1, discarded: discarded) }
 
-  /// What heads it for an agent: how many tries found it, or what it failed on, and the seed.
+  /// What heads it for an agent: how many tries found it, or what it failed on, and the seed, where
+  /// one drew it.
   var verdict: String {
+    if replayed { return "a property failed on the replayed input" }
     let how = failedOn ?? "after \(counted(tries, "try", "tries"))"
     return "a property failed \(how) · seed \(seed)"
   }
@@ -306,15 +332,15 @@ extension Run {
   }
 
   /// Reports a failure on an input the run found, saves its counterexample, adds it to the corpus
-  /// when each one is recorded, and writes its event with the counterexample's id.
+  /// when each one is recorded, and writes its event with the counterexample's id and its replay
+  /// token. A replay token's input isn't added to the corpus, and no seed drew it.
   func failed(_ reported: Failure, found: Found) {
-    var failure = reported
-    failure.seed = found.seed
-    failure.rerun = rerun(from: found.seed)
+    let token = Token(of: property, found.choices, tzdb: reported.input.tzdb)
+    let failure = brought(reported, found, token)
     report(failure, verdict: found.verdict)
     guard let kept else { return }
     let id = kept.save(found.choices, seed: found.seed, tzdb: failure.input.tzdb)
-    kept.add(found.choices, input: failure.shown)
+    if !found.replayed { kept.add(found.choices, input: failure.shown) }
     let counted: [(String, JSON)] = [
       ("id", .string(id)), ("tries", .number(found.tries)), ("discarded", .number(found.discarded)),
       ("shrinkSteps", .number(found.steps)), ("fromCorpus", .bool(found.fromCorpus)),
@@ -330,9 +356,23 @@ extension Run {
         ("rendered", .string(failure.rendered(width: width))),
         ("pin", .optional(failure.pin?.flat)),
         ("rerun", .optional(failure.rerun)),
+        ("token", .optional(token?.description)),
         ("location", failure.location.map(\.json) ?? .null),
       ]
     kept.write("property-failed", counted + failure.said + after)
+  }
+
+  /// `reported` with what brings its input back: `found`'s seed and the line that reruns from it,
+  /// unless a replay token gave it; and the line that replays its `token`, where that's printed.
+  private func brought(_ reported: Failure, _ found: Found, _ token: Token?) -> Failure {
+    var failure = reported
+    failure.replayed = found.replayed
+    if !found.replayed {
+      failure.seed = found.seed
+      failure.rerun = rerun(from: found.seed)
+    }
+    failure.replay = replay(token, of: found, pinned: failure.pin != nil)
+    return failure
   }
 
   /// Writes the event of a property that passed `count`'s tries, drawn from `sources`: its tries,

@@ -269,6 +269,7 @@ public struct Property<each Value> {
     run.kept = asking.origin.map { Kept(run, at: $0, shape: shape, own: own) }
     run.following = asking.following
     run.unit = unit
+    if let token = run.settings.token { return await replayed(token, run, body) }
     guard await crashPasses(&run, launch.environment) else { return }
     await triesRun(run, body)
     run.watch?.finish()

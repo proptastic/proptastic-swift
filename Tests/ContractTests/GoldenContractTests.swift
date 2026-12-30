@@ -35,6 +35,28 @@ import Testing
     }
   }
 
+  /// Each golden replay token is the one its input is written as, and is read as those choices; and
+  /// each refused one isn't read (decision 226).
+  @Test func theGoldenTokensAreWrittenAndReadAndTheRefusedArent() throws {
+    let golden = try #require(try at("counterexamples", "tokens", "golden") as? [[String: String]])
+    #expect(golden.count >= 7)
+    for entry in golden {
+      let property = try #require(entry["property"], "\(entry)")
+      let choices = try Choices(parsing: try #require(entry["choices"], "\(entry)"))
+      let text = try #require(entry["token"], "\(entry)")
+      let token = try #require(Token(of: property, choices, tzdb: entry["tzdb"]))
+      #expect(token.description == text)
+      let read = try #require(Token(parsing: text), "\(entry)")
+      #expect(read == token)
+      #expect(read.fits(property, choices.choices))
+    }
+    let refused = try #require(try at("counterexamples", "tokens", "refused") as? [String])
+    #expect(!refused.isEmpty)
+    for text in refused {
+      #expect(Token(parsing: text) == nil, "\(text)")
+    }
+  }
+
   /// The golden ids' choices draw what each golden says, through Swift's own domains.
   @Test func theGoldenChoicesDrawWhatTheySay() throws {
     let golden = try #require(try at("counterexamples", "ids", "golden") as? [[String: String]])

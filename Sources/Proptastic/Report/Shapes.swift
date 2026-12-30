@@ -5,7 +5,9 @@ import Foundation
 /// it is.
 enum Shapes {
   /// The facts' keys, a longer one before any it starts with.
-  static let keys = ["shrunk counterexample", "counterexample", "fails for any", "pin it", "rerun"]
+  static let keys = [
+    "shrunk counterexample", "counterexample", "fails for any", "pin it", "replay", "rerun",
+  ]
 
   /// A fact under the header, `  shrunk counterexample: [0, 0]`: its indent of two spaces or more,
   /// its key, and what follows the colon.
@@ -25,12 +27,15 @@ enum Shapes {
   }
 
   /// A failure's header painted, `sort() failed after 2 tries (seed 0x1b)`, or one that ends in
-  /// its seed; or a pinned example's, `sort() failed on example 2 of 2`, which has none: the name
-  /// bold, `failed` red and the seed cyan. Nil for a line of no such shape.
+  /// its seed; or a pinned example's, `sort() failed on example 2 of 2`, or a replay token's, `sort()
+  /// failed on the replayed input`, which have none: the name bold, `failed` red and the seed cyan.
+  /// Nil for a line of no such shape.
   static func header(_ line: String) -> String? {
     guard let (name, rest) = named(line) else { return nil }
     let seed = seedEnding(rest)
-    guard seed != nil || rest.hasPrefix("failed on example ") else { return nil }
+    guard
+      seed != nil || rest.hasPrefix("failed on example ") || rest == "failed on the replayed input"
+    else { return nil }
     let middle = rest[..<(seed?.startIndex ?? rest.endIndex)]
     let after = rest[(seed?.endIndex ?? rest.endIndex)...]
     let painted = seed.map { Colour.code(Colour.cyan, $0) } ?? ""

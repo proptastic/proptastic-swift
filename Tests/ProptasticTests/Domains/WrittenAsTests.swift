@@ -48,12 +48,15 @@ struct Unwritable: Error {}
     #expect(report.hasSuffix("pin it: .example(Digit(5))"))
   }
 
-  @Test func aFormThatThrowsLeavesTheSeedToPin() async {
+  @Test func aFormThatThrowsLeavesTheSeedToPin() async throws {
     let unwritable = Digits().map { cents in Money(cents: cents) }.writtenAs { _ -> String in
       throw Unwritable()
     }
     let report = await reportedOver(unwritable) { money in money.cents }
-    #expect(report.hasSuffix("pin it: .seed(0x5eed)  // no source form for this input"))
+    #expect(
+      report.hasSuffix(
+        "pin it: .seed(0x5eed)  // no source form for this input\n"
+          + "                 replay: PROPTASTIC_REPLAY=\(try replayToken([5]))"))
   }
 
   @Test func aFormIsAskedOnlyWhenAPinLineIsWritten() async {

@@ -1,7 +1,8 @@
 import Foundation
 import Testing
 
-/// The `rerun:` line (decisions 14, 16, 63 and 142; the `rerun` binding, E3): the command that runs
+/// The `rerun:` line, and the `replay:` line made as it is (decision 226), (decisions 14, 16, 63 and
+/// 142; the `rerun` binding, E3): the command that runs
 /// the one test that failed again, from the seed it failed on, as it's typed.
 ///
 /// Under SwiftPM, `swift test --filter '<Module>.<Suite>/<test>\('`: Swift Testing matches the
@@ -57,26 +58,47 @@ enum Rerun {
     _ test: Tested.Identity, seed: some CustomStringConvertible, launch: Launch, commands: String?
   ) -> String? {
     guard let host = host(of: launch, commands: commands) else { return nil }
+    let seeding = Shaping(variable: "PROPTASTIC_SEED", option: "seed", value: seed.description)
     let shaped = shaping.compactMap { $0.said(in: launch.environment) }
+    return command(test, with: [seeding] + shaped, on: host, launch)
+  }
+
+  /// The line that runs one input of `test` alone, from its replay token (decision 226): the rerun
+  /// line's command, given `token` in the seed's place, or the variable alone where the host can't
+  /// be told. No other setting shapes that run, so none is kept.
+  static func replay(
+    _ test: Tested.Identity, token: Token, launch: Launch, commands: String?
+  ) -> String {
+    let given = Shaping(
+      variable: "PROPTASTIC_REPLAY", option: "replay", value: token.description)
+    guard let host = host(of: launch, commands: commands) else {
+      return "\(given.variable)=\(given.value)"
+    }
+    return command(test, with: [given], on: host, launch)
+  }
+
+  /// The command that runs `test` alone `with` settings, in order: on `host`, each a variable
+  /// before it, or an option after it where the CLI takes it as one.
+  private static func command(
+    _ test: Tested.Identity, with settings: [Shaping], on host: Host, _ launch: Launch
+  ) -> String {
+    let variables = settings.map(\.written)
     switch host {
     case .cli:
-      let options = shaped.compactMap { shape in shape.option.map { " --\($0)=\(shape.value)" } }
+      let options = settings.compactMap { one in one.option.map { " --\($0)=\(one.value)" } }
       let only = quoted(Kept.identity(of: test).id)
-      let variables = shaped.filter { $0.option == nil }.map(\.written).joined()
-      return variables + "proptastic run --only=\(only) --seed=\(seed)" + options.joined()
+      return settings.filter { $0.option == nil }.map(\.written).joined()
+        + "proptastic run --only=\(only)" + options.joined()
     case .swiftPM:
-      let variables = shaped.map(\.written).joined()
       if let selector = runtimeSelector(test), let bundle = bundle(of: launch) {
-        return "PROPTASTIC_SEED=\(seed) \(variables)xcrun xctest -XCTest \(quoted(selector)) "
-          + shell(bundle)
+        return variables.joined() + "xcrun xctest -XCTest \(quoted(selector)) " + shell(bundle)
       }
-      return "PROPTASTIC_SEED=\(seed) \(variables)swift test --filter \(quoted(filter(test)))"
+      return variables.joined() + "swift test --filter \(quoted(filter(test)))"
     case .xcodebuild:
       let only = ([test.moduleName] + (runtimeSelector(test).map { [$0] } ?? test.nameComponents))
         .joined(separator: "/")
-      let variables = shaped.map { "TEST_RUNNER_" + $0.written }.joined()
-      return "TEST_RUNNER_PROPTASTIC_SEED=\(seed) \(variables)xcodebuild test "
-        + "\(scheme(launch.environment)) -only-testing:\(quoted(only))"
+      return variables.map { "TEST_RUNNER_" + $0 }.joined()
+        + "xcodebuild test \(scheme(launch.environment)) -only-testing:\(quoted(only))"
     }
   }
 

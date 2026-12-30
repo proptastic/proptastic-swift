@@ -67,7 +67,10 @@ func spendingUpTo(over: Int64) -> Steps<Purse> {
     let said = try await failure(forAll(empty))
     #expect(said.hasPrefix("proptastic: "))
     #expect(said.contains("\nstep 1 failed: spend(…)\n"))
-    #expect(said.hasSuffix("pin it: .seed(0x5eed)  // no source form for this input"))
+    #expect(
+      said.hasSuffix(
+        "pin it: .seed(0x5eed)  // no source form for this input\n"
+          + "        replay: PROPTASTIC_REPLAY=pt1_c42e8e54_1_0"))
   }
 
   @Test func theClosureTakesTheStepsOwnState() async {

@@ -27,6 +27,7 @@ public enum Setting: String, CaseIterable, Sendable {
   case corpusMatrix = "CORPUS_MATRIX"
   case corpusRekey = "CORPUS_REKEY"
   case modelUnavailableSkip = "MODEL_UNAVAILABLE_SKIP"
+  case tokens = "TOKENS"
 
   /// The variable that sets it: `PROPTASTIC_SEED`.
   public var variable: String { "PROPTASTIC_" + rawValue }
@@ -49,6 +50,12 @@ public struct Settings: Equatable, Sendable {
   /// `PROPTASTIC_REPLAY`: whether the counterexample a property's last run saved is tried first,
   /// and saved; on unless it says `false`.
   public var replay = true
+  /// The one input to run, in place of every other, when `PROPTASTIC_REPLAY` is a replay token
+  /// (decision 226).
+  var token: Token?
+  /// `PROPTASTIC_TOKENS`: whether every failure on an input prints its replay token; off unless it
+  /// says `1`, `true` or `on`.
+  var tokens = false
   /// `PROPTASTIC_CORPUS`: the corpus's folder, when it's set; `off` keeps none. Else
   /// `.proptastic/corpus` in the package's root.
   public var corpus: String?
@@ -127,7 +134,6 @@ public struct Settings: Equatable, Sendable {
     shrink = given(.shrink)?.lowercased() != "false"
     dir = given(.dir)
     events = given(.events)?.lowercased() != "false"
-    replay = given(.replay)?.lowercased() != "false"
     corpus = given(.corpus)
     profile = try Self.profile(given(.profile))
     corpusRecord = given(.corpusRecord).map { $0.lowercased() == "true" } ?? (profile == .nightly)
@@ -142,8 +148,28 @@ public struct Settings: Equatable, Sendable {
     tlc = given(.tlc)
     modelUnavailableSkips = try Self.skipsUnstarted(
       given(.modelUnavailableSkip), ci: environment["CI"])
+    // A search is what `fuzz` asked this process for, whatever its environment holds.
+    let searches = environment[Search.Arming.variable]?.trimmingWhitespace().isEmpty == false
+    try readReplaying(given, searches: searches)
     readMeasuring(given)
     try readCounts(given)
+  }
+
+  /// Reads what `PROPTASTIC_REPLAY` and `PROPTASTIC_TOKENS` say. A token cut short is refused, as
+  /// it would be another input's; one beside a search isn't replayed.
+  private mutating func readReplaying(
+    _ given: (Setting) -> String?, searches: Bool
+  ) throws(SettingError) {
+    tokens = Self.on(given(.tokens))
+    guard let said = given(.replay) else { return }
+    replay = said.lowercased() != "false"
+    guard Token.looksLike(said) else { return }
+    guard let read = Token(parsing: said) else {
+      throw SettingError(
+        "proptastic: \(Setting.replay.variable) is \(said), which isn't a whole replay token: copy "
+          + "all of it from the failure's replay line, pt1_ and what follows")
+    }
+    token = searches ? nil : read
   }
 
   /// Reads what a measuring run and `corpus --prune` set, as `given` says them.

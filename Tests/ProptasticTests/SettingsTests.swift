@@ -147,7 +147,7 @@ import Testing
         "PROPTASTIC_BUDGET", "PROPTASTIC_FUZZ_KEEP", "PROPTASTIC_TLC", "PROPTASTIC_STATISTICS",
         "PROPTASTIC_CERTAINTY", "PROPTASTIC_INCOMPLETE", "PROPTASTIC_PROFILE",
         "PROPTASTIC_LOG", "PROPTASTIC_CORPUS_MATRIX", "PROPTASTIC_CORPUS_REKEY",
-        "PROPTASTIC_MODEL_UNAVAILABLE_SKIP",
+        "PROPTASTIC_MODEL_UNAVAILABLE_SKIP", "PROPTASTIC_TOKENS",
       ])
     #expect(try Settings(environment: ["PROPTASTIC_TLC": "tlc.jar"]).tlc == "tlc.jar")
     #expect(try Settings(environment: [:]).tlc == nil)
@@ -324,5 +324,44 @@ import Testing
     ) {
       try Settings(environment: ["PROPTASTIC_INCOMPLETE": "Fail"])
     }
+  }
+}
+
+/// The settings of a replay token: the one given, and whether every failure prints its own (decision
+/// 226).
+@Suite struct ReplayTokenSettingsTests {
+  @Test func aReplayTokenIsReadWholeAndLeavesTheRestAsItWas() throws {
+    let token = "pt1_50f2b393_1_z3"
+    let settings = try Settings(environment: ["PROPTASTIC_REPLAY": " \(token) "])
+    #expect(settings.token == Token(parsing: token))
+    #expect(settings.token != nil && settings.replay)
+    #expect(try Settings(environment: ["PROPTASTIC_REPLAY": "true"]).token == nil)
+    #expect(try Settings(environment: [:]).token == nil)
+    for cut in ["pt1_50f2b39", "pt2_50f2b393_1"] {
+      #expect(
+        throws: SettingError(
+          "proptastic: PROPTASTIC_REPLAY is \(cut), which isn't a whole replay token: copy all of it "
+            + "from the failure's replay line, pt1_ and what follows")
+      ) { try Settings(environment: ["PROPTASTIC_REPLAY": cut]) }
+    }
+  }
+
+  @Test func aSearchArmedWinsOverAReplayToken() throws {
+    let given = ["PROPTASTIC_REPLAY": "pt1_50f2b393_1"]
+    let searching = given.merging(["PROPTASTIC_FUZZ": "A.B/c()"]) { _, new in new }
+    #expect(try Settings(environment: searching).token == nil)
+    let unarmed = given.merging(["PROPTASTIC_FUZZ": " "]) { _, new in new }
+    #expect(try Settings(environment: unarmed).token != nil)
+  }
+
+  @Test func tokensArePrintedOnlyWhenAsked() throws {
+    for said in ["on", "TRUE", " 1 "] {
+      #expect(try Settings(environment: ["PROPTASTIC_TOKENS": said]).tokens, "\(said)")
+    }
+    for said in ["", "off", "false", "0", "yes"] {
+      #expect(try !Settings(environment: ["PROPTASTIC_TOKENS": said]).tokens, "\(said)")
+    }
+    #expect(try !Settings(environment: [:]).tokens)
+    #expect(!Settings().tokens)
   }
 }

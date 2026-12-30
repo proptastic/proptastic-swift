@@ -49,6 +49,9 @@ func dim(_ text: String) -> String { Colour.code(Colour.dim, text) }
     #expect(
       paint("p() failed on example 2 of 2")
         == "\(bold("p()")) \(red("failed")) on example 2 of 2")
+    #expect(
+      paint("p() failed on the replayed input")
+        == "\(bold("p()")) \(red("failed")) on the replayed input")
   }
 
   @Test func aLineThatOnlyLooksLikeAHeaderIsLeft() {
@@ -56,6 +59,7 @@ func dim(_ text: String) -> String { Colour.code(Colour.dim, text) }
       "1000 is too big", " p failed after 2 tries (seed 0x5)", "p failed after 2 tries (seed 0x)",
       "p failed after 2 tries (seed 0xfg)", "p failed after 2 tries (seed 5)",
       "p failed after 2 tries (seed 0x5", "p failed on its example", "p",
+      "p failed on the replayed input too",
       "p failed (seed 0x５)", "p failed after 2 tries (seed 0x55",
     ] {
       #expect(paint(line) == line, "\(line)")
