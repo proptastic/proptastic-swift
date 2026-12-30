@@ -35,6 +35,30 @@ func rerun(
         == #"PROPTASTIC_SEED=0x5eed swift test --filter 'ProptasticTests.top\('"#)
   }
 
+  @Test func aReplayLineGivesTheTokenInTheSeedsPlaceAndNoOtherSetting() throws {
+    let token = try #require(Token(parsing: "pt1_50f2b393_1_z3"))
+    let test = try testID("Ledger", "keepsBalance()")
+    let line = { (environment: [String: String], arguments: [String]) in
+      let launch = Launch(environment: environment, arguments: arguments)
+      return Rerun.replay(
+        test, token: token, launch: launch, commands: environment["commands"])
+    }
+    let shaped = ["PROPTASTIC_TRIES": "9"]
+    let given = "PROPTASTIC_REPLAY=pt1_50f2b393_1_z3"
+    #expect(
+      line(shaped, underSwiftPM)
+        == given + #" swift test --filter 'ProptasticTests.Ledger/keepsBalance\('"#)
+    #expect(
+      line(shaped.merging(["XCTestConfigurationFilePath": ""]) { _, new in new }, ["/x/xctest"])
+        == "TEST_RUNNER_\(given) xcodebuild test … "
+        + "-only-testing:'ProptasticTests/Ledger/keepsBalance()'")
+    #expect(
+      line(shaped.merging(["commands": "proptastic"]) { _, new in new }, underSwiftPM)
+        == "proptastic run --only='ProptasticTests.Ledger/keepsBalance()' "
+        + "--replay=pt1_50f2b393_1_z3")
+    #expect(line(shaped, []) == given)
+  }
+
   @Test func aNameARegexWouldReadIsEscapedAndAQuoteClosedAndOpened() throws {
     #expect(
       Rerun.filter(try testID("S", "a+b*c?[d]{e}^$|\\ it's()"))

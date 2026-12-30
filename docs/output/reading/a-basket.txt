@@ -4,4 +4,5 @@
   aBasketCostsUnderAThousand() failed after 1 try (seed 0x5eed)
     shrunk counterexample: Basket [500, 500]
                    pin it: .seed(0x5eed)  // no source form for this input
+                   replay: PROPTASTIC_REPLAY=pt1_7936e9ef_1_500_1_500_0 swift test --filter 'ConceptsTests.ReadingTests/aBasketCostsUnderAThousand\('
                     rerun: PROPTASTIC_SEED=0x5eed swift test --filter 'ConceptsTests.ReadingTests/aBasketCostsUnderAThousand\('

@@ -109,7 +109,8 @@ func shownIn(_ report: String?) -> String {
       try #require(again.only).hasSuffix(
         "aFailureSavesItsCounterexampleWhichTheNextRunReplaysFirst() failed on its saved "
           + "counterexample (seed 0x5eed)\n  counterexample: \(digit)\n"
-          + "          pin it: .example(\(digit) as UInt64)"))
+          + "          pin it: .example(\(digit) as UInt64)\n"
+          + "          replay: PROPTASTIC_REPLAY=\(failed["token"] as? String ?? "")"))
     let replayed = try package.event()
     #expect(replayed["id"] as? String == failed["id"] as? String)
     #expect(replayed["tries"] as? Int == 0)

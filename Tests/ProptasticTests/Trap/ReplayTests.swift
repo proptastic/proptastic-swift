@@ -33,6 +33,11 @@ func trappingFrom5() -> Children {
   }
 }
 
+/// The replay token of the `digits` the running test's property drew.
+func replayToken(_ digits: [UInt64]) throws -> Token {
+  try #require(Token(of: try runningID(), Choices(under(9, digits)), tzdb: nil))
+}
+
 @Suite struct ReplayTests {
   /// The index of the first random try from seed 0x5eed in the running test that draws 5 or more.
   func firstFrom5() async throws -> Int {
@@ -116,6 +121,7 @@ func trappingFrom5() -> Children {
         tried, replayed in 1 child process
           counterexample: 7
                   pin it: .example(7 as UInt64)
+                  replay: PROPTASTIC_REPLAY=\(try replayToken([7]))
         """)
   }
 
@@ -131,7 +137,8 @@ func trappingFrom5() -> Children {
     }
     #expect(
       try #require(reports.only).hasSuffix(
-        "  counterexample: UInt64.max - 7\n          pin it: .example(UInt64.max - 7)"))
+        "  counterexample: UInt64.max - 7\n          pin it: .example(UInt64.max - 7)\n"
+          + "          replay: PROPTASTIC_REPLAY=\(try replayToken([7]))"))
     let counterexample = try #require(try package.event()["counterexample"] as? [String: Any])
     #expect(counterexample["text"] as? String == "UInt64.max - 7")
     let values = try #require(counterexample["values"] as? [[String: Any]])
@@ -155,6 +162,7 @@ func trappingFrom5() -> Children {
         search (seed 0x1282c5cd2debcee8), replayed in 1 child process
           counterexample: 7
                   pin it: .example(7 as UInt64)
+                  replay: PROPTASTIC_REPLAY=\(try replayToken([7]))
         """)
     let event = try package.event()
     #expect(event["tries"] as? Int == 2_400)
@@ -235,7 +243,8 @@ func trappingFrom5() -> Children {
     #expect(
       report.hasSuffix(
         ", replayed in \(children.started) child processes\n  counterexample: 8\n"
-          + "          pin it: .example(8 as UInt64)"))
+          + "          pin it: .example(8 as UInt64)\n"
+          + "          replay: PROPTASTIC_REPLAY=\(try replayToken([8]))"))
   }
 
   @Test(arguments: ["rejected", "refused"])

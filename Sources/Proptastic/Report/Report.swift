@@ -13,9 +13,9 @@ let widthByDefault = 100
 /// The narrowest width `COLUMNS` can set.
 let narrowestWidth = 40
 
-/// The facts that are for copying, whose length alone never stacks the block: of `rerun`, `failed
-/// at` and `saved`, Swift prints only `rerun`, as the other two are Rust's.
-let copiedFacts: Set = ["rerun"]
+/// The facts that are for copying, whose length alone never stacks the block: of `replay`, `rerun`,
+/// `failed at` and `saved`, Swift prints the first two, as the others are Rust's.
+let copiedFacts: Set = ["replay", "rerun"]
 
 /// The width a line may reach before the block stacks: `COLUMNS`, at least 40, else 100.
 func lineWidth(columns: String?) -> Int {

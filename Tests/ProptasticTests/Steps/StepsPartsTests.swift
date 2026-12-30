@@ -76,11 +76,13 @@ func brokenFault(_ name: String, _ message: String) -> Fault {
     let opaque = steps { 0 }
       .step("hold", integers(Int8.self).map { _ in Opaque() }) { count, _ in count += 1 }
       .invariant("holds nothing") { count in count == 0 }
+    let report = try await failure(forAll(opaque))
     #expect(
-      try await failure(forAll(opaque)).hasSuffix(
+      report.hasSuffix(
         """
           shrunk steps: 1. hold(opaque)    ← 1
                 pin it: .seed(0x5eed)  // no source form for this input
+                replay: PROPTASTIC_REPLAY=pt1_044a560a_1_z3
         """))
   }
 
@@ -90,11 +92,13 @@ func brokenFault(_ name: String, _ message: String) -> Fault {
         Issue.record("seen")
         return true
       }
+    let report = try await failure(forAll(watched))
     #expect(
-      try await failure(forAll(watched)).hasSuffix(
+      report.hasSuffix(
         """
           shrunk counterexample: 0 steps
                          pin it: .seed(0x5eed)  // no source form for this input
+                         replay: PROPTASTIC_REPLAY=pt1_39cd05e8_0
         """))
     let pinned = forAll(watched).tries(0).example(step("pay", 1 as Int64))
     #expect(

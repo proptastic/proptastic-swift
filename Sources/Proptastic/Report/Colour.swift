@@ -80,7 +80,7 @@ struct Painter {
   /// A fact's value, as its key says: what to copy cyan, anything else bold; a comment after it
   /// dim. A blank one stays blank, as there's nothing to paint.
   private func value(of key: String, _ value: some StringProtocol) -> String {
-    let sgr = key == "pin it" || key == "rerun" ? Colour.cyan : Colour.bold
+    let sgr = ["pin it", "replay", "rerun"].contains(key) ? Colour.cyan : Colour.bold
     return indented(value) { shown in
       if shown.hasPrefix("// ") { return Colour.code(Colour.dim, shown) }
       guard let comment = shown.range(of: "  // ") else { return Colour.code(sgr, shown) }
