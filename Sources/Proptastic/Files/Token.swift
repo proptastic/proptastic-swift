@@ -86,7 +86,7 @@ struct Token: Equatable, Sendable, CustomStringConvertible {
   /// with its choices, and with their bounds they make its check. A stateful run may draw past
   /// them, where the run that failed stopped.
   func fits(_ property: String, _ drawn: [Choice]) -> Bool {
-    drawn.count >= count && Self.check(property, Array(drawn.prefix(count))) == check
+    Self.check(property, Array(drawn.prefix(count))) == check
   }
 
   /// Whether `drawn`, a try's choices so far, are this token's as far as both go.
