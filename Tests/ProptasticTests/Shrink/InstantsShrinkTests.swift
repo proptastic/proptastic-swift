@@ -70,7 +70,7 @@ private func scenario(_ name: String, from: [Choice]) async throws -> Shrunk? {
     }
   }
 
-  /// An edge's member says nothing of the day before, and a random try keeps no days.
+  /// An edge's member says nothing of the day before, and a run that keeps no spans keeps no days.
   @Test func onlyADayDrawnFromItsPlaceIsSaid() throws {
     let days = { (source: Source) -> [Int] in
       _ = source.draw(instants())
@@ -80,6 +80,6 @@ private func scenario(_ name: String, from: [Choice]) async throws -> Shrunk? {
     let edge = try Choices(parsing: "1/1 0/6 0/1 7/86399 0/1").choices
     #expect(days(.spanned(plain)) == [1])
     #expect(days(.spanned(edge)).isEmpty)
-    #expect(days(.random(0x5eed)).isEmpty)
+    #expect(days(.replay(plain)).isEmpty)
   }
 }
