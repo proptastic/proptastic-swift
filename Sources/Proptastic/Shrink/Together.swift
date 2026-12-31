@@ -6,6 +6,14 @@ private let mostTogether = 400
 /// 64-bit numbers, and little of the budget where a long list has many pairs and none helps.
 private let mostMoving = 100
 
+/// How far below a day's place the next day nearer the anchor is: two while places step between the
+/// days either side of it, one past the end of the shorter side.
+private let nearer: [UInt64] = [2, 1]
+
+/// The last time on any day, past any time's bound, as the best's day may be a bound's own: a draw
+/// holds it to the day's.
+private let lastTime = Choice(value: .max, bound: .max)
+
 /// The first simpler failure from `start`, which fails, that changing two places at once gives, or
 /// `start`, within `budget` runs of `test`: what shrinking tries once bringing the draws together
 /// is stuck too (decision 202).
@@ -13,6 +21,7 @@ func together(_ start: Typed, budget: Int, seeing test: ShrinkTest) async -> Shr
   let shrinker = Shrinker(start, budget: min(budget, mostTogether), seeing: test)
   var progress = await shrinker.deleteAndLower()
   if !progress { progress = await shrinker.moveToNext() }
+  if !progress { progress = await shrinker.endDaysNearer() }
   if !progress { progress = await shrinker.swapNeighbours() }
   if !progress { progress = await shrinker.lowerAndRaise() }
   if !progress { await shrinker.deleteAndMove() }
@@ -21,12 +30,13 @@ func together(_ start: Typed, budget: Int, seeing test: ShrinkTest) async -> Shr
 
 /// Two places changed in one step: an element deleted and the numbers past it lowered, as an index
 /// into a list is one less once an element before it goes; an amount moved from a number to the
-/// next, as where only their sum matters; and two neighbouring runs of choices swapped, as a
-/// tree's branches are. Changing either place alone passes, so every other pass stops short of
-/// these. Last, a number lowered while a later choice, under any bound, is raised (decision 203), as
-/// where a tree's key can go to its simplest only if another takes its place; and a run of choices
-/// deleted while one after it moves by one (decision 204), as a term's variable counts one binder
-/// fewer once the binder goes. Each stops at the first step kept, or once the budget is spent.
+/// next, as where only their sum matters; a date-time moved to the last time of the next day nearer
+/// the anchor (decision 227); and two neighbouring runs of choices swapped, as a tree's branches
+/// are. Changing either place alone passes, so every other pass stops short of these. Last, a
+/// number lowered while a later choice, under any bound, is raised (decision 203), as where a
+/// tree's key can go to its simplest only if another takes its place; and a run of choices deleted
+/// while one after it moves by one (decision 204), as a term's variable counts one binder fewer
+/// once the binder goes. Each stops at the first step kept, or once the budget is spent.
 extension Shrinker {
   /// An amount moved from a number to the next, again and again while it makes progress, for at
   /// most `mostMoving` runs: a turn before shrinking is stuck (decision 212).
@@ -84,6 +94,32 @@ extension Shrinker {
     }
     if await moved(0) { return true }
     return await halve(most, moved)
+  }
+
+  /// Each date-time in turn moved to the next day nearer the anchor, at that day's last time: where
+  /// that day fails only from some time on, its midnight passes, so neither the day nor the time
+  /// goes lower alone (decision 227).
+  fileprivate func endDaysNearer() async -> Bool {
+    var progress = false
+    var nth = 0
+    while nth < current.days.count {
+      if await endADayNearer(current.days[nth]) { progress = true }
+      nth += 1
+    }
+    return progress
+  }
+
+  /// The day whose place is at `day` moved nearer the anchor, and the time on it to the last.
+  private func endADayNearer(_ day: Int) async -> Bool {
+    let best = current.choices
+    let places = nearer.lazy.filter { by in by <= best[day].value }
+    return await first(
+      of: places.map { by in
+        var ended = best
+        ended[day].value -= by
+        ended[day + 1] = lastTime
+        return ended
+      })
   }
 
   /// Each two neighbouring runs of choices swapped, where they start under one bound, as two draws

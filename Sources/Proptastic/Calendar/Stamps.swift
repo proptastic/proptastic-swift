@@ -99,7 +99,10 @@ struct Stamps {
 
   /// A day, then a time on it.
   func draw(_ source: Source) -> DateTime {
+    let mark = source.mark
     let day = days.draw(source)
+    // No edge and its place: an edge's class and member say nothing of the day before.
+    if source.mark == mark + 2 { source.timeFollows() }
     let time = (boundDays[day] ?? anyDay).draw(source)
     return DateTime(day: day, nanos: Int64(time.nanos))
   }

@@ -10,6 +10,8 @@ struct Typed: Equatable, Sendable {
   var asEdges: [Choice]?
   /// Where each whole number that can trade an amount is, and with which others.
   var amounts: [Int: Amount] = [:]
+  /// Where each day drawn from its place is, a time on it drawn next, in order.
+  var days: [Int] = []
 
   /// Whether an amount can move from the choice at `first` to the one at `next`: they're drawn
   /// under one bound, so mean alike, or are whole numbers that trade.
