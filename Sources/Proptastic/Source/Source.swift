@@ -64,6 +64,8 @@ public final class Source {
   var encodings: [Int: Whole] = [:]
   /// Each whole number that can trade an amount, by its choice's place: with which others.
   var amounts: [Int: Amount] = [:]
+  /// Where each day drawn from its place is, a time on it drawn next, kept only where spans are.
+  private var days: [Int] = []
   /// Which steps a run being drawn picks from.
   var swarm = Swarm()
 
@@ -215,7 +217,13 @@ public final class Source {
     Typed(
       choices: drawn, spans: recorder?.spans(end: mark) ?? Spans(),
       plain: plainly.replaced(drawn), asEdges: edgeForms.replaced(drawn),
-      amounts: amounts)
+      amounts: amounts, days: days)
+  }
+
+  /// Says that the last choice drawn is a day's place, and that the next is a time on it, so the
+  /// shrinker can lower the day and raise the time together (decision 227).
+  func timeFollows() {
+    if recorder != nil { days.append(mark - 1) }
   }
 
   /// Discards this try, `by` saying what rejected it; the first said is kept, and what the try
